@@ -428,7 +428,7 @@
     var pt = x.type === "PT", prem = x.type === "Premium PT", sel = x.id === C.pkgId, fl = freeLines(p, x);
     return '<button type="button" class="pkg-card' + (sel ? " selected" : "") + '" data-pkg="' + x.id + '"' + (pt ? ' disabled title="PT needs an active membership · sell it after joining"' : "") +
       ' aria-pressed="' + sel + '"><strong>' + esc(x.name) + '</strong><span class="cell-sub">' + x.days + (x.days === 1 ? " day" : " days") + (x.sessions ? " · " + x.sessions + " sessions" : "") +
-      (x.people === 2 ? " · couple" : "") + '</span><span class="pkg-price">' + (x.price ? App.fmtMoney(x.price) : "Free") + "</span>" +
+      (x.people === 2 ? " · buddy" : "") + '</span><span class="pkg-price">' + (x.price ? App.fmtMoney(x.price) : "Free") + "</span>" +
       (prem ? '<span class="cell-sub">incl. membership ' + App.fmtMoney(x.referenceMembershipPrice || 0) + " · PT " + App.fmtMoney(x.price - (x.referenceMembershipPrice || 0)) + "</span>" : "") +
       (fl.length ? '<span class="pkg-free">Free: ' + fl.map(function (f) { return esc(f.name) + (f.status === "Skipped" ? " (already received)" : ""); }).join(", ") + "</span>" : "") +
       (pt ? '<span class="hint">PT needs an active membership · sell it after joining</span>' : "") + "</button>";

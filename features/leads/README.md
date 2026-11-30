@@ -154,3 +154,6 @@ Owner, Source, Branch (filters + quick lead), Assigned to, Sales rep, Package, s
 
 ## Exact search across the company (#133)
 When the list has no visible match, an EXACT mobile, email, FF ID or client no shows cards "Found across the company · exact match" (same cards in the Ctrl K search). Card: name, label **Cross-branch** (another branch) or **Another owner's lead** (my branch, a lead I can't see), Lead · stage or Client · client no, mobile, branch, owner. Actions (only those allowed): Open (read only), My follow-up, Trial at my branch, Sell here, Ask to own (leads with no sale only; notifies the owner + Club Manager).
+
+## Global search (Ctrl K) panel (#135)
+Sections **Leads** (recent when empty) and **Clients** (name, mobile, client no, FF ID; my visible clients), then "Found across the company" exact cards (#133). Arrow keys + Enter; choosing a client opens the profile.

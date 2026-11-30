@@ -877,3 +877,9 @@
     (tick; CM, RM, CEO) may change them; a reason is required when one of them changes. (b) Email, Gender, Birth date
     are fill-once: editable only while empty. (c) Every edit is logged field by field in the timeline:
     "<name> changed <field>: <old> → <new>" (+ " · reason: …" for locked fields). Applies to leads and clients.
+135. Small alignments (30 Nov 2026, c24 part 6; real-app decisions). (a) PT "Couple" is called "Buddy" (People 2;
+    tag, chip, package name). (b) Staff pickers show "Name (SE)" (role short) with a branch line below; " · me" for
+    me. One rule in `App.staffLabel` for every dropdown whose options are staff. (c) The General Trainer (GT) type
+    can't take PT (seeded "Can take PT sessions" = No); PT trainer lists skip GT trainers. (d) Global search (Ctrl K)
+    panel: Leads and Clients sections (name, mobile, client no, FF ID) plus the exact cross-branch cards (#133);
+    choosing a client opens the profile from any page.

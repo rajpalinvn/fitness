@@ -380,3 +380,7 @@ Ready for review
 | Notification rule "PT quote requested" | checkbox per role | No | — | none | The asked person always gets it. |
 - New grid rows: `sales.sellMembership`, `pt.quote` (scope), `sales.sellPTDirect`, `sales.sellFromQuote` (Sales group).
 
+## Small alignments (#135)
+- PT People 2 = **Buddy** (was "Couple"): chip "Single / Buddy", tag "Buddy".
+- Trainer types: General Trainer (GT) has "Can take PT sessions" = **No**; PT trainer pickers skip GT trainers.
+- Staff pickers everywhere: "Name (SE)" + branch line.

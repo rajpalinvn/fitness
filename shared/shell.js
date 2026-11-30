@@ -131,18 +131,28 @@
   App.isSearchSelect = function (sel) {
     return sel.dataset.search != null || App.SEARCH_SELECT.test(sel.id) || sel.name === "source" || sel.classList.contains("ff-assign") || sel.options.length >= 10;
   };
+  // Staff pickers (#135): an option whose value is a staff id shows "Name (SE)" with a branch line below.
+  App.staffLabel = function (op) {
+    var u = op && op.value && /^u\d+$/.test(op.value) && DUMMY.users.filter(function (x) { return x.id === op.value; })[0]; if (!u) return null;
+    var r = (DUMMY.roles.filter(function (x) { return x.key === u.roleKey; })[0] || {}).short || "";
+    var mine = App.demoUser && App.demoUser() && App.demoUser().id === u.id;
+    return { name: u.name + (r ? " (" + r + ")" : "") + (mine ? " · me" : ""), sub: (u.branchIds || []).map(App.branchName).join(", ") || "—" };
+  };
   App.syncSelect = function (sel) {
     if (!sel || !sel._dd) return;
     var o = sel.options[sel.selectedIndex], first = sel.options[0];
-    sel._dd.btn.innerHTML = '<span class="pill-text">' + esc(o ? o.text : "") + "</span>" + App.icon("chevron-down", "ico-sm");
+    var so = o && App.staffLabel(o);
+    sel._dd.btn.innerHTML = '<span class="pill-text">' + esc(so ? so.name : o ? o.text : "") + "</span>" + App.icon("chevron-down", "ico-sm");
     sel._dd.btn.classList.toggle("is-set", !!o && !!first && o !== first && sel.dataset.noHighlight == null);
     sel._dd.btn.disabled = sel.disabled;
     var search = App.isSearchSelect(sel);
     sel._dd.menu.classList.toggle("dd-searchable", search);
     sel._dd.menu.innerHTML = (search ? '<div class="dd-search">' + App.icon("search") + '<input class="input" type="text" data-dd-search placeholder="Type to filter" aria-label="Filter ' + esc(sel._dd.btn.getAttribute("aria-label") || "list") + '" autocomplete="off"></div>' : "") +
       Array.prototype.map.call(sel.options, function (op) {
+      var st = App.staffLabel(op);
       return '<button class="dd-item" role="menuitemradio" tabindex="-1" data-sel="' + esc(sel.id) + '" data-val="' + esc(op.value) +
-        '" aria-checked="' + (op.selected) + '"><span class="dd-check">' + (op.selected ? App.icon("check") : "") + "</span><span>" + esc(op.text) + "</span></button>";
+        '" aria-checked="' + (op.selected) + '"><span class="dd-check">' + (op.selected ? App.icon("check") : "") + "</span><span>" +
+        (st ? esc(st.name) + '<span class="dd-sub" data-staff-sub>' + esc(st.sub) + "</span>" : esc(op.text)) + "</span></button>";
     }).join("") + (search ? '<div class="dd-empty muted" data-dd-nomatch hidden>No match</div>' : "");
   };
   App.syncAllSelects = function (root) { $all("select", root).forEach(function (s) { if (s._dd) App.syncSelect(s); }); };
@@ -364,7 +374,12 @@
     var q = (sInput().value || "").toLowerCase().trim();
     var recent = App.visibleLeads("all").slice().sort(function (a, b) { return new Date(b.lastActivityAt) - new Date(a.lastActivityAt); });
     if (q) recent = recent.filter(function (p) { return p.name.toLowerCase().indexOf(q) > -1 || App.phoneMatches(p, q)   /* E.164 (#119) */; });
-    return recent.slice(0, 5);
+    var res = recent.slice(0, 5);
+    // #135 global search: my visible clients too (name, mobile, client no, FF ID).
+    if (q && App.visibleClients) res = res.concat(App.visibleClients("all").filter(function (p) {
+      return p.name.toLowerCase().indexOf(q) > -1 || App.phoneMatches(p, q) || (p.clientNo || "").toLowerCase() === q || (p.ffId || "").toLowerCase() === q;
+    }).slice(0, 5));
+    return res;
   }
   function renderSearch() {
     var res = sResults(), q = sInput().value.trim(), box = $("#tbSearchResults");
@@ -372,13 +387,14 @@
     var exact = q && App.findExact && App.crossCards ? App.findExact(q).filter(function (p) { return App.Cross.hidden(p); }) : [];
     sIndex = Math.min(sIndex, Math.max(res.length - 1, 0));
     box.innerHTML = (res.length
-      ? '<div class="pal-section">' + (q ? "Matching leads" : "Recent leads") + "</div>" + res.map(function (p, i) {
-          return '<div class="pal-item' + (i === sIndex ? " active" : "") + '" role="option" id="sr-' + p.id + '" aria-selected="' + (i === sIndex) + '" data-sr-id="' + p.id + '">' +
+      ? res.map(function (p, i) {
+          var cl = p.kind === "Client", head = i === 0 || (res[i - 1].kind === "Client") !== cl ? '<div class="pal-section" data-pal-sec="' + (cl ? "clients" : "leads") + '">' + (cl ? "Clients" : q ? "Leads" : "Recent leads") + "</div>" : "";
+          return head + '<div class="pal-item' + (i === sIndex ? " active" : "") + '" role="option" id="sr-' + p.id + '" aria-selected="' + (i === sIndex) + '" data-sr-id="' + p.id + '">' +
             '<span class="avatar avatar-sm">' + esc(App.initials(p.name)) + '</span><span class="pal-main"><span>' + esc(p.name) +
-            '</span><span class="pal-sub">' + esc(p.cc + " " + p.mobile) + " · " + esc(App.branchName(p.branchId)) + "</span></span>" +
-            '<span class="badge badge-info">Lead</span></div>';
+            '</span><span class="pal-sub">' + esc(p.cc + " " + p.mobile) + (cl ? " · " + esc(App.empty(p.clientNo)) : "") + " · " + esc(App.branchName(p.branchId)) + "</span></span>" +
+            (cl ? '<span class="badge badge-success">Client</span>' : '<span class="badge badge-info">Lead</span>') + "</div>";
         }).join("")
-      : '<div class="pal-empty">No leads match "' + esc(q) + '".' +
+      : '<div class="pal-empty">No leads or clients match "' + esc(q) + '".' +
           (/^[+\d\s-]{6,}$/.test(q) ? ' <button type="button" class="btn btn-sm btn-primary" data-sr-create>' + App.icon("plus", "ico-sm") + "Create lead with this number</button>" : "") + "</div>") +
       (exact.length ? '<div class="pal-cross" data-pal-cross>' + App.crossCards(exact) + "</div>" : "") +
       '<div class="pal-foot">' + App.icon("search", "ico-sm") + " Exact mobile, email, FF ID or client no also finds people of other branches.</div>";
@@ -403,7 +419,9 @@
   App.isSearchOpen = function () { var s = sBox(); return !!s && s.classList.contains("open"); };
   function chooseResult(id) {
     collapseSearch();
-    if (App.openLead) App.openLead(id);
+    var pp = App.byId(DUMMY.people, id);
+    if (pp && pp.kind === "Client" && App.openProfile) App.openProfile(id, { state: "normal", list: [id] });   // #135: clients from any page
+    else if (App.openLead) App.openLead(id);
     else if (App.openProfile) App.openProfile(id);
     else App.toast("Opening profiles from here comes with the search screen", "");
   }

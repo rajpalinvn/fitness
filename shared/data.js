@@ -70,7 +70,7 @@
 
   // Trainer types: admin master list, not a role (decision #95). Any type can take PT sessions; the type only changes the payout.
   var trainerTypes = [
-    { id: "tt1", name: "General Trainer",    short: "GT",    active: true, canTakePT: true },
+    { id: "tt1", name: "General Trainer",    short: "GT",    active: true, canTakePT: false },   // #135: GT can't take PT
     { id: "tt2", name: "Personal Trainer",   short: "PT",    active: true, canTakePT: true },
     { id: "tt3", name: "General + Personal", short: "GT-PT", active: true, canTakePT: true }
   ];
@@ -675,7 +675,7 @@
     // EDGE (#103 Q27): ₹20,000 membership for the paid trial adjust GST check (₹20,000 − ₹800 trial = GST on ₹19,200).
     pk("pk22", "Half-Yearly Membership", "Membership", { subType: "Regular", days: 180, priceHistory: [{ price: 20000, from: dd(-90) }] }),
     pk("pk21", "Monthly + 8 PT (membership free)", "Premium PT", { subType: "One-on-one", days: 30, sessions: 8, priceHistory: [{ price: 12000, referenceMembershipPrice: 0, from: dd(-30) }] }),
-    pk("pk12", "Couple PT 12 Sessions",     "PT", { subType: "One-on-one", people: 2, days: 90, sessions: 12, priceHistory: [{ price: 20000, from: dd(-60) }] }),  // EDGE: couple PT
+    pk("pk12", "Buddy PT 12 Sessions",     "PT", { subType: "One-on-one", people: 2, days: 90, sessions: 12, priceHistory: [{ price: 20000, from: dd(-60) }] }),  // EDGE: couple PT
     pk("pk13", "Branch transfer",           "Add-on", { subType: "Transfer", priceHistory: [{ price: 0, from: dd(-90) }], requiresMembership: true }),          // EDGE: free Add-on (allowed, decision #45)
     pk("pk14", "Student Monthly",           "Membership", { subType: "Student", days: 30, audience: "New", branchIds: ["b1", "b2"],
       priceHistory: [{ price: 2200, from: dd(-5) }] }),                                                                                            // EDGE: never sold, fully editable

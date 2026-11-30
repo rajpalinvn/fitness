@@ -35,7 +35,7 @@ load(PK, function () {
       ok("future price shown on Monthly", /₹3,300 from/.test(text('#rows tr[data-id="pk4"]')));
       ok("Monthly current price ₹3,000 + Gym services GST", /₹3,000/.test(text('#rows tr[data-id="pk4"]')) && /Gym services · GST ₹142\.86/.test(text('#rows tr[data-id="pk4"]')), text('#rows tr[data-id="pk4"]'));
       ok("inactive package shows Inactive", /Inactive/.test(text('#rows tr[data-id="pk15"]')));
-      ok("couple PT tags", /Couple/.test(text('#rows tr[data-id="pk12"]')) && /Needs membership/.test(text('#rows tr[data-id="pk12"]')));
+      ok("buddy PT tags (#135)", /Buddy/.test(text('#rows tr[data-id="pk12"]')) && /Needs membership/.test(text('#rows tr[data-id="pk12"]')));
       ok("list: no sub-type line (#123); Add-on keeps its kind", !/No sub-type|Regular|One-on-one/.test(text("#rows")) && /Transfer/.test(text('#rows tr[data-id="pk13"]')));
       ok("max 3 row actions", Math.max.apply(null, Array.prototype.map.call(qa(".row-actions"), function (r) { return r.children.length; })) <= 3);
       type("#fSearch", "zzz"); ok("no results state", /No packages match/.test(text("#rows")));

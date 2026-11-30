@@ -163,6 +163,29 @@ part(function (done) {
   done();
 });
 
+// ---------- Part 6 · Small (#135) ----------
+part(function (done) {
+  load(CL, function () {
+    step("Part 6: Buddy, staff pickers, GT, global search", function () {
+      role("CEO");
+      ok("PT 'Couple' is 'Buddy'", A().byId(D().packages, "pk12").name === "Buddy PT 12 Sessions");
+      ok("GT trainer type can't take PT", D().trainerTypes.filter(function (t) { return t.short === "GT"; })[0].canTakePT === false);
+      click(q('[data-dd="sel-fRep"]'));
+      var it = q('[data-dd-menu="sel-fRep"] [data-val="u6"]');
+      ok("staff picker: 'Priya Sharma (SE)' + branch line", !!it && /Priya Sharma \(SE\)/.test(it.textContent) && /Sec 31/.test(it.querySelector("[data-staff-sub]").textContent));
+      click(Dc().body);
+      var inp = q("[data-search-input]"); inp.focus(); inp.dispatchEvent(new (W().FocusEvent)("focusin", { bubbles: true }));
+      setVal(inp, "rohit");
+      ok("Ctrl K panel: Clients section with Rohit (client)", !!q('#tbSearchResults [data-pal-sec="clients"]') && !!q('#tbSearchResults [data-sr-id="p12"]'));
+      click(q('#tbSearchResults [data-sr-id="p12"]'));
+      ok("choosing a client opens the profile", q("#profileDrawer").classList.contains("open") && /Rohit Verma/.test(text("#profileDrawer")));
+      A().closeAll();
+      ok("no bad text", !badText(), badText());
+    });
+    done();
+  });
+});
+
 load(CL, function () {
   ["mock.perms", "mock.branch", "mock.settings"].forEach(function (k) { W().sessionStorage.removeItem(k); });
   W().sessionStorage.setItem("mock.role", "CEO");

@@ -29,7 +29,7 @@
   function tags(p) {
     var t = [];
     if (p.isTrial) t.push('<span class="badge badge-info">Trial</span>');
-    if (p.people === 2) t.push('<span class="badge badge-info">Couple</span>');
+    if (p.people === 2) t.push('<span class="badge badge-info">Buddy</span>');   // #135: PT "Couple" is called "Buddy"
     if (p.freeItems.length) t.push('<span class="badge">' + p.freeItems.length + " free item" + (p.freeItems.length > 1 ? "s" : "") + "</span>");
     if (p.audience !== "Both") t.push('<span class="badge">' + (p.audience === "New" ? "New clients only" : "Renewals only") + "</span>");
     if (p.requiresMembership && p.category !== "Membership") t.push('<span class="badge">Needs membership</span>');
@@ -142,8 +142,8 @@
           '<span class="hint">Add-on kinds are fixed in the app. First kind: Transfer.</span>' + A.err(errors, "subType") + "</div>" : "") +
         (isAdd || prem ? "" : '<div class="field"><label>Trial <span class="req">*</span></label>' + A.chipSeg("isTrial", [["false", "No"], ["true", "Yes"]], String(F.isTrial), !canEdit() || locked("isTrial")) + lockHint("isTrial") + "</div>") +
         (prem ? '<div class="field"><label>Trial</label><div class="input input-static">No <span class="muted">· Premium PT has no trial</span></div></div>' : "") +
-        (isPT ? '<div class="field"><label>People <span class="req">*</span></label>' + A.chipSeg("people", [["1", "Single"], ["2", "Couple"]], String(F.people), !canEdit() || locked("people")) +
-          '<span class="hint">Couple is PT only. Both people must be clients with an active membership.</span></div>' : "") +
+        (isPT ? '<div class="field"><label>People <span class="req">*</span></label>' + A.chipSeg("people", [["1", "Single"], ["2", "Buddy"]], String(F.people), !canEdit() || locked("people")) +
+          '<span class="hint">Buddy PT (2 people) is PT only. Both people must be clients with an active membership.</span></div>' : "") +
         (isAdd ? "" : '<div class="field"><label for="pkDays">' + (prem ? "Membership days" : "Days") + ' <span class="req">*</span></label><input class="input input-num' + (errors.days ? " invalid" : "") + '" id="pkDays" type="number" min="1" data-f="days" value="' + esc(F.days) + '"' + dis("days") + ">" + lockHint("days") + A.err(errors, "days") + "</div>") +
         (isPT || prem ? '<div class="field"><label for="pkSess">' + (prem ? "PT sessions" : "Sessions") + ' <span class="req">*</span></label><input class="input input-num' + (errors.sessions ? " invalid" : "") + '" id="pkSess" type="number" min="1" data-f="sessions" value="' + esc(F.sessions) + '"' + dis("sessions") + ">" + lockHint("sessions") + A.err(errors, "sessions") + "</div>" : "") +
         '<div class="field"><label for="pkPrice">Price incl. GST <span class="req">*</span></label><input class="input input-num' + (errors.price ? " invalid" : "") + '" id="pkPrice" type="number" min="0" data-f="price" value="' + esc(F.price) + '"' + dis("") + ">" +
