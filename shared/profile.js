@@ -403,6 +403,7 @@
     f.querySelector('[data-src-show="referral"]').hidden = !App.Src.isReferral(t.value);
   });
 
+  App.canEditLocked = function () { return App.can("leads.editLocked") === true; };   // #134
   // Details edit (#126): clients need clients.edit; leads unchanged.
   App.canEditDetails = function (p) { return !!p && (p.kind !== "Client" || App.scopeAllows("clients.edit", p)); };
   // FF ID (#126): only via clients.issueItems and only while empty; never edited afterwards.
@@ -602,24 +603,30 @@
       return (empty ? '<option value="">Not set yet</option>' : "") + list.map(function (o) { return "<option" + (o === v ? " selected" : "") + ">" + esc(o) + "</option>"; }).join("");
     }
     var stageEditable = !client && !isLost(p);
+    // Edit locks (#134): Mobile, Source group and Inquiry type locked (grid row leads.editLocked may change them, reason required);
+    // Email / Gender / Birth date are fill-once (editable only while empty). A disabled fieldset disables everything inside.
+    var lk = App.canEditLocked(), lock = function (html) { return '<fieldset class="lock-fs" data-lock' + (lk ? "" : " disabled") + ">" + html + "</fieldset>"; };
+    var once = function (k, html) { return '<fieldset class="lock-fs" data-once="' + k + '"' + (p[k] ? " disabled" : "") + ">" + html + "</fieldset>"; };
+    var lockHint = lk ? "Locked field: you may change it (reason required)." : "Locked after creation. Ask a Club Manager.";
     return '<div class="panel-head"><span class="muted">Editing details</span></div>' +
       '<form class="details-form" data-details novalidate>' +
         '<div class="grid grid-2">' +
           fld("Name", '<input class="input" name="name" value="' + esc(p.name) + '">', true) +
-          fld("Mobile", '<div class="row row-tight"><select class="input cc" name="cc" data-no-highlight aria-label="Country code">' + opt(L.countryCodes, p.cc) +
-            '</select><input class="input" name="mobile" value="' + esc(p.mobile) + '" inputmode="tel"></div>', true, "Unique across all branches.") +
-          fld("Email", '<input class="input" name="email" type="email" value="' + esc(p.email || "") + '">', false, "Unique across all branches.") +
-          fld("Gender", '<select class="input" name="gender">' + opt(L.genders, p.gender, true) + "</select>") +
-          fld("Birth date", '<input class="input" name="birthDate" type="date" value="' + esc(p.birthDate || "") + '">') +
+          lock(fld("Mobile", '<div class="row row-tight"><select class="input cc" name="cc" data-no-highlight aria-label="Country code">' + opt(L.countryCodes, p.cc) +
+            '</select><input class="input" name="mobile" value="' + esc(p.mobile) + '" inputmode="tel"></div>', true, "Unique across all branches. " + lockHint)) +
+          once("email", fld("Email", '<input class="input" name="email" type="email" value="' + esc(p.email || "") + '">', false, p.email ? "Filled once · can't be changed." : "Unique across all branches. Can be filled once.")) +
+          once("gender", fld("Gender", '<select class="input" name="gender">' + opt(L.genders, p.gender, true) + "</select>", false, p.gender ? "Filled once · can't be changed." : "Can be filled once.")) +
+          once("birthDate", fld("Birth date", '<input class="input" name="birthDate" type="date" value="' + esc(p.birthDate || "") + '">', false, p.birthDate ? "Filled once · can't be changed." : "Can be filled once.")) +
           // FF ID (#127): not on leads (only in Convert and on clients); client = read-only (#126).
           (client ? fld("FF ID", '<div class="ro-val" data-ff-ro>' + esc(App.empty(p.ffId, "Not set yet")) + "</div>", false, "Read-only. Added once from Membership (Add FF ID).") : "") +
-          fld("Source", '<select class="input" name="source">' + opt(App.sourcesFor(p.branchId).concat(p.source && App.sourcesFor(p.branchId).indexOf(p.source) < 0 ? [p.source] : []), p.source) + "</select>", true, p.source && App.sourcesFor(p.branchId).indexOf(p.source) < 0 ? "Not used at this branch. Change it to pick from " + App.branchName(p.branchId) + "'s sources." : "Only sources for " + App.branchName(p.branchId) + ".") +
+          lock(fld("Source", '<select class="input" name="source">' + opt(App.sourcesFor(p.branchId).concat(p.source && App.sourcesFor(p.branchId).indexOf(p.source) < 0 ? [p.source] : []), p.source) + "</select>", true, p.source && App.sourcesFor(p.branchId).indexOf(p.source) < 0 ? "Not used at this branch. Change it to pick from " + App.branchName(p.branchId) + "'s sources." : "Only sources for " + App.branchName(p.branchId) + ".")) +
           fld("Temperature", '<select class="input" name="temperature">' + opt(L.temperatures, p.temperature) + "</select>", true) +
           (stageEditable ? fld("Stage", '<select class="input" name="stage"' + (App.Trial.anyRunning(p) ? " disabled" : "") + ">" + opt(p.stage === "Trial" ? ["Trial"].concat(L.stageChoices) : L.stageChoices, p.stage) + "</select>", true,
             App.Trial.anyRunning(p) ? "Locked while a trial runs (Trial is set by Book trial). It unlocks when the trial ends." : "New / Contacted / Negotiation. Trial is set by Book trial; Converted and Lost by their own actions.") : "") +
-          fld("Inquiry type", '<select class="input" name="inquiryType">' + opt(L.inquiryTypes, p.inquiryType, true) + "</select>", true, "How they contacted us.") +
-          App.Src.extraFields(p.source, { campaign: p.campaign, referredBy: p.referredBy, referredById: p.referredById }, "pd") +
+          lock(fld("Inquiry type", '<select class="input" name="inquiryType">' + opt(L.inquiryTypes, p.inquiryType, true) + "</select>", true, "How they contacted us. " + lockHint)) +
+          lock(App.Src.extraFields(p.source, { campaign: p.campaign, referredBy: p.referredBy, referredById: p.referredById }, "pd")) +
         "</div>" +
+        (lk ? fld("Reason for changing locked fields", '<textarea class="input" name="lockReason" rows="2" placeholder="Needed only when you change Mobile, Source, Campaign, Referred by or Inquiry type"></textarea>') : "") +
         fld("Remarks", '<textarea class="input" name="remarks" rows="2">' + esc(p.remarks || "") + "</textarea>") +
         '<div class="error form-error" data-derr hidden></div>' +
         '<div class="composer-foot"><button type="button" class="btn" data-pd="cancelEdit">Cancel</button><button type="button" class="btn btn-primary" data-pd="saveEdit">Save changes</button></div>' +
@@ -631,30 +638,43 @@
   }
   function saveDetails(p) {
     var f = drawer.querySelector("[data-details]"), v = {}, err = drawer.querySelector("[data-derr]");
-    Array.prototype.forEach.call(f.elements, function (el) { if (el.name && !el.disabled) v[el.name] = el.value.trim(); });
+    Array.prototype.forEach.call(f.elements, function (el) { if (el.name && !el.matches(":disabled")) v[el.name] = el.value.trim(); });   // locked / filled-once fields are skipped (#134)
+    var lockReason = v.lockReason || ""; delete v.lockReason;
     f.querySelectorAll(".invalid").forEach(function (x) { x.classList.remove("invalid"); });
     function fail(name, msg) { var el = f.elements[name]; if (el) { el.classList.add("invalid"); el.focus(); } err.innerHTML = msg; err.hidden = false; }
     if (!v.name) return fail("name", "Name is required.");
-    if (App.mobileDigits(v.mobile).length < 10) return fail("mobile", "Enter a 10-digit mobile number.");
-    var e164 = App.toE164(v.cc || p.cc, v.mobile), hit = App.findByPhone(e164, p.id);   // #118: E.164, staff numbers too
+    if (v.mobile != null && App.mobileDigits(v.mobile).length < 10) return fail("mobile", "Enter a 10-digit mobile number.");
+    var e164 = v.mobile != null ? App.toE164(v.cc || p.cc, v.mobile) : p.phone, hit = v.mobile != null ? App.findByPhone(e164, p.id) : null;   // #118: E.164, staff numbers too
     if (hit) return fail("mobile", App.dupPhoneHtml(hit, 'data-pd="openDup"'));
     if (v.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email)) return fail("email", "Enter a valid email.");
     if (v.email && D.people.some(function (o) { return o.id !== p.id && (o.email || "").toLowerCase() === v.email.toLowerCase(); })) return fail("email", "This email is already used by another person.");
-    if (!v.inquiryType) return fail("inquiryType", "Choose how they contacted us (Inquiry type).");   // #127
-    if (!App.Src.hasCampaigns(v.source)) v.campaign = "";
-    if (!App.Src.isReferral(v.source)) { v.referredBy = ""; v.referredById = ""; }
-    else if (!v.referredBy) return fail("referredBy", "Who referred them? Search a client or type a name.");
+    if (v.inquiryType != null && !v.inquiryType) return fail("inquiryType", "Choose how they contacted us (Inquiry type).");   // #127
+    if (v.source != null) {
+      if (!App.Src.hasCampaigns(v.source)) v.campaign = "";
+      if (!App.Src.isReferral(v.source)) { v.referredBy = ""; v.referredById = ""; }
+      else if (!v.referredBy) return fail("referredBy", "Who referred them? Search a client or type a name.");
+    }
+    // #134: a change to a locked field needs a reason.
+    var LOCKED = ["cc", "mobile", "source", "campaign", "referredBy", "referredById", "inquiryType"];
+    var lockedChanged = LOCKED.some(function (k) { return v[k] != null && (p[k] || "") !== (v[k] || ""); });
+    if (lockedChanged && !lockReason) return fail("lockReason", "Give a reason for changing a locked field.");
     if (v.ffId && D.people.some(function (o) { return o.id !== p.id && o.ffId === v.ffId; })) return fail("ffId", "This FF ID is already used by another person.");
     p.phone = e164;   // stored E.164 (#118)
-    var oldStage = p.stage;
+    var oldStage = p.stage, me1 = App.firstName(App.me());
     var labels = { name: "Name", cc: "Mobile", mobile: "Mobile", email: "Email", gender: "Gender", birthDate: "Birth date", ffId: "FF ID", source: "Source",
       temperature: "Temperature", stage: "Stage", inquiryType: "Inquiry type", campaign: "Campaign", remarks: "Remarks", referredBy: "Referred by", referredById: "Referred by" }, changed = [];
+    // Every edit is logged field by field in the timeline (#134): "Priya changed Email: — → x".
+    var oldMobile = p.cc + " " + p.mobile;
     Object.keys(v).forEach(function (k) {
-      var nv = v[k] || null; if ((p[k] || null) !== nv) { p[k] = nv; if (changed.indexOf(labels[k]) < 0) changed.push(labels[k]); }
+      var nv = v[k] || null, ov = p[k] || null; if (ov === nv) return;
+      p[k] = nv; if (changed.indexOf(labels[k]) > -1) return; changed.push(labels[k]);
+      if (k === "referredById" || k === "stage") return;
+      var from = k === "cc" || k === "mobile" ? oldMobile : ov, to = k === "cc" || k === "mobile" ? (v.cc || p.cc) + " " + (v.mobile || p.mobile) : nv;
+      App.addTimeline(p.id, "note", me1 + " changed " + labels[k] + ": " + App.empty(from) + " → " + App.empty(to) + (LOCKED.indexOf(k) > -1 && lockReason ? " · reason: " + lockReason : ""));
     });
     S.editing = false;
     if (p.stage !== oldStage) App.Event.log(p.id, { type: "StageChanged", from: oldStage, to: p.stage, text: "Stage changed · " + oldStage + " → " + p.stage + " (" + App.firstName(App.me()) + ")" });   // #118
-    if (changed.length) { App.addTimeline(p.id, "note", App.firstName(App.me()) + " updated " + changed.join(", ").toLowerCase()); App.toast("Details saved", "success"); App.dataChanged(); }
+    if (changed.length) { App.toast("Details saved", "success"); App.dataChanged(); }
     else { App.toast("No changes", ""); render(); }
   }
 

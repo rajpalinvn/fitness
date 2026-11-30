@@ -137,6 +137,32 @@ part(function (done) {
   });
 });
 
+// ---------- Part 5 · Edit locks (#134) ----------
+part(function (done) {
+  step("Part 5: locked fields, fill-once, reason, field-by-field log", function () {
+    var d = D().permissionDefs.filter(function (x) { return x.key === "leads.editLocked"; })[0];
+    ok("grid row 'Edit locked lead fields': CM, RM, CEO", !!d && d.defaults.CM && d.defaults.RM && d.defaults.CEO && !d.defaults.SM && !d.defaults.SE);
+    role("Sales Executive"); openP("p1", "details"); click(q('#profileDrawer [data-pd="edit"]'));
+    var f = q("#profileDrawer [data-details]"), dis = function (n) { return f.elements[n].matches(":disabled"); };
+    ok("SE: Mobile, Source, Inquiry type locked", dis("mobile") && dis("cc") && dis("source") && dis("inquiryType") && /Locked after creation/.test(text("#profileDrawer")));
+    ok("fill-once: Aarav's email + gender set -> locked; empty ones stay editable", dis("email") === !!person("p1").email && dis("gender") === !!person("p1").gender && dis("birthDate") === !!person("p1").birthDate);
+    ok("SE: no reason box", !f.elements.lockReason);
+    click(q('#profileDrawer [data-pd="cancelEdit"]')); A().closeAll();
+    role("CEO"); openP("p1", "details"); click(q('#profileDrawer [data-pd="edit"]'));
+    f = q("#profileDrawer [data-details]");
+    ok("CEO: locked fields editable + reason box", !f.elements.mobile.matches(":disabled") && !!f.elements.lockReason);
+    var oldM = person("p1").mobile;
+    f.elements.mobile.value = "90000 07001"; click(q('#profileDrawer [data-pd="saveEdit"]'));
+    ok("changing a locked field needs a reason", /reason for changing a locked field/i.test(text("#profileDrawer [data-derr]")) && person("p1").mobile === oldM);
+    f.elements.lockReason.value = "Typo at the front desk"; click(q('#profileDrawer [data-pd="saveEdit"]'));
+    ok("saved: E.164 updated", person("p1").mobile === "90000 07001" && person("p1").phone === "+919000007001");
+    var tl = D().timeline.filter(function (t) { return t.personId === "p1"; }).map(function (t) { return t.text; }).join(" | ");
+    ok("timeline: 'Anita changed Mobile: +91 … → +91 90000 07001 · reason: …'", /Anita changed Mobile: \+91 \S+ \S+ → \+91 90000 07001 · reason: Typo at the front desk/.test(tl), tl.slice(-300));
+    A().closeAll();
+  });
+  done();
+});
+
 load(CL, function () {
   ["mock.perms", "mock.branch", "mock.settings"].forEach(function (k) { W().sessionStorage.removeItem(k); });
   W().sessionStorage.setItem("mock.role", "CEO");

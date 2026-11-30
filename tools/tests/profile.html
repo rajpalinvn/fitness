@@ -130,7 +130,7 @@ load(LEADS, function () {
         f.elements.mobile.value = "90000 01235"; f.elements.email.value = "aarav.patel@example.com"; click(q('[data-pd="saveEdit"]'));
         ok("email unique", /already used/.test(text("[data-derr]")));
         f.elements.email.value = "sneha@example.com"; click(q('[data-pd="saveEdit"]'));
-        ok("valid save updates + timeline", person("p2").email === "sneha@example.com" && /updated email/.test((click(q('[data-tab-k="timeline"]')), text(".pd-scroll"))));
+        ok("valid save updates + timeline", person("p2").email === "sneha@example.com" && /changed Email: — → sneha@example\.com/.test((click(q('[data-tab-k="timeline"]')), text(".pd-scroll"))));
       });
       step("docs", function () {
         click(q('[data-tab-k="docs"]'));

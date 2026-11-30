@@ -872,3 +872,8 @@
     to own. (c) Labels: "Cross-branch" = another branch's person; "Another owner's lead" = my branch, a lead I can't see.
     (d) Ask to own = LEADS WITH NO SALE only (open, no paid trial, not converted; needs leads.own); notifies the owner
     and the branch's Club Manager(s), event OwnRequested. Clients found this way show info only.
+134. Edit locks (24 Nov 2026, c24 part 5; real-app decision). (a) After creation, Mobile, the Source group (source,
+    campaign, referred by) and Inquiry type are LOCKED. New grid row `leads.editLocked` "Edit locked lead fields"
+    (tick; CM, RM, CEO) may change them; a reason is required when one of them changes. (b) Email, Gender, Birth date
+    are fill-once: editable only while empty. (c) Every edit is logged field by field in the timeline:
+    "<name> changed <field>: <old> → <new>" (+ " · reason: …" for locked fields). Applies to leads and clients.

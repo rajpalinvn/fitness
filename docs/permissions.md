@@ -30,6 +30,7 @@ Keys are stable dotted strings; the grid stores role × key → value.
 | `leads.viewUnassigned` | View unassigned leads (the "pool") | Leads | scope | All | Branch | Branch | None | None | None | None | None | None | None | CEO |
 | `leads.take` | Take an unassigned lead ("Take this lead") | Leads | scope | All | Branch | Branch | None | None | None | None | None | None | None | CEO |
 | `leads.viewLost` | View lost leads | Leads | scope | All | Branch | Branch | Branch | Own | None | None | None | None | None | CEO |
+| `leads.editLocked` | Edit locked lead fields: Mobile, Source group (source, campaign, referred by), Inquiry type; reason required (#134) | Leads | tick | Yes | Yes | Yes | No | No | No | No | No | No | No | CEO |
 | `leads.own` | Can own leads (owner lists, follow-up person, release / pick lists, #104) | Leads | tick | Yes | Yes | Yes | Yes | Yes | No | No | No | No | No | CEO |
 | `leads.crossBranchFollowUp` | Add a follow-up for myself on another branch's lead (walk-in / inquiry, #105) | Leads | tick | Yes | Yes | Yes | Yes | Yes | No | No | No | No | No | CEO |
 | `leads.export` | Export leads (real app only; no export screen in the mockup, #116) | Leads | tick | Yes | No | No | No | No | No | No | No | No | No | CEO |

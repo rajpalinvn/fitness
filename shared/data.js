@@ -114,6 +114,8 @@
     { key: "leads.viewUnassigned",  module: "Leads",    label: "View unassigned leads (the \"pool\")",                  type: "scope",  defaults: { CM: "Branch", RM: "Branch", CEO: "All" } },
     { key: "leads.take",            module: "Leads",    label: "Take an unassigned lead (\"Take this lead\")",           type: "scope",  defaults: { CM: "Branch", RM: "Branch", CEO: "All" } },
     { key: "leads.viewLost",        module: "Leads",    label: "View lost leads",                                       type: "scope",  defaults: { SE: "Own", SM: "Branch", CM: "Branch", RM: "Branch", CEO: "All" } },
+    // #134: Mobile, Source group (source, campaign, referred by) and Inquiry type are LOCKED after creation; this row may change them (reason required).
+    { key: "leads.editLocked",      module: "Leads",    label: "Edit locked lead fields (mobile, source, inquiry type; reason required)", type: "tick", defaults: { CM: true, RM: true, CEO: true } },
     { key: "leads.own",             module: "Leads",    label: "Can own leads (owner lists, follow-up person, release / pick lists)", type: "tick", defaults: { SE: true, SM: true, CM: true, RM: true, CEO: true } },
     { key: "leads.crossBranchFollowUp", module: "Leads", label: "Add a follow-up for myself on another branch's lead (walk-in / inquiry)", type: "tick", defaults: { SE: true, SM: true, CM: true, RM: true, CEO: true } },
     { key: "leads.export",          module: "Leads",    label: "Export leads (no export screen yet)",                   type: "tick",   defaults: {} },
