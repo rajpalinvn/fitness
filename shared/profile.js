@@ -493,7 +493,9 @@
     D.timeline.forEach(function (t) { if (t.personId === p.id) ev.push(t); });
     D.followUps.forEach(function (f) {
       if (f.personId !== p.id) return;
-      if (f.status === "Done") ev.push({ at: f.doneAt || App.dueIso(f), kind: "followup", text: App.Followup.describeDone(f), sub: f.note, by: App.fuAssignee(f) });
+      if (f.status === "Done") ev.push({ at: f.doneAt || App.dueIso(f), kind: "followup", text: App.Followup.describeDone(f), parts: App.Followup.doneParts(f),
+        // Old dummy rows have only f.note, which was the remark; new outcomes keep the plan (note) and the remark (outcomeNote) apart.
+        sub: f.outcomeNote || f.note, plan: f.outcomeNote ? f.note : null, fu: f, by: App.fuAssignee(f) });
       if (f.status === "Closed by system") ev.push({ at: f.closedAt || App.dueIso(f), kind: "cancelled", text: f.type + " on " + App.fmtDay(App.dueIso(f)) + " closed by system · " + String(f.closeReason || "").toLowerCase(), struck: true });
       if (f.status === "Cancelled") ev.push({ at: f.cancelledAt || App.dueIso(f), kind: "cancelled", text: f.type + " on " + App.fmtDay(App.dueIso(f)) + " cancelled" + (f.cancelReason ? " · " + f.cancelReason : ""), struck: true });
     });
@@ -508,14 +510,26 @@
       .sort(function (a, b) { return new Date(App.dueIso(a)) - new Date(App.dueIso(b)); });
     var all = events(p), list = all.filter(function (e) { return S.filter === "all" || KIND[e.kind].f === S.filter; });
     var filters = [["all", "All"], ["followups", "Follow-ups"], ["notes", "Notes"], ["whatsapp", "WhatsApp"], ["milestones", "Milestones"]];
+    // Counts: each chip shows how many entries it holds (Follow-ups also counts the open ones on top).
+    var count = function (k) { return all.filter(function (e) { return k === "all" || KIND[e.kind].f === k; }).length + (k === "all" || k === "followups" ? upcoming.length : 0); };
     var html = '<div class="chips tl-filters" role="group" aria-label="Filter timeline">' + filters.map(function (f) {
-      return '<button class="chip' + (S.filter === f[0] ? " selected" : "") + '" aria-pressed="' + (S.filter === f[0]) + '" data-tl-filter="' + f[0] + '">' + f[1] + "</button>";
+      return '<button class="chip' + (S.filter === f[0] ? " selected" : "") + '" aria-pressed="' + (S.filter === f[0]) + '" data-tl-filter="' + f[0] + '">' + f[1] +
+        ' <span class="chip-count">' + count(f[0]) + "</span></button>";
     }).join("") + "</div>";
+    // Follow-up numbers: 1st = the first one, by due date, counting done and open ones (cancelled / closed are not attempts).
+    var mine = D.followUps.filter(function (f) { return f.personId === p.id; });
+    S.fuNo = {};
+    mine.filter(function (f) { return f.status === "Done" || f.status === "Open"; })
+      .sort(function (a, b) { return new Date(App.dueIso(a)) - new Date(App.dueIso(b)); })
+      .forEach(function (f, i) { S.fuNo[f.id] = i + 1; });
+    var nDone = mine.filter(function (f) { return f.status === "Done"; }).length, nStop = mine.filter(function (f) { return f.status === "Cancelled" || f.status === "Closed by system"; }).length;
+    if (mine.length) html += '<div class="tl-fu-sum" data-fu-sum>' + icon("phone", "ico-sm") + " <strong>" + (nDone + upcoming.length) + " follow-up" + (nDone + upcoming.length === 1 ? "" : "s") + "</strong>" +
+      " · " + nDone + " done · " + upcoming.length + " open" + (nStop ? " · " + nStop + " cancelled or closed" : "") + "</div>";
     if (upcoming.length) {
       html += '<div class="tl-group-label">Open follow-ups</div>' + upcoming.map(function (f) {
         var st = App.followUpStatus(App.dueIso(f));
         return '<div class="tl-item tl-upcoming"><span class="tl-ico ' + st.cls + '">' + icon("clock", "ico-sm") + "</span>" +
-          '<div class="tl-main"><div><strong>' + esc(f.type) + "</strong> · " + esc(App.fmtDue(f)) + ' <span class="badge ' + st.badge + '">' + esc(st.text) + "</span></div>" +
+          '<div class="tl-main"><div><span class="tl-num">' + ordinal(S.fuNo[f.id]) + "</span> <strong>" + esc(f.type) + "</strong> · " + esc(App.fmtDue(f)) + ' <span class="badge ' + st.badge + '">' + esc(st.text) + "</span></div>" +
           '<div class="cell-sub">' + (f.note ? esc(f.note) + " · " : "") + esc(App.userName(App.fuAssignee(f))) + (App.fuAssignee(f) !== p.ownerUserId ? " · follow-up from " + esc(App.firstName(App.byId(D.users, p.ownerUserId))) : "") + "</div></div>" +
           '<div class="tl-actions"><button class="btn btn-sm btn-primary" data-pd="outcome" data-f="' + f.id + '">Log outcome</button>' +
           '<button class="btn btn-sm btn-ghost" data-pd="cancelfu" data-f="' + f.id + '">Cancel</button></div></div>';
@@ -525,13 +539,83 @@
     var last = "";
     list.forEach(function (e) {
       var lab = dayLabel(e.at);
-      if (lab !== last) { html += '<div class="tl-group-label">' + esc(lab) + "</div>"; last = lab; }
-      html += '<div class="tl-item"><span class="tl-ico">' + icon(KIND[e.kind].ic, "ico-sm") + "</span>" +
-        '<div class="tl-main"><div class="' + (e.struck ? "struck" : "") + '">' + esc(e.text) + "</div>" +
-        (e.sub ? '<div class="cell-sub">' + esc(e.sub) + "</div>" : "") +
-        '<div class="cell-sub">' + esc(App.fmtTime(e.at)) + (e.by ? " · " + esc(App.userName(e.by)) : "") + "</div></div></div>";
+      if (lab !== last) { html += '<div class="tl-group-label tl-day">' + esc(lab) + "</div>"; last = lab; }
+      var key = keyEvent(e);
+      html += '<div class="tl-item tl-entry' + (key ? " tl-key tl-key-" + key : "") + (e.parts ? " tl-fu" : "") + (isSystem(e, key) ? " tl-system" : "") + '">' +
+        '<span class="tl-time">' + esc(App.fmtTime(e.at)) + "</span>" +
+        '<span class="tl-rail"><span class="tl-ico ' + kindColor(e, key) + '">' + icon(kindIcon(e), "ico-sm") + "</span></span>" +
+        '<div class="tl-main">' + entryBody(e) + (e.by ? '<div class="cell-sub tl-by">' + esc(App.userName(e.by)) + "</div>" : "") + "</div></div>";
     });
     return html;
+  }
+  // Outcome badge colour: status = colour + the outcome words (never colour alone).
+  var OUTCOME_BADGE = { "Interested": "badge-success", "Will visit": "badge-success", "Call later": "badge-warning",
+    "No answer": "badge-warning", "Not interested": "badge-danger" };
+  // Events that change where the person stands get a tinted card, so they stand out from routine entries.
+  function keyEvent(e) {
+    if (e.kind !== "milestone") return "";
+    if (/^(Converted to Client|Payment |Renewed)/.test(e.text)) return "success";
+    if (/^Marked as Lost/.test(e.text)) return "danger";
+    if (/trial/i.test(e.text) || /^Re-opened/.test(e.text)) return "info";
+    return "";
+  }
+  function kindIcon(e) {
+    if (e.kind === "milestone" && /^(Owner changed|Owner set|Moved |Taken by|Follow-up person)/.test(e.text)) return "swap";
+    return KIND[e.kind].ic;
+  }
+  function kindColor(e, key) {
+    if (key) return key === "success" ? "green" : key === "danger" ? "red" : "blue";
+    return { followup: "blue", call: "blue", note: "amber", whatsapp: "green" }[e.kind] || "";
+  }
+  function ordinal(n) { var s = ["th", "st", "nd", "rd"], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); }
+  // Housekeeping entries (owner change, move, release, ...) are quieter than follow-ups, notes and key events.
+  function isSystem(e, key) { return e.kind === "milestone" && !key; }
+  var CHANGE_WHY = { Assigned: "Assigned", Taken: "Took the lead", Reopened: "Re-opened", TransferPick: "Picked after a branch move",
+    CrossBranch: "Cross-branch", BulkChange: "Bulk change" };
+  var CHANGE_ITEMS = { move: "Moved to the new owner", close: "Closed, 1 new follow-up for the new owner", keep: "Kept with the old owner" };
+  function userWithRole(id) { var u = App.byId(D.users, id); return u ? esc(u.name) + ' <span class="tl-role">' + esc(u.role) + "</span>" : "Nobody"; }
+  // Owner change: from -> to, why, and the follow-ups it touched (live status, so "Overdue" shows if still overdue).
+  function changeBody(e) {
+    var c = e.change, fus = (c.fuIds || []).map(function (id) { return App.byId(D.followUps, id); }).filter(Boolean);
+    return '<div class="tl-title">' + esc(c.from ? "Owner changed" : "Owner set") + "</div>" +
+      '<dl class="tl-facts">' +
+      '<dt>Owner</dt><dd><span class="tl-person">' + userWithRole(c.from) + "</span> " + icon("chevron-right", "ico-sm") + ' <span class="tl-person">' + userWithRole(c.to) + "</span></dd>" +
+      "<dt>Why</dt><dd>" + esc(CHANGE_WHY[c.reason] || c.reason || "Not set yet") + "</dd>" +
+      (c.choice ? "<dt>Open items</dt><dd>" + esc(CHANGE_ITEMS[c.choice] || c.choice) +
+        fus.map(function (f) {
+          var fs = f.status === "Open" ? App.followUpStatus(App.dueIso(f)) : { badge: "", text: f.status };
+          return '<div class="tl-moved">' + icon("clock", "ico-sm") + " <strong>" + esc(f.type) + "</strong> · " + esc(App.fmtDue(f)) + ' <span class="badge ' + fs.badge + '">' + esc(fs.text) + "</span></div>";
+        }).join("") + "</dd>" : "") +
+      "</dl>";
+  }
+  // Title in bold, the rest muted. The " · " stays in the text, so the line still reads as one sentence.
+  function entryBody(e) {
+    var d = e.parts;
+    if (e.change) return changeBody(e);
+    if (d) {
+      var n = d.next && d.next.fu, st = n && (n.status === "Open" ? App.followUpStatus(App.dueIso(n)) : { badge: "", text: n.status });
+      // The next follow-up came from this outcome, so a future one reads "Rescheduled"; Due today / Overdue / Done stay as they are.
+      if (st && st.text === "Scheduled") st = { badge: st.badge, text: "Rescheduled" };
+      var tone = (OUTCOME_BADGE[d.outcome] || "").replace("badge-", "");
+      // Read top to bottom: PLANNED (type, planned date, what it was about), then OUTCOME (one sentence
+      // "Priya called · Interested · next call Fri" with the outcome as a badge and the next step as a chip), then the remark.
+      var f = e.fu;
+      return '<dl class="tl-steps">' +
+        '<dt>Planned</dt><dd>' + (S.fuNo && S.fuNo[f.id] ? '<span class="tl-num">' + ordinal(S.fuNo[f.id]) + "</span> " : "") + '<span class="tl-type">' + esc(d.type) + "</span> " + '<span class="tl-next-when">' + esc(App.fmtDue(f)) + "</span>" +
+          (e.plan ? '<div class="tl-plan-text">' + esc(e.plan) + "</div>" : "") + "</dd>" +
+        '<dt>Outcome</dt><dd><div class="tl-title"><span class="tl-who">' + esc(d.title) + '</span><span class="tl-sep"> · </span>' +
+        '<span class="badge tl-outcome ' + (OUTCOME_BADGE[d.outcome] || "") + '">' + esc(d.outcome) + "</span>" +
+        (d.next ? '<span class="tl-nowrap"><span class="tl-sep"> · </span><span class="tl-next">' + icon("chevron-right", "ico-sm") + '<span class="tl-next-text">' + esc(d.next.text) + "</span>" +
+          '<span class="tl-next-when"> (' + esc(App.fmtDue(n)) + ')</span> <span class="badge ' + st.badge + '">' + esc(st.text) + "</span></span></span>" : "") + "</div>" +
+        (e.sub ? '<div class="tl-quote tl-said' + (tone ? " tl-said-" + tone : "") + '">' + esc(e.sub) + "</div>" : "") + "</dd></dl>";
+    }
+    // A note or WhatsApp ("Priya noted: ...") keeps only "Priya noted:" bold; other entries split at the first " · ".
+    var c = (e.kind === "note" || e.kind === "whatsapp") ? e.text.indexOf(": ") : -1;
+    var i = c >= 0 ? c + 1 : e.text.indexOf(" · "), title = i < 0 ? e.text : e.text.slice(0, i), rest = i < 0 ? "" : e.text.slice(i);
+    var bold = c >= 0 || !isSystem(e, keyEvent(e));
+    return '<div class="tl-title' + (e.struck ? " struck" : "") + '">' + (bold ? "<strong>" + esc(title) + "</strong>" : esc(title)) +
+      (rest ? '<span class="' + (c >= 0 ? "" : "tl-detail") + '">' + esc(rest) + "</span>" : "") + "</div>" +
+      (e.sub ? '<div class="tl-quote">' + esc(e.sub) + "</div>" : "");
   }
 
   // ---------- Composer (Note / Follow-up / WhatsApp) ----------

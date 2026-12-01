@@ -468,6 +468,63 @@ kbd {
 .tl-main { flex: 1; min-width: 0; }
 .tl-upcoming { padding: var(--space-3); border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); margin-bottom: var(--space-2); }
 .tl-actions { display: flex; gap: var(--space-1); flex-wrap: wrap; justify-content: flex-end; }
+/* Timeline history: time on the left, a line joining the entries, a colour per kind, key events tinted. */
+.tl-ico.blue { background: var(--color-info-soft); color: var(--color-info); }
+.tl-day { position: sticky; top: calc(-1 * var(--space-4)); z-index: 1; background: var(--color-surface); padding: var(--space-2) 0; margin-bottom: 0; }
+.tl-entry { position: relative; gap: var(--space-2); padding: var(--space-2); border-radius: var(--radius-md); }
+.tl-time { width: 64px; flex: none; padding-top: 5px; text-align: right; font-size: var(--font-size-xs); font-weight: var(--font-weight-medium); color: var(--color-text-muted); white-space: nowrap; }
+.tl-rail { position: relative; flex: none; align-self: stretch; display: flex; flex-direction: column; align-items: center; }
+.tl-rail::after { content: ""; flex: 1; width: 2px; margin-top: var(--space-1); margin-bottom: calc(-1 * var(--space-4)); background: var(--color-border); }
+.tl-entry:last-child .tl-rail::after, .tl-entry:has(+ .tl-day) .tl-rail::after { display: none; }
+/* .tl-title stays inline (no flex), so the entry reads as one sentence, also for innerText. */
+.tl-title { padding-top: 4px; line-height: 1.9; }
+.tl-detail, .tl-sep { color: var(--color-text-muted); }
+.tl-nowrap { white-space: nowrap; }
+/* Follow-up outcomes stand out (type + outcome); housekeeping entries stay quiet. */
+.tl-fu { border: 1px solid var(--color-border); background: var(--color-surface); margin: var(--space-1) 0; }
+.tl-type { display: inline-block; padding: 0 var(--space-2); border-radius: var(--radius-md); background: var(--color-info-soft); color: var(--color-info);
+  font-weight: var(--font-weight-bold); font-size: var(--font-size-sm); line-height: 1.8; }
+.tl-who { color: var(--color-text-muted); }
+.tl-outcome { font-size: var(--font-size-sm); font-weight: var(--font-weight-bold); }
+.tl-system .tl-title { font-size: var(--font-size-sm); }
+.tl-facts { display: grid; grid-template-columns: max-content 1fr; gap: var(--space-1) var(--space-3); margin: var(--space-1) 0 0; font-size: var(--font-size-sm); }
+.tl-facts dt { color: var(--color-text-muted); }
+.tl-facts dd { margin: 0; }
+.tl-role { color: var(--color-text-muted); font-size: var(--font-size-xs); }
+.tl-facts .ico-sm { vertical-align: -2px; color: var(--color-text-muted); }
+.tl-moved { margin-top: var(--space-1); }
+.tl-plan { margin-top: var(--space-1); }
+/* Follow-up card: Planned row on top, Outcome row under it. */
+.tl-steps { display: grid; grid-template-columns: max-content 1fr; gap: var(--space-2) var(--space-3); margin: 0; }
+.tl-steps dt { padding-top: 6px; font-size: var(--font-size-xs); font-weight: var(--font-weight-bold); color: var(--color-group-label); text-transform: uppercase; letter-spacing: .05em; }
+.tl-steps dd { margin: 0; min-width: 0; }
+.tl-steps dd + dt { border-top: 1px dashed var(--color-border); padding-top: calc(var(--space-2) + 6px); }
+.tl-steps dt + dd ~ dd { border-top: 1px dashed var(--color-border); padding-top: var(--space-2); }
+.tl-plan-text { margin-top: var(--space-1); }
+/* Follow-up counting: number per follow-up, totals line, counts on the filter chips. */
+.tl-num { display: inline-block; min-width: 26px; padding: 0 var(--space-1); border-radius: var(--radius-md); background: var(--color-neutral-soft); color: var(--color-text);
+  font-size: var(--font-size-sm); font-weight: var(--font-weight-bold); text-align: center; line-height: 1.8; }
+.tl-fu-sum { margin: 0 0 var(--space-2); font-size: var(--font-size-sm); color: var(--color-text-muted); }
+.tl-fu-sum strong { color: var(--color-text); }
+.tl-fu-sum .ico-sm { vertical-align: -2px; }
+.chip-count { margin-left: 2px; padding: 0 6px; border-radius: 999px; background: var(--color-neutral-soft); color: var(--color-neutral); font-size: var(--font-size-xs); }
+.chip.selected .chip-count { background: var(--color-surface); color: var(--color-primary); }
+/* The outcome remark is what happened: full text colour, tinted in the outcome's colour. */
+.tl-said { color: var(--color-text); font-size: var(--font-size-md); font-weight: var(--font-weight-medium); border-radius: 0 var(--radius-md) var(--radius-md) 0;
+  background: var(--color-neutral-soft); border-left-color: var(--color-neutral); padding: var(--space-2) var(--space-3); }
+.tl-said-success { background: var(--color-success-soft); border-left-color: var(--color-success); }
+.tl-said-warning { background: var(--color-warning-soft); border-left-color: var(--color-warning); }
+.tl-said-danger { background: var(--color-danger-soft); border-left-color: var(--color-danger); }
+.tl-next { display: inline-block; padding: 0 var(--space-2); border: 1px solid var(--color-border); border-radius: var(--radius-md);
+  background: var(--color-surface); font-size: var(--font-size-sm); line-height: 1.8; white-space: nowrap; }
+.tl-next .ico-sm { vertical-align: -2px; margin-right: 2px; }
+.tl-next-text { font-weight: var(--font-weight-medium); }
+.tl-next-when { color: var(--color-text-muted); }
+.tl-quote { margin-top: var(--space-2); padding: var(--space-1) var(--space-3); border-left: 3px solid var(--color-border); color: var(--color-text-muted); font-size: var(--font-size-sm); }
+.tl-by { margin-top: var(--space-1); }
+.tl-key-success { background: var(--color-success-soft); }
+.tl-key-danger { background: var(--color-danger-soft); }
+.tl-key-info { background: var(--color-info-soft); }
 .task-row { display: flex; gap: var(--space-3); align-items: center; padding: var(--space-3) 0; border-bottom: 1px solid var(--color-border); }
 .task-row.is-closed { opacity: .7; }
 
