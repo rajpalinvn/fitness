@@ -85,3 +85,12 @@ Roles with no `leads.view` (Trainer / MXM / Finance by default) see the note "Le
 ## 5. Status
 Ready for review
 - Renewals due (#129): clients whose membership is Renewal due or Expired (still in renewals) and that I can renew; row action **Renew in advance** / **Renew**; View all → Clients `?view=renewal`. Same visibility as Clients with pending items (`clients.view`).
+
+## Part 7 (#136): Quotes to bill · Ownership requests
+
+| Section | Who sees it | Row | Action |
+|---|---|---|---|
+| Quotes to bill | `sales.sellFromQuote` (SE, SM, CM, CEO); rows = open quotes on MY leads / clients (owner or open follow-up holder), soonest valid-till first | Name · Lead / Client · package · price · trainer · Assessment #N · branch · badge "Valid till <date>" (red when 1 day or less) | Convert (lead, quote preselected) / Buy PT (client) |
+| Ownership requests | `leads.assign` Branch / All; rows = pending Ask to own requests whose REQUESTER's branch I cover | Name · branch · "<requester> (<branch>) asks to own · now <owner>" · "Waiting for approval" | Review (modal: Approve / Reject + reason; reason required to reject) |
+
+States: empty "No quotes to bill" / "No ownership requests"; loading skeleton and error as the other sections.

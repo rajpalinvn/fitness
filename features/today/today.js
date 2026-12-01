@@ -1,6 +1,6 @@
 /* Today: the first screen staff see every day (decisions #22, #24, #61–#63).
    Sections: Overdue or not set · Due today · My open tasks · Unassigned leads (New / Released) ·
-   Transferred in · needs follow-up person · Trial approvals pending · Clients with pending items.
+   Transferred in · needs follow-up person · Quotes to bill · Ownership requests · Trial approvals pending · Clients with pending items.
    Each: count, up to 5 rows, ONE main action per row, "View all". Uses the shared flows only. */
 (function () {
   var D = window.DUMMY, esc = App.esc, icon = App.icon;
@@ -62,6 +62,12 @@
   // PT quote requests (#111): for pt.quote users, the open requests asked from ME.
   function quoteRole() { return App.can("pt.quote") !== "None"; }
   function quoteReqs() { var u = me(); return quoteRole() && u ? D.quoteRequests.filter(function (r) { return r.status === "Open" && r.askedUserId === u.id; }) : []; }
+  // Quotes to bill (#136 3): open PT quotes on MY leads / clients, soonest expiry first.
+  function billRole() { return App.can("sales.sellFromQuote") === true; }
+  function toBill() { return billRole() ? App.Quote.toBill().filter(function (x) { return inTopBranch(x.p); }) : []; }
+  // Ownership requests (#136 4): Ask to own requests I can approve (leads.assign of the requester's branch).
+  function ownRole() { var s = App.can("leads.assign"); return s === "Branch" || s === "All"; }
+  function ownReqs() { return ownRole() ? App.Cross.ownForMe() : []; }
   function approvalsRole() { return App.can("trials.approve") !== "None"; }
   function approvals() { return approvalsRole() ? App.Trial.pendingApprovals().filter(function (x) { return inTopBranch(x.p); }) : []; }
   function renewals() {
@@ -160,6 +166,24 @@
         return row({ open: p.id, title: esc(p.name) + ' <span class="muted">· ' + esc(p.stage) + "</span>",
           sub: "From " + esc(App.firstName(App.byId(D.users, r.byUserId))) + " · " + esc(App.fmtShortWhen(r.at)) + " · " + esc(App.branchName(p.branchId)) + '<div class="cell-sub">“' + esc(r.note) + "”</div>",
           status: '<span class="badge badge-warning">Quote requested</span>', action: App.Quote.canCreate(p) ? btn("quote", "Create quote", { p: p.id }) : "" });
+      } },
+    { k: "tobill", area: "b", t: "Quotes to bill", ic: "note", tone: "amber", get: toBill, words: "PT quotes on your leads / clients", show: billRole,
+      empty: "No quotes to bill", allToast: "All open quotes on your leads and clients are listed here",
+      row: function (x) {
+        var q = x.q, p = x.p, mo = App.Quote.money(q), left = App.daysFromToday(q.validTill + "T12:00:00");
+        var a = App.Assess.list(p).filter(function (r) { return r.quotes.indexOf(q) > -1; })[0];
+        return row({ open: p.id, title: esc(p.name) + ' <span class="muted">· ' + (p.kind === "Client" ? "Client" : "Lead") + "</span>",
+          sub: esc(q.package) + " · " + App.fmtMoney(mo.final) + " · trainer " + esc(App.firstName(App.byId(D.users, q.trainerUserId))) + (a ? " · " + esc(a.label) : "") + " · " + esc(App.branchName(p.branchId)),
+          status: '<span class="badge ' + (left <= 1 ? "badge-danger" : "badge-warning") + '" data-valid-till>Valid till ' + esc(App.fmtIsoDate(q.validTill)) + "</span>",
+          action: btn("bill", p.kind === "Client" ? "Buy PT" : "Convert", { p: p.id }) });
+      } },
+    { k: "ownreq", area: "o", t: "Ownership requests", ic: "user", tone: "amber", get: ownReqs, words: "Ask to own · approve or reject", show: ownRole,
+      empty: "No ownership requests", allToast: "All requests you can decide are listed here",
+      row: function (x) {
+        var r = x.r, p = x.p;
+        return row({ open: p.id, title: esc(p.name) + ' <span class="muted">· ' + esc(App.branchName(p.branchId)) + "</span>",
+          sub: esc(App.firstName(App.byId(D.users, r.byUserId))) + " (" + esc(App.branchName(r.branchId)) + ") asks to own · now " + esc(p.ownerUserId ? App.firstName(App.byId(D.users, p.ownerUserId)) : "Unassigned") + " · " + esc(App.fmtShortWhen(r.at)),
+          status: '<span class="badge badge-warning">Waiting for approval</span>', action: btn("ownrev", "Review", { r: r.id }) });
       } },
     // Flagged payments (#117): duplicate payment references, for the people the "Duplicate payment reference" rule notifies.
     { k: "flagged", area: "f", t: "Flagged payments", ic: "alert", tone: "red", get: function () { return App.PayRef.flaggedForMe(); }, words: "duplicate references", show: function () { return ruleOn(); },
@@ -272,6 +296,8 @@
       if (d.act === "pay") App.collectPayment(d.p, d.item);
       if (d.act === "payrev") App.PayRef.review(d.p, d.no);
       if (d.act === "review") App.Trial.review(d.tr);
+      if (d.act === "bill") App.QuoteUI.bill(d.p);
+      if (d.act === "ownrev") App.Lead.reviewOwn(d.r);
       if (d.act === "done") {
         var t = App.byId(D.workTasks, d.t); t.status = "Done"; t.doneAt = new Date().toISOString();
         if (t.personId) App.addTimeline(t.personId, "milestone", App.firstName(App.me()) + " finished task · " + t.title);

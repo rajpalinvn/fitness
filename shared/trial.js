@@ -77,6 +77,8 @@
     h += '<div class="bill-group"><div class="bill-line"><div class="bill-what">Dates</div><div class="bill-amt">' + esc(App.fmtDate(new Date(C.start + "T00:00").toISOString())) + (e && k.days > 1 ? " – " + esc(App.fmtDate(e.toISOString())) : "") + "</div></div></div>";
     if (k.price) h += '<div class="bill-total"><span>Total to pay · in full</span><strong data-total>' + App.fmtMoney(k.price) + "</strong></div><p class=\"hint\">No discount, no items, no partial payment on a trial.</p>";
     else h += '<p class="hint">Free trial · no payment. Nothing extra: no accessories, free items, FF ID or key fob.</p>';
+    if (type === "PT" && !C.atBranch) { var oa = App.Assess.open(p);
+      h += '<p class="assess-line" data-assess-next>' + icon("note", "ico-sm") + (oa && !oa.trial ? "Part of Assessment #" + oa.n + " (quote sent, no trial yet)" : "This starts Assessment #" + App.Assess.nextNo(p)) + "</p>"; }
     h += type === "PT" ? '<p class="hint" data-tr-trainer>Trainer: ' + (C.trainerId ? esc(App.userName(C.trainerId)) : "—") + " · no approval (PT assessment, decided by " + esc(App.firstName(App.me())) + ").</p>"
       : '<p class="hint">Approval asked from: ' + (C.approverId ? esc(App.userName(C.approverId)) : "—") + " · a pending reference, not a block.</p>";
     return h;
@@ -193,6 +195,7 @@
     var e = Object.assign({}, check3(), isPaid() ? check4() : {});
     if (Object.keys(e).length) { C.errors = e; C.step = e.comment || e.approverId || e.trainerId ? 3 : 4; render(); return; }
     var p = person(), k = pkg(), type = T.typeOf(k), now = new Date().toISOString(), me = App.me(), apr = T.approvers(p);
+    var oa0 = type === "PT" ? App.Assess.open(p) : null, an = type === "PT" ? (oa0 && !oa0.trial ? oa0.n : App.Assess.nextNo(p)) : 0, joins = !!(oa0 && !oa0.trial);
     var startIso = new Date(C.start + "T00:00").toISOString(), endIso = endDate().toISOString(), paid = isPaid();
     var t = { id: "tr" + Date.now(), type: type, kind: paid ? "paid" : "free", packageId: k.id, package: k.name, from: startIso, to: endIso, price: k.price, paid: paid ? k.price : 0,
       branchId: C.atBranch || p.branchId, crossBranch: C.atBranch ? true : undefined, bookedByUserId: me.id, bookedAt: now, comment: C.comment.trim(), approverUserId: type === "PT" ? null : (C.approverId || null),
@@ -206,8 +209,12 @@
       (paid ? " · " + App.fmtMoney(k.price) + " paid in full (" + C.pay.method + ", receipt " + t.receiptNo + ")" : "") + (n > 1 ? " · " + ordinal(n) + " " + App.Trial.label(type) + " trial" : "") +
       (type === "PT" ? " · trainer " + App.firstName(App.byId(D.users, t.trainerUserId)) + " · booked by " + App.firstName(me) + " (no approval)"
         : t.approverUserId ? " · approval asked from " + App.firstName(App.byId(D.users, t.approverUserId)) : " · no approver available at " + App.branchName(p.branchId));
+    // #136: a PT trial starts the assessment round (one word for the whole MXM PT-selling round).
+    if (type === "PT") txt = (joins ? "Assessment #" + an + " · PT trial with " : "Assessment #" + an + " started · PT trial with ") + App.firstName(App.byId(D.users, t.trainerUserId)) +
+      " · " + k.name + " · " + App.fmtShortWhen(startIso) + (k.days > 1 ? " – " + App.fmtShortWhen(endIso) : "") + (paid ? " · " + App.fmtMoney(k.price) + " paid in full (receipt " + t.receiptNo + ")" : " · free") + " · booked by " + App.firstName(me);
     App.addTimeline(p.id, "milestone", txt);
     App.Event.log(p.id, { type: "TrialBooked", to: t.id, reason: type, remark: t.comment });
+    if (type === "PT" && !joins) App.Event.log(p.id, { type: "AssessmentStarted", to: "TrialRunning", reason: "PtTrial", remark: "Assessment #" + an });
     if (type === "PT") { /* no approval request */ }
     else if (t.approverUserId) D.notifications.unshift({ id: "n" + Date.now(), text: "Trial approval asked from you: " + p.name + " · " + k.name + " (" + App.firstName(me) + ")", at: now, unread: true, forUserId: t.approverUserId, trialId: t.id });
     else D.notifications.unshift({ id: "n" + Date.now(), text: "Trial booked with no approver available: " + p.name + " · " + k.name + " · " + App.branchName(p.branchId), at: now, unread: true, forUserId: null, trialId: t.id });
@@ -288,11 +295,14 @@
   }
   // Packages for a LEAD quote: Premium PT only (#89), active, sold at the person's branch, not a trial.
   // Leads: Premium PT (membership + PT). Active clients (#130): PT packages (they already have a membership).
-  function quotePackages(p) { if (p && p.kind === "Client") return D.packages.filter(function (x) { return x.active && x.category === "PT" && !x.isTrial && x.branchIds.indexOf(p.branchId) > -1; });
+  function quotePackages(p) { if (p && p.kind === "Client") return D.packages.filter(function (x) { return x.active && (x.category === "PT" || x.type === "Premium PT") && !x.isTrial && x.branchIds.indexOf(p.branchId) > -1; });
     return D.packages.filter(function (x) { return x.active && x.type === "Premium PT" && !x.isTrial && x.branchIds.indexOf(p.branchId) > -1 && x.audience !== "Renewal"; }); }
   function create(pid) {
     var p = qPerson(pid); if (!Q.canCreate(p)) return;
-    var S2 = { pkgId: "", trainerId: "", mode: "%", disc: "", reason: "", reasonOther: "", note: "", trial: false, err: "" }, req = Q.openRequest(p.id);
+    var S2 = { pkgId: "", trainerId: "", mode: "%", disc: "", reason: "", reasonOther: "", note: "", grp: "All", err: "" }, req = Q.openRequest(p.id);
+    var oa = App.Assess.open(p), an = oa && !Q.openOf(p.id) ? oa.n : App.Assess.nextNo(p) + (oa && Q.openOf(p.id) ? 1 : 0);
+    var forLine = oa && oa.trial && !Q.openOf(p.id) ? "For Assessment #" + an + " · trial with " + App.firstName(App.byId(D.users, oa.trial.trainerUserId)) + ", " + App.fmtIsoDate(oa.trial.from.slice(0, 10))
+      : "Starts Assessment #" + an + " · no trial";
     var m2 = App.makeModal("quoteModal");
     m2.title.textContent = "Create PT quote";
     function k() { return S2.pkgId ? App.byId(D.packages, S2.pkgId) : null; }
@@ -311,12 +321,21 @@
       return "";
     }
     function draw() {
-      var trs = Q.trainers(p), pk = quotePackages(p), mo = money(), de = discErr();
-      m2.body.innerHTML = '<p class="muted">' + esc(p.name) + " · " + esc(App.branchName(p.branchId)) + (req ? " · requested by " + esc(App.firstName(App.byId(D.users, req.byUserId))) + ": “" + esc(req.note) + "”" : "") + "</p>" +
+      var trs = Q.trainers(p), all = quotePackages(p), mo = money(), de = discErr(), client = p.kind === "Client";
+      var pk = all.filter(function (x) { return S2.grp === "All" || (S2.grp === "PT" ? x.type !== "Premium PT" : x.type === "Premium PT") || x.id === S2.pkgId; });
+      var nextMem = client && k() && k().type === "Premium PT" && p.membership && App.Renew.status(p) && App.Renew.status(p).key !== "expired";
+      function grpChip(g, label) { var n = all.filter(function (x) { return g === "All" || (g === "PT" ? x.type !== "Premium PT" : x.type === "Premium PT"); }).length, dis = !n;
+        return '<button type="button" class="chip' + (S2.grp === g ? " selected" : "") + '" data-qgrp="' + g + '" aria-pressed="' + (S2.grp === g) + '"' + (dis ? ' disabled title="' + (g === "PT" ? "Leads: Premium PT only (no membership yet)" : "None at this branch") + '"' : "") + ">" + label + ' <span class="muted">' + n + "</span></button>"; }
+      function optText(x) { return x.name + " · " + (x.sessions ? x.sessions + " sessions · " : "") + x.days + " days · " + App.fmtMoney(x.price); }
+      m2.body.innerHTML = '<div class="assess-line" data-q-for>' + icon("note", "ico-sm") + esc(forLine) + "</div>" +
+        '<p class="muted">' + esc(p.name) + " · " + esc(App.branchName(p.branchId)) + (req ? " · requested by " + esc(App.firstName(App.byId(D.users, req.byUserId))) + ": “" + esc(req.note) + "”" : "") + "</p>" +
         '<div>' +
-        '<div class="field"><label for="qPkg">Package <span class="req">*</span></label><select class="input" id="qPkg" data-q="pkgId"><option value="">Choose…</option>' +
-          pk.map(function (x) { return '<option value="' + x.id + '"' + (x.id === S2.pkgId ? " selected" : "") + ">" + esc(x.name) + " · " + App.fmtMoney(x.price) + "</option>"; }).join("") + "</select>" +
-          '<span class="hint">' + (p.kind === "Client" ? "Client: PT packages (membership already running)." : "Leads: Premium PT only (membership + PT).") + "</span></div>" +
+        '<div class="field"><label for="qPkg">Package <span class="req">*</span></label>' +
+          '<div class="chips mb-1" role="group" aria-label="Package group" data-q-groups>' + grpChip("All", "All") + grpChip("PT", "PT") + grpChip("Premium PT", "Premium PT") + "</div>" +
+          '<select class="input" id="qPkg" data-q="pkgId"><option value="">Choose…</option>' +
+          pk.map(function (x) { return '<option value="' + x.id + '"' + (x.id === S2.pkgId ? " selected" : "") + ">" + esc(optText(x)) + "</option>"; }).join("") + "</select>" +
+          '<span class="hint" data-q-pkghint>' + (nextMem ? "Premium PT on a client with a running membership: the membership part becomes the <strong>Next membership</strong> (starts " + esc(App.fmtIsoDate(App.Renew.startIso(p))) + ", same as an advance renewal); PT starts at billing."
+            : client ? "Client: PT packages, or Premium PT (membership part = next membership)." : "Leads: Premium PT only (membership + PT).") + "</span></div>" +
         '<div class="field"><label for="qTrainer">Trainer <span class="req">*</span></label><select class="input" id="qTrainer" data-q="trainerId"><option value="">Choose…</option>' +
           trs.map(function (u) { return '<option value="' + u.id + '"' + (u.id === S2.trainerId ? " selected" : "") + ">" + esc(u.name) + "</option>"; }).join("") + "</select>" +
           '<span class="hint">Trainers of ' + esc(App.branchName(p.branchId)) + " who can take PT.</span></div>" +
@@ -332,7 +351,6 @@
             (S2.reason === "Other" ? '<input class="input mt-1" id="qReasonOther" data-q="reasonOther" value="' + esc(S2.reasonOther) + '" placeholder="Write the reason" aria-label="Other reason">' : "") + "</div>" : "") : "") +
         '<div class="field"><label>Valid till</label><div class="input input-static" data-q-valid>' + esc(App.fmtIsoDate(Q.validTillDefault())) + ' <span class="muted">· ' + App.setting("ptQuoteValidDays") + " days (Settings)</span></div></div>" +
         '<div class="field"><label for="qNote">Note</label><textarea class="input" id="qNote" data-q="note" rows="2" placeholder="e.g. Mornings, 3x a week">' + esc(S2.note) + "</textarea></div>" +
-        '<label class="switch"><input type="checkbox" id="qTrial" data-q="trial"' + (S2.trial ? " checked" : "") + "><span>Book a PT trial with this trainer next</span></label>" +
         '<span class="error" data-qerr' + (S2.err ? "" : " hidden") + ">" + esc(S2.err) + "</span>";
       m2.body.querySelectorAll("select").forEach(function (s) { App.enhanceSelect(s); });
     }
@@ -341,7 +359,9 @@
       S2[f] = e.target.type === "checkbox" ? e.target.checked : e.target.value;
       if (e.type === "change" || f === "disc") { var pos = f === "disc"; draw(); if (pos) { var i = m2.body.querySelector("#qDisc"); i.focus(); try { i.setSelectionRange(i.value.length, i.value.length); } catch (x) {} } }
     };
-    m2.body.onclick = function (e) { var b = e.target.closest("[data-qmode]"); if (b) { S2.mode = b.dataset.qmode; draw(); } };
+    m2.body.onclick = function (e) {
+      var g = e.target.closest("[data-qgrp]"); if (g && !g.disabled) { S2.grp = g.dataset.qgrp; draw(); return; }
+      var b = e.target.closest("[data-qmode]"); if (b) { S2.mode = b.dataset.qmode; draw(); } };
     draw();
     m2.foot.innerHTML = '<button class="btn" data-close>Cancel</button><button class="btn btn-primary" data-save>Save quote</button>';
     m2.foot.querySelector("[data-save]").onclick = function () {
@@ -354,10 +374,12 @@
         status: "Open", createdByUserId: me.id, createdAt: now, requestId: req ? req.id : null };
       D.ptQuotes.push(q);
       if (req) { req.status = "Closed"; req.closedAt = now; req.quoteId = q.id; }   // the open request closes when a quote is made
-      App.Event.log(p.id, { type: "QuoteCreated", to: q.id, remark: q.note, text: "PT quote by " + App.firstName(me) + " · " + x.name + " · trainer " + App.firstName(App.byId(D.users, q.trainerUserId)) +
-        " · " + App.fmtMoney(mo.final) + (mo.disc ? " (" + App.fmtMoney(mo.disc) + " off PT)" : "") + " · valid till " + App.fmtIsoDate(q.validTill) });
-      App.close(m2.el); App.toast("PT quote saved for " + p.name, "success"); App.dataChanged();
-      if (S2.trial) App.Trial.open(p.id, { trainerId: q.trainerUserId });
+      var rd = App.Assess.list(p).filter(function (a) { return a.quotes.indexOf(q) > -1; })[0], qn = rd ? rd.n : an;
+      if (rd && !rd.trial && rd.quotes.length === 1) App.Event.log(p.id, { type: "AssessmentStarted", to: "QuoteSent", reason: "QuoteNoTrial", remark: "Assessment #" + qn });
+      // #136 timeline words: "Quote sent (Assessment #1) · <package> · <price> · valid till <date>"
+      App.Event.log(p.id, { type: "QuoteCreated", to: q.id, remark: q.note, text: "Quote sent (Assessment #" + qn + ") · " + x.name + " · " + App.fmtMoney(mo.final) + (mo.disc ? " (" + App.fmtMoney(mo.disc) + " off PT)" : "") +
+        " · valid till " + App.fmtIsoDate(q.validTill) + " · trainer " + App.firstName(App.byId(D.users, q.trainerUserId)) + " · by " + App.firstName(me) });
+      App.close(m2.el); App.toast("Quote sent · Assessment #" + qn + " · " + p.name, "success"); App.dataChanged();
     };
     App.openModal("quoteModal");
   }
@@ -374,21 +396,52 @@
     };
     App.openModal("quoteCancelModal");
   }
-  // Quote box on a lead profile: request status, quotes with status, and the actions this user has.
-  function box(p) {
-    if (!p || (p.kind !== "Lead" && !Q.canQuoteOn(p))) return "";   // #130: active clients too (MXM starts a PT quote directly)
-    var r = Q.openRequest(p.id), qs = Q.list(p.id).filter(function (q) { return q.status === "Open" || q.status === "Expired"; }), as = App.Assess.list(p);
-    if (!r && !qs.length && !as.length && !Q.canRequest(p) && !Q.canCreate(p)) return "";
-    return '<div class="callout" data-quote-box>' + icon("note") + '<div class="grow"><strong>PT quote</strong>' +
-      (as.length ? '<div class="cell-sub" data-assess>' + as.map(function (a) { return esc(a.label) + " · " + esc(App.fmtIsoDate(a.trial.from.slice(0, 10))) + " · " + esc(App.userName(a.trial.trainerUserId)) + " " + App.Assess.badge(a.status); }).join("<br>") + "</div>" : "") +
-      (r ? '<div class="cell-sub" data-quote-req>Requested from ' + esc(App.userName(r.askedUserId)) + " by " + esc(App.firstName(App.byId(D.users, r.byUserId))) + " · " + esc(App.fmtShortWhen(r.at)) + " · “" + esc(r.note) + "”</div>" : "") +
-      qs.map(function (q) {
-        var mo = Q.money(q);
-        return '<div class="mt-1" data-quote-row="' + q.id + '">' + esc(q.package) + " · trainer " + esc(App.firstName(App.byId(D.users, q.trainerUserId))) + " · " + App.fmtMoney(mo.final) + (mo.disc ? ' <span class="cell-sub">(' + App.fmtMoney(mo.disc) + " off)</span>" : "") + " " + Q.statusBadge(q) +
-          (Q.canCancel(q) ? ' <button class="link-btn" data-pd="quoteCancel" data-q="' + q.id + '">Cancel</button>' : "") + "</div>";
-      }).join("") +
-      '<div class="stack mt-1">' + (Q.canRequest(p) ? '<button class="btn btn-sm" data-pd="quoteReq">Request PT quote</button>' : "") +
-        (Q.canCreate(p) ? '<button class="btn btn-sm btn-primary" data-pd="quoteNew">Create PT quote</button>' : "") + "</div></div></div>";
+  // ---------- PT assessment card (#136 A): replaces the PT quote box, on leads and clients ----------
+  // Title "Assessment #N" + status pill, step lines (Trial / Quote / Billed or No sale) and ONE action for the viewer:
+  // MXM / CM (pt.quote): Create quote · owner SE: Bill quote · after the round closed: Book trial (starts #N+1) · SE: Request PT quote.
+  function ptRunning(p) { var s = p.pt && App.packageStatus(p.pt); return !!(s && s.key !== "expired"); }
+  function action(p, last) {
+    var open = App.Assess.isOpen(last), oq = Q.openOf(p.id);
+    if (oq && Q.canBill(p)) return { k: "quoteBill", t: "Bill quote", primary: true };
+    if (Q.canCreate(p)) {
+      if (!oq && (open || !last)) return { k: "quoteNew", t: "Create quote", primary: true };
+      if (!open && last && !ptRunning(p) && App.Trial.canBookPT(p) && T.canBook(p).show && !T.canBook(p).disabled) return { k: "ptTrial", t: "Book trial", primary: false, hint: "starts Assessment #" + (last.n + 1) };
+      return null;
+    }
+    if (Q.canRequest(p) && !open) return { k: "quoteReq", t: "Request PT quote", primary: false };
+    return null;
   }
-  App.QuoteUI = { request: request, create: create, cancel: cancelQuote, box: box, packages: quotePackages };
+  function steps(p, a) {
+    var t = a.trial, q = a.quote, l = [];
+    l.push('<li data-step="trial"><span class="assess-k">Trial</span>' + (t ? esc(App.userName(t.trainerUserId)) + " · " + esc(App.fmtIsoDate(t.from.slice(0, 10))) + (t.to.slice(0, 10) !== t.from.slice(0, 10) ? " – " + esc(App.fmtIsoDate(t.to.slice(0, 10))) : "") +
+      (App.Trial.isRunning(t) ? " · " + (App.daysFromToday(t.to) === 0 ? "ends today" : "ends in " + App.daysFromToday(t.to) + " days") : App.Trial.isEnded(t) ? " · ended" : " · booked") : '<span class="muted">No trial · quote made directly</span>') + "</li>");
+    if (q) { var mo = Q.money(q);
+      l.push('<li data-step="quote"><span class="assess-k">Quote</span>' + esc(q.package) + " · " + App.fmtMoney(mo.final) + (mo.disc ? ' <span class="cell-sub">(' + App.fmtMoney(mo.disc) + " off)</span>" : "") +
+        (q.status === "Open" ? " · valid till " + esc(App.fmtIsoDate(q.validTill)) : q.status === "Used" ? "" : " " + Q.statusBadge(q)) +
+        " · trainer " + esc(App.firstName(App.byId(D.users, q.trainerUserId))) + (Q.canCancel(q) ? ' <button class="link-btn" data-pd="quoteCancel" data-q="' + q.id + '">Cancel quote</button>' : "") + "</li>"); }
+    else l.push('<li data-step="quote"><span class="assess-k">Quote</span><span class="muted">' + (a.status === "NoSale" ? "None" : "Not made yet") + "</span></li>");
+    if (a.status === "Converted") l.push('<li data-step="billed"><span class="assess-k">Billed</span>' + esc(App.fmtIsoDate((q.usedAt || q.createdAt).slice(0, 10))) + " · by " + esc(App.userName(q.usedByUserId)) + "</li>");
+    else if (a.status === "NoSale") l.push('<li data-step="nosale"><span class="assess-k">Closed</span>No sale · ' + esc(a.reason) + "</li>");
+    else l.push('<li data-step="billed"><span class="assess-k">Billed</span><span class="muted">Not yet</span></li>');
+    return '<ul class="assess-steps">' + l.join("") + "</ul>";
+  }
+  function box(p) {
+    if (!p || (p.kind !== "Lead" && !Q.canQuoteOn(p) && !App.Assess.list(p).length)) return "";
+    var as = App.Assess.list(p), last = as[as.length - 1] || null, r = Q.openRequest(p.id), act = action(p, last);
+    if (!as.length && !r && !act) return "";
+    var earlier = as.slice(0, -1).reverse();
+    return '<div class="callout assess-card" data-quote-box data-assess-card>' + icon("note") + '<div class="grow"><strong>PT assessment</strong>' +
+      (last ? '<div class="assess-head" data-assess-head><span>' + esc(last.label) + "</span>" + App.Assess.badge(last.status) + "</div>" + steps(p, last)
+        : '<div class="cell-sub" data-assess-none>No assessment yet. It starts with a PT trial or a quote.</div>') +
+      (r ? '<div class="cell-sub" data-quote-req>Quote requested from ' + esc(App.userName(r.askedUserId)) + " by " + esc(App.firstName(App.byId(D.users, r.byUserId))) + " · " + esc(App.fmtShortWhen(r.at)) + " · “" + esc(r.note) + "”</div>" : "") +
+      (earlier.length ? '<div class="cell-sub" data-assess-past>Earlier: ' + earlier.map(function (a) { return esc(a.label) + " · " + esc(App.Assess.STATUS[a.status][1]) + (a.endAt ? " · " + esc(App.fmtIsoDate(a.endAt.slice(0, 10))) : ""); }).join("; ") + "</div>" : "") +
+      (act ? '<div class="stack mt-1"><button class="btn btn-sm' + (act.primary ? " btn-primary" : "") + '" data-pd="' + act.k + '" data-assess-act="' + act.k + '">' + esc(act.t) + "</button>" +
+        (act.hint ? '<span class="cell-sub">' + esc(act.hint) + "</span>" : "") + "</div>" : "") + "</div></div>";
+  }
+  // Bill the open quote (#136 1): a lead converts with the quote locked; an active client buys it in Buy PT.
+  function billQuote(pid) {
+    var p = qPerson(pid), q = p && Q.openOf(p.id); if (!q || !Q.canBill(p)) return;
+    if (p.kind === "Lead") App.Convert.open(p.id, { quoteId: q.id }); else App.BuyPt.open(p.id, q.id);
+  }
+  App.QuoteUI = { request: request, create: create, cancel: cancelQuote, box: box, bill: billQuote, action: action, packages: quotePackages };
 })();

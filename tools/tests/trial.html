@@ -6,7 +6,9 @@
 var ROOT = "../../", LEADS = ROOT + "features/leads/index.html", TODAY = ROOT + "features/today/index.html", PK = ROOT + "features/settings/packages.html";
 var out = [], fr = document.getElementById("f");
 function ok(name, cond, extra) { out.push((cond ? "PASS " : "FAIL ") + name + (extra != null && !cond ? "  [" + extra + "]" : "")); }
-function load(url, cb) { fr.onload = function () { fr.onload = null; setTimeout(cb, 900); }; fr.src = url; }
+function load(url, cb) { fr.onload = function () { fr.onload = null; setTimeout(function () { legacyPremium(); cb(); }, 900); }; fr.src = url; }
+// #136: the old Premium PT packages are switched OFF in data.js; these number checks still use them, so the test turns them back on.
+function legacyPremium() { try { ["pk17", "pk18", "pk21"].forEach(function (id) { var k = W().App.byId(W().DUMMY.packages, id); if (k) k.active = true; }); } catch (e) {} }
 function W() { return fr.contentWindow; } function Dc() { return W().document; }
 function q(s) { return Dc().querySelector(s); } function qa(s) { return Dc().querySelectorAll(s); }
 function click(el) { if (!el) throw new Error("missing element"); el.dispatchEvent(new (W().MouseEvent)("click", { bubbles: true })); }
@@ -74,7 +76,7 @@ load(LEADS, function () {
       finish();
       var p = person("p26"), t = p.trials[p.trials.length - 1];
       ok("trial record: PT, free, approval 'Not needed', trainer Deepak; stage -> Trial", t.type === "PT" && t.kind === "free" && t.approval === "Not needed" && t.approverUserId === null && t.trainerUserId === "u8" && p.stage === "Trial");
-      ok("timeline 'trainer Deepak · no approval'; no approval notification", D().timeline.some(function (x) { return x.personId === "p26" && /Free PT trial booked · PT Trial Session/.test(x.text) && /trainer Deepak/.test(x.text) && /no approval/.test(x.text); }) && !D().notifications.some(function (n) { return n.trialId === t.id; }));
+      ok("timeline 'Assessment #1 started · PT trial with Deepak' (#136); no approval notification", D().timeline.some(function (x) { return x.personId === "p26" && /^Assessment #1 started · PT trial with Deepak · PT Trial Session/.test(x.text); }) && !D().notifications.some(function (n) { return n.trialId === t.id; }));
       ok("done screen: no Approval pending", !/Approval pending/.test(mtext()));
       click(q('#trialMode [data-tr="done"]'));
       ok("profile: PT trial badge, no approval badge; NEXT STEP trial line", /PT trial/.test(text(".pd-badges")) && !/Approval pending/.test(text(".pd-badges")) && /Free PT trial · ends/.test(text(".next-step")));
@@ -221,7 +223,7 @@ load(LEADS, function () {
             ok("PT (not trial): requires membership checked + locked", q('[data-f="requiresMembership"]').checked && q('[data-f="requiresMembership"]').disabled);
             click(q('[data-seg="isTrial"][data-val="true"]'));
             ok("PT trial: default OFF, editable, hint 'ON = clients only; OFF = leads and clients'", !q('[data-f="requiresMembership"]').checked && !q('[data-f="requiresMembership"]').disabled && /ON = clients only; OFF = leads and clients/.test(text("#pkgDrawer")));
-            ok("20 packages incl. 2 PT trials", D().packages.length === 20 && D().packages.filter(function (x) { return x.isTrial && x.category === "PT"; }).length === 2);
+            ok("24 packages incl. 2 PT trials", D().packages.length === 24 && D().packages.filter(function (x) { return x.isTrial && x.category === "PT"; }).length === 2);
             ok("settings labels say 'each trial type'", /each trial type/.test(D().settingDefs[0].label));
           });
           document.getElementById("out").textContent = out.join("\n");

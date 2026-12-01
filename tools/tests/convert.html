@@ -5,7 +5,9 @@
 var ROOT = "../../", LEADS = ROOT + "features/leads/index.html";
 var out = [], fr = document.getElementById("f");
 function ok(name, cond, extra) { out.push((cond ? "PASS " : "FAIL ") + name + (extra != null && !cond ? "  [" + extra + "]" : "")); }
-function load(url, cb) { fr.onload = function () { setTimeout(cb, 800); }; fr.src = url; }
+function load(url, cb) { fr.onload = function () { setTimeout(function () { legacyPremium(); cb(); }, 800); }; fr.src = url; }
+// #136: the old Premium PT packages are switched OFF in data.js; these number checks still use them, so the test turns them back on.
+function legacyPremium() { try { ["pk17", "pk18", "pk21"].forEach(function (id) { var k = W().App.byId(W().DUMMY.packages, id); if (k) k.active = true; }); } catch (e) {} }
 function W() { return fr.contentWindow; } function Dc() { return W().document; }
 function q(s) { return Dc().querySelector(s); } function qa(s) { return Dc().querySelectorAll(s); }
 function vis(el) { return !!el && el.getClientRects().length > 0 && W().getComputedStyle(el).visibility !== "hidden"; }

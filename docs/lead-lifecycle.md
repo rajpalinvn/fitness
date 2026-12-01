@@ -41,6 +41,8 @@ Event { id, personId, type, from, to, reason, remark, byUserId, at, branchId }
 | SalesRepChanged | default rep → rep | — | "Sales rep changed from Karan to Priya by Karan" |
 | QuoteRequested | — → asked user | note | "PT quote requested from Meera by Rahul · wants weight-loss PT" |
 | QuoteCreated / QuoteUsed / QuoteExpired / QuoteCancelled | Open → Used / Expired / Cancelled | — | "PT quote by Sunita · Quarterly + 12 PT · trainer Deepak · ₹27,800 · valid till 25 Nov" |
+| AssessmentStarted / AssessmentClosed (#136) | — → TrialRunning / QuoteSent; Open → Converted / NoSale | PtTrial, QuoteNoTrial; reason of No sale | "Assessment #1 started · PT trial with Sanjay" · "Quote sent (Assessment #1) · Premium PT 3 Months · ₹65,000 · valid till 8 Dec" · "Assessment #1 · Converted" · "Assessment #1 · No sale · quote expired" |
+| OwnRequested / OwnApproved / OwnRejected (#133, #136) | — → requester | reason (required to reject) | "Priya asked to own this lead · waiting for approval" · "Ask to own by Priya · approved by Sunita" |
 | SellHereStarted / SellHereCancelled | — | remark | "Sell here started by Priya (Sec 31) · joins today" / "Sell here cancelled · nothing changed" |
 
 **Mockup:** `App.Event.log(personId, {...})` writes the event into `DUMMY.events` and the human line into the timeline.
@@ -106,7 +108,9 @@ Event { id, personId, type, from, to, reason, remark, byUserId, at, branchId }
 ## 7b. PT quotes (#110–#113)
 - SE sells membership only. PT / Premium PT: SE "Request PT quote" → CM / MXM "Create PT quote" (trainer, price, discount within the creator's limit, valid N days) → SE bills it locked.
 - **Request = Own rule (like #97):** an open request makes the person visible to the asked person, an Open quote to its creator, even with `leads.view` = None, but only view + quote actions. Access ends when the request closes (quote created) and when the quote is Used / Expired / Cancelled.
-- Leads only for now (Premium PT, #89); the data model is person-agnostic for client PT quotes later (Renewals).
+- Leads and active clients (#130, #136): a client's open quote is billed LOCKED in "Buy PT" (Summary · Payment); a lead's in Convert.
+- **PT assessment (#136)** = one round: starts with a PT trial or a quote without a trial, ends Converted or No sale (trial ended without a quote / quote expired or cancelled; nightly job). Card "PT assessment" with ONE action for the viewer.
+- **Ask to own (#136):** a request with approval. Approvers = `leads.assign` of the requester's branch (self-approval allowed); the owner changes only on approval (owner-change dialog); owner + requester notified.
 
 ## 8. Later
 Each later item fits on an existing mechanism, so nothing needs a rewrite.
@@ -120,4 +124,4 @@ Each later item fits on an existing mechanism, so nothing needs a rewrite.
 | CEO pending-work counts (per staff / branch) | events (counts by type / user) + grid row |
 | Unassigned reason "Released by owner" | Unassigned reason list + event OwnerChanged (reason ReleasedByOwner) |
 | Clients' ownership for renewals | the same ownership model + events on the client |
-| Client PT quotes (PT only, client Sell mode) | the same quote model (personId) + events + notification rule "PT quote requested" |
+| Client PT sale without a quote + the paid PT trial adjust on a normal PT sale (#94 c4) | client Sell mode (Renewals) + the Buy PT mode (#136) |

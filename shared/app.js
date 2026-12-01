@@ -684,20 +684,51 @@
     if (p && p.pt) out.push({ what: "PT", line: p.pt, st: App.packageStatus(p.pt) });
     return out.filter(function (x) { return x.st; });
   };
-  // ---------- Assessments (#130): an assessment = an MXM-led PT trial ----------
-  // Numbered per person: Assessment #1, then Re-assessment #2, #3 … Status: TrialRunning / QuoteSent / Converted / NoSale.
+  // ---------- PT assessment (#130, changed by #136): ONE word for the whole MXM PT-selling round ----------
+  // An Assessment (#1, #2 …) starts with a PT trial OR with a quote made without a trial; it ends Converted (quote billed) or
+  // No sale (trial ended without a quote, or the quote expired / was cancelled). No "Start assessment" button.
+  // Rounds are derived from PT trials + quotes in time order: a PT trial or a quote starts a new round when there is no
+  // open round; a quote made during an open round (trial running) belongs to it.
   App.Assess = {
     STATUS: { TrialRunning: ["badge-info", "Trial running"], QuoteSent: ["badge-warning", "Quote sent"], Converted: ["badge-success", "Converted"], NoSale: ["", "No sale"] },
     list: function (p) {
-      var ts = App.Trial.list(p).filter(function (t) { return t.type === "PT"; }).sort(function (a, b) { return new Date(a.from) - new Date(b.from); });
-      var qs = App.Quote.list(p.id);
-      return ts.map(function (t, i) {
-        var nextFrom = ts[i + 1] ? new Date(ts[i + 1].from) : null;
-        var q = qs.filter(function (x) { var at = new Date(x.createdAt); return at >= new Date(new Date(t.from).getTime() - 864e5) && (!nextFrom || at < nextFrom); }).pop();
-        var st = App.Trial.isRunning(t) ? "TrialRunning" : q && q.status === "Used" ? "Converted" : q && q.status === "Open" ? "QuoteSent" : "NoSale";
-        return { n: i + 1, label: i === 0 ? "Assessment #1" : "Re-assessment #" + (i + 1), trial: t, quote: q || null, status: st };
+      var items = App.Trial.list(p).filter(function (t) { return t.type === "PT"; }).map(function (t) { return { k: "t", at: new Date(t.from).getTime(), x: t }; })
+        .concat(App.Quote.list(p.id).map(function (q) { return { k: "q", at: new Date(q.createdAt).getTime(), x: q }; }))
+        .sort(function (a, b) { return a.at - b.at || (a.k === "t" ? -1 : 1); });
+      var out = [], cur = null;
+      function status(r) {
+        if (r.quotes.some(function (q) { return q.status === "Used"; })) return "Converted";
+        if (r.quotes.some(function (q) { return q.status === "Open"; })) return "QuoteSent";
+        if (r.trial && !App.Trial.isEnded(r.trial)) return "TrialRunning";   // booked (future) or running
+        return "NoSale";
+      }
+      // Was the round still open at time T? (trial booked / running that day, or a quote valid and not used / cancelled yet)
+      function day(x) { var d = new Date(x); return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
+      function openAt(r, T) {
+        var d = day(T);
+        if (r.quotes.some(function (q) { return q.usedAt && new Date(q.usedAt) <= T; })) return false;
+        if (r.quotes.some(function (q) { return new Date(q.createdAt) <= T && !(q.cancelledAt && new Date(q.cancelledAt) <= T) && q.validTill >= d; })) return true;
+        return !!(r.trial && day(r.trial.to) >= d);
+      }
+      items.forEach(function (it) {
+        var open = cur && openAt(cur, new Date(it.at));
+        if (it.k === "q" && open) { cur.quotes.push(it.x); return; }                 // a quote made while the round is open belongs to it
+        if (it.k === "t" && open && !cur.trial) { cur.trial = it.x; return; }   // trial booked while a quote-only round is open
+        cur = { n: out.length + 1, trial: it.k === "t" ? it.x : null, quotes: it.k === "q" ? [it.x] : [] };
+        out.push(cur);
+      });
+      return out.map(function (r) {
+        var st = status(r), q = r.quotes[r.quotes.length - 1] || null, used = r.quotes.filter(function (x) { return x.status === "Used"; })[0];
+        var reason = st !== "NoSale" ? "" : !q ? "PT trial ended without a quote" : q.status === "Cancelled" ? "quote cancelled" : "quote expired";
+        var endAt = st === "Converted" ? used.usedAt || used.createdAt : st === "NoSale" ? (q ? q.cancelledAt || q.expiredAt || (q.validTill + "T23:59:00") : r.trial.to) : null;
+        return { n: r.n, label: "Assessment #" + r.n, trial: r.trial, quote: used || q, quotes: r.quotes, status: st, reason: reason, endAt: endAt,
+          startAt: r.trial ? r.trial.from : r.quotes[0].createdAt };
       });
     },
+    // The number the NEXT round gets (Book PT trial / quote with no open round), or the open round's number.
+    nextNo: function (p) { var l = App.Assess.list(p), last = l[l.length - 1]; return !last ? 1 : App.Assess.isOpen(last) ? last.n : last.n + 1; },
+    isOpen: function (a) { return !!a && (a.status === "TrialRunning" || a.status === "QuoteSent"); },
+    open: function (p) { var l = App.Assess.list(p), last = l[l.length - 1]; return App.Assess.isOpen(last) ? last : null; },
     last: function (p) { var l = App.Assess.list(p); return l[l.length - 1] || null; },
     badge: function (st) { var s = App.Assess.STATUS[st]; return '<span class="badge ' + s[0] + '">' + s[1] + "</span>"; },
     // MXM work card of an active client (one each, in this order): pt / running / quote / reassess / never; "" = nothing to do.
@@ -708,7 +739,7 @@
       if (last && last.status === "TrialRunning") return "running";
       if (App.Quote.list(p.id).some(function (q) { return q.status === "Open"; })) return "quote";
       if (!last) return "never";
-      return -App.daysFromToday(last.trial.to) >= App.setting("reassessAfterDays") ? "reassess" : "";
+      return last.endAt && -App.daysFromToday(last.endAt) >= App.setting("reassessAfterDays") ? "reassess" : "";
     },
     CARDS: [["never", "Never assessed", "no PT trial yet"], ["running", "Trial running", "assessment today / on"], ["quote", "Quote sent", "waiting for the sale"],
       ["reassess", "Re-assess due", "last assessment long ago"], ["pt", "PT active", "running PT"]]
@@ -1002,14 +1033,45 @@
   // Ask to own (#133): leads with NO SALE only (no paid trial, not converted), not mine.
   Cross.canAskOwn = function (p) {
     var u = App.demoUser();
-    return !!u && Cross.isOpenLead(p) && p.ownerUserId !== u.id && !App.Trial.list(p).some(function (t) { return t.kind === "paid"; }) && App.can("leads.own") === true;
+    return !!u && Cross.isOpenLead(p) && p.ownerUserId !== u.id && !App.Trial.list(p).some(function (t) { return t.kind === "paid"; }) && App.can("leads.own") === true && !Cross.myOwnPending(p);
   };
+  // Ask to own = a request that needs APPROVAL (#136 4). Approvers = users with leads.assign covering the REQUESTER's branch
+  // (Branch scope on that branch, or All); the requester may approve their own request. The lead's owner changes only on approval.
+  Cross.ownApprovers = function (branchId) {
+    return DUMMY.users.filter(function (u) {
+      var r = Perm.roleByName(u.role); if (!r || u.platform) return false;
+      var sc = Perm.get(r.short, "leads.assign"); return sc === "All" || (sc === "Branch" && u.branchIds.indexOf(branchId) > -1);
+    });
+  };
+  Cross.ownPending = function (p) { return (DUMMY.ownRequests || []).filter(function (r) { return r.personId === p.id && r.status === "Pending"; }); };
+  Cross.myOwnPending = function (p) { var u = App.demoUser(); return Cross.ownPending(p).filter(function (r) { return u && r.byUserId === u.id; })[0] || null; };
   Cross.askOwn = function (p) {
     if (!Cross.canAskOwn(p)) return false;
-    var me = App.demoUser(), to = [p.ownerUserId].concat(DUMMY.users.filter(function (u) { return u.roleKey === "CLUB_MANAGER" && u.branchIds.indexOf(p.branchId) > -1; }).map(function (u) { return u.id; })).filter(Boolean);
-    DUMMY.notifications.unshift({ id: "nown" + Date.now(), event: "askOwn", text: App.firstName(me) + " asks to own " + p.name + " · " + App.branchName(p.branchId), at: new Date().toISOString(), unread: true, toUserIds: to });
-    Event.log(p.id, { type: "OwnRequested", to: me.id, text: App.firstName(me) + " asked to own this lead" });
+    var me = App.demoUser(), br = Cross.myBranch(), now = new Date().toISOString();
+    var r = { id: "or" + Date.now(), personId: p.id, byUserId: me.id, branchId: br, at: now, status: "Pending", decidedByUserId: null, decidedAt: null, reason: null };
+    DUMMY.ownRequests.push(r);
+    var to = [p.ownerUserId].concat(Cross.ownApprovers(br).map(function (u) { return u.id; })).filter(function (x, i, a) { return x && a.indexOf(x) === i; });
+    DUMMY.notifications.unshift({ id: "nown" + Date.now(), event: "askOwn", ownReqId: r.id, text: App.firstName(me) + " asks to own " + p.name + " · " + App.branchName(p.branchId) + " · waiting for approval", at: now, unread: true, toUserIds: to });
+    Event.log(p.id, { type: "OwnRequested", to: me.id, text: App.firstName(me) + " asked to own this lead · waiting for approval" });
     return true;
+  };
+  // Requests I can decide (Today "Ownership requests"): pending, and I am an approver of the requester's branch.
+  Cross.ownForMe = function () {
+    var u = App.demoUser(); if (!u) return [];
+    return (DUMMY.ownRequests || []).filter(function (r) { return r.status === "Pending" && Cross.ownApprovers(r.branchId).some(function (a) { return a.id === u.id; }); })
+      .map(function (r) { return { r: r, p: App.byId(DUMMY.people, r.personId) }; }).filter(function (x) { return x.p && Cross.isOpenLead(x.p); });
+  };
+  // Record the decision (the owner change itself runs through App.Owner.change on approval). Owner + requester are notified.
+  Cross.decideOwn = function (rid, decision, reason) {
+    var r = App.byId(DUMMY.ownRequests, rid), p = r && App.byId(DUMMY.people, r.personId), me = App.demoUser(), now = new Date().toISOString(); if (!r || !p) return null;
+    r.status = decision; r.decidedByUserId = me.id; r.decidedAt = now; r.reason = reason || null;
+    var who = App.firstName(App.byId(DUMMY.users, r.byUserId));
+    Event.log(p.id, { type: decision === "Approved" ? "OwnApproved" : "OwnRejected", to: r.byUserId, remark: reason || null,
+      text: "Ask to own by " + who + " · " + decision.toLowerCase() + " by " + App.firstName(me) + (reason ? " · " + reason : "") });
+    DUMMY.notifications.forEach(function (n) { if (n.ownReqId === r.id) n.unread = false; });
+    DUMMY.notifications.unshift({ id: "nown" + Date.now(), event: "askOwnDecided", ownReqId: r.id, text: "Ask to own " + p.name + " (" + who + ") " + decision.toLowerCase() + " by " + App.firstName(me) + (reason ? " · " + reason : ""),
+      at: now, unread: true, toUserIds: [p.ownerUserId, r.byUserId].filter(Boolean) });
+    return r;
   };
   Cross.myBranch = function () {
     var u = App.demoUser(); if (!u) return null;
@@ -1045,8 +1107,32 @@
   // #130: a PT quote can be started on an open lead OR directly on an active client (Active / Renewal due).
   Quote.canQuoteOn = function (p) { var cs = p && p.kind === "Client" ? App.clientStatus(p) : null; return Quote.isOpenLead(p) || (!!cs && (cs.key === "active" || cs.key === "renewal")); };
   Quote.canCreate = function (p) { return Quote.canQuoteOn(p) && App.scopeAllows("pt.quote", p, { strictOwn: true }); };
+  // Sees the person by the grid: leads by the lead rows, clients by clients.view.
+  Quote.sees = function (p) { return !!p && (p.kind === "Lead" ? App.canSeeGrid(p) : App.scopeAllows("clients.view", p)); };
+  // "Mine" for billing (#136 b): I own the person OR I hold an open follow-up on them.
+  Quote.mine = function (p) {
+    var me = App.demoUser(); if (!me || !p) return false;
+    return p.ownerUserId === me.id || DUMMY.followUps.some(function (f) { return f.personId === p.id && f.status === "Open" && (f.assignedToUserId || f.ownerUserId) === me.id; });
+  };
+  Quote.openOf = function (pid) { return Quote.list(pid).filter(function (q) { return q.status === "Open"; })[0] || null; };
+  // #136 C: an SE can request a PT quote on an open lead OR an active client (Active / Renewal due), not only on a lead.
   Quote.canRequest = function (p) {
-    return Quote.isOpenLead(p) && App.can("sales.sellFromQuote") === true && !Quote.canCreate(p) && !Quote.openRequest(p.id) && App.canSeeGrid(p);
+    return Quote.canQuoteOn(p) && App.can("sales.sellFromQuote") === true && !Quote.canCreate(p) && !Quote.openRequest(p.id) && !Quote.openOf(p.id) && Quote.sees(p);
+  };
+  // Bill the open quote (#113, #136 1): leads in Convert, active clients in Buy PT. Owner / follow-up holder; managers by their scope.
+  Quote.canBill = function (p) {
+    if (!p || !Quote.openOf(p.id) || App.can("sales.sellFromQuote") !== true || !Quote.sees(p)) return false;
+    if (p.kind === "Client") { var cs = App.clientStatus(p); if (!cs || (cs.key !== "active" && cs.key !== "renewal")) return false; }
+    else if (!Quote.isOpenLead(p)) return false;
+    var sc = App.can(p.kind === "Lead" ? "leads.view" : "clients.edit");
+    return Quote.mine(p) || sc === "Branch" || sc === "All";
+  };
+  // Today "Quotes to bill" (#136 3): open quotes on MY leads / clients (owner or open follow-up), soonest expiry first.
+  Quote.toBill = function () {
+    if (App.can("sales.sellFromQuote") !== true) return [];
+    return DUMMY.ptQuotes.filter(function (q) { var p = App.byId(DUMMY.people, q.personId); return q.status === "Open" && Quote.mine(p) && Quote.canBill(p); })
+      .sort(function (a, b) { return a.validTill < b.validTill ? -1 : a.validTill > b.validTill ? 1 : 0; })
+      .map(function (q) { return { q: q, p: App.byId(DUMMY.people, q.personId) }; });
   };
   Quote.canCancel = function (q) {
     var me = App.demoUser(), p = App.byId(DUMMY.people, q.personId), s = App.can("pt.quote");
@@ -1072,6 +1158,26 @@
   };
   App.Quote = Quote;
   Quote.expireRun();
+  // MOCKUP: page-load job (the real app: nightly, after the quote expiry). An assessment closes as No sale when its PT trial
+  // ended without a quote, or its quote expired / was cancelled (#136). Logged once per round (p.assessClosed), at the time it closed,
+  // by the system: event AssessmentClosed + timeline "Assessment #1 · No sale · <reason>".
+  App.Assess.noSaleRun = function () {
+    var n = 0;
+    DUMMY.people.forEach(function (p) {
+      App.Assess.list(p).forEach(function (a) {
+        if (a.status !== "NoSale") return;
+        p.assessClosed = p.assessClosed || {};
+        if (p.assessClosed[a.n]) return;
+        p.assessClosed[a.n] = a.endAt || new Date().toISOString(); n++;
+        var at = a.endAt && new Date(a.endAt) < new Date() ? new Date(a.endAt).toISOString() : new Date().toISOString();
+        var ev = { id: "ev" + Date.now() + Math.floor(Math.random() * 100000), personId: p.id, type: "AssessmentClosed", from: "Open", to: "NoSale", reason: a.reason, remark: null, byUserId: null, at: at, branchId: p.branchId };
+        DUMMY.events.push(ev);
+        DUMMY.timeline.push({ personId: p.id, at: at, kind: "milestone", text: a.label + " · No sale · " + a.reason, by: null, eventId: ev.id });
+      });
+    });
+    return n;
+  };
+  App.Assess.noSaleRun();
   // Ownership badges, ONE place for the Leads list, Today and the profile (#97, #98, #100, L23):
   // "Follow-up from <owner>", "Releases tomorrow", "Transferred in", "Unassigned · New / Released".
   App.ownershipBadges = function (p, o) {

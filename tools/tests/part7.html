@@ -1,0 +1,223 @@
+<!doctype html>
+<html><head><meta charset="utf-8"></head><body><pre id="out">running</pre>
+<iframe id="f" style="width:1280px;height:900px"></iframe>
+<script>
+// Part 7 (#136): PT assessment (one round word) · Create quote modal · client quote billing (Buy PT) · No sale job ·
+// Today "Quotes to bill" + "Ownership requests" · Ask to own approval · fill-once fields · client composer + NEXT STEP fixes.
+var ROOT = "../../", CL = ROOT + "features/clients/index.html", TODAY = ROOT + "features/today/index.html";
+var out = [], fr = document.getElementById("f");
+function ok(name, cond, extra) { out.push((cond ? "PASS " : "FAIL ") + name + (extra != null && !cond ? "  [" + extra + "]" : "")); }
+function load(url, cb) { fr.onload = function () { fr.onload = null; setTimeout(cb, 900); }; fr.src = url; }
+function W() { return fr.contentWindow; } function Dc() { return W().document; } function A() { return W().App; } function D() { return W().DUMMY; }
+function q(s) { return Dc().querySelector(s); } function qa(s) { return Dc().querySelectorAll(s); }
+function click(el) { if (!el) throw new Error("missing element"); el.dispatchEvent(new (W().MouseEvent)("click", { bubbles: true })); }
+function text(s) { var e = q(s); return e ? e.innerText : ""; }
+function setVal(s, v) { var e = typeof s === "string" ? q(s) : s; if (!e) throw new Error("missing " + s); e.value = v; e.dispatchEvent(new (W().Event)("input", { bubbles: true })); e.dispatchEvent(new (W().Event)("change", { bubbles: true })); }
+function step(name, fn) { try { fn(); } catch (e) { ok(name + " (threw)", false, e.message); } }
+function badText() { return /\bnull\b|\bundefined\b|Jan 0001|\[object Object\]|NaN|Invalid Date/.exec(Dc().body.innerText); }
+function role(r) { A().setRole(r); }
+function openP(id, tab) { A().openProfile(id, { state: "normal", tab: tab }); }
+function person(id) { return A().byId(D().people, id); }
+function editP(id) { openP(id, "details"); var b = q('#profileDrawer [data-pd="edit"]'); if (b) click(b); }
+function card() { return text("#profileDrawer [data-assess-card]"); }
+function act() { var b = q("#profileDrawer [data-assess-act]"); return b ? b.dataset.assessAct : ""; }
+function iso(n) { var d = new Date(); d.setDate(d.getDate() + n); return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
+function tl(pid, rx) { return D().timeline.some(function (x) { return x.personId === pid && rx.test(x.text); }); }
+var parts = [];
+function part(fn) { parts.push(fn); }
+function runParts(i) { if (i >= parts.length) { document.getElementById("out").textContent = out.join("\n"); return; } parts[i](function () { runParts(i + 1); }); }
+
+// ---------- A. PT assessment: rounds, statuses, the card (4 states), one action ----------
+part(function (done) {
+  load(CL, function () {
+    step("A: rounds derived from PT trials + quotes", function () {
+      var a43 = A().Assess.list(person("p43"));
+      ok("Manish: #1 No sale (quote expired), #2 Quote sent with no trial", a43.length === 2 && a43[0].status === "NoSale" && a43[0].reason === "quote expired" && a43[1].status === "QuoteSent" && !a43[1].trial, JSON.stringify(a43.map(function (a) { return [a.n, a.status, a.reason]; })));
+      var a42 = A().Assess.list(person("p42"));
+      ok("Tanvi: #1 Trial running", a42.length === 1 && a42[0].status === "TrialRunning" && a42[0].label === "Assessment #1");
+      var a24 = A().Assess.list(person("p24"));
+      ok("Zoya: #1 Converted (quote q4 billed)", a24.length === 1 && a24[0].status === "Converted" && a24[0].quote.id === "q4");
+      var a7 = A().Assess.list(person("p7"));
+      ok("Vivaan: #1 No sale · PT trial ended without a quote", a7.length === 1 && a7[0].status === "NoSale" && a7[0].reason === "PT trial ended without a quote");
+      ok("one word: no 'Re-assessment' label", !A().Assess.list(person("p43")).some(function (a) { return /Re-assessment/.test(a.label); }));
+      ok("next round number", A().Assess.nextNo(person("p7")) === 2 && A().Assess.nextNo(person("p42")) === 1 && A().Assess.nextNo(person("p13")) === 1);
+    });
+    step("A: No sale job (page load = nightly) logs once, at the close time, by the system", function () {
+      ok("timeline 'Assessment #1 · No sale · quote expired' (Manish) + 'PT trial ended without a quote' (Vivaan)", tl("p43", /^Assessment #1 · No sale · quote expired$/) && tl("p7", /^Assessment #1 · No sale · PT trial ended without a quote$/));
+      var n0 = A().Assess.noSaleRun();
+      ok("runs again: nothing new (once per round)", n0 === 0);
+      var x = { id: "qns", personId: "p13", packageId: "pk9", package: "PT 12 Sessions", trainerUserId: "u8", price: 12000, refPrice: 0, discount: 0, validTill: iso(-1), status: "Open", createdByUserId: "u4", createdAt: new Date(Date.now() - 864e5 * 3).toISOString() };
+      D().ptQuotes.push(x);   // Harsh: no other trials / quotes
+      A().Quote.expireRun(); var n1 = A().Assess.noSaleRun();
+      ok("quote expires -> its assessment closes No sale (event AssessmentClosed, system)", x.status === "Expired" && n1 === 1 && A().Event.of("p13", "AssessmentClosed").some(function (e) { return e.to === "NoSale" && e.byUserId === null; }) && tl("p13", /^Assessment #1 · No sale · quote expired$/));
+    });
+    step("A: card states + ONE action", function () {
+      role("MXM"); openP("p42", "timeline");
+      ok("Trial running card: title, pill, trial line, Create quote (MXM)", /PT assessment/.test(card()) && /Assessment #1/.test(text("[data-assess-head]")) && /Trial running/.test(text("[data-assess-head]")) && /Sanjay Pillai/.test(text('[data-step="trial"]')) && act() === "quoteNew" && qa("#profileDrawer [data-assess-act]").length === 1);
+      A().closeAll(); role("Sales Executive"); openP("p43", "timeline");
+      ok("Quote sent card: quote line (package, price, valid till), earlier round, Bill quote (owner SE)", /Quote sent/.test(text("[data-assess-head]")) && /Assessment #2/.test(text("[data-assess-head]")) && /Quarterly \+ 12 PT/.test(text('[data-step="quote"]')) && /valid till/.test(text('[data-step="quote"]')) && /No trial/.test(text('[data-step="trial"]')) && /Earlier: Assessment #1 · No sale/.test(text("[data-assess-past]")) && act() === "quoteBill");
+      A().closeAll(); role("MXM"); openP("p24", "timeline");
+      ok("Converted card: Billed line with date + by Pooja, no action", /Converted/.test(text("[data-assess-head]")) && /Pooja Khanna/.test(text('[data-step="billed"]')) && !act());
+      A().closeAll(); role("Club Manager"); openP("p7", "timeline");
+      ok("No sale card: Closed line + Book trial (starts #2)", /No sale/.test(text("[data-assess-head]")) && /PT trial ended without a quote/.test(text('[data-step="nosale"]')) && act() === "ptTrial" && /starts Assessment #2/.test(card()));
+      click(q('#profileDrawer [data-assess-act="ptTrial"]'));
+      click(q('#trialMode [data-tpkg="pk19"]'));
+      ok("Book trial (PT): 'This starts Assessment #2'", /This starts Assessment #2/.test(text("#trialMode [data-assess-next]")));
+      A().closeAll(); A().closeAll();
+      ok("no bad text", !badText(), badText());
+    });
+    done();
+  });
+});
+
+// ---------- B. Create quote modal ----------
+part(function (done) {
+  load(CL, function () {
+    step("B: modal top line, groups, option text, no trial toggle", function () {
+      role("MXM"); A().QuoteUI.create("p42");
+      ok("top line 'For Assessment #1 · trial with Sanjay, <date>'", /^For Assessment #1 · trial with Sanjay, /.test(text("#quoteModal [data-q-for]").trim()));
+      ok("no 'Book a PT trial with this trainer next' toggle", !q("#qTrial") && !/Book a PT trial/.test(text("#quoteModal")));
+      ok("lead: PT chip disabled, Premium PT only, options 'sessions · days · price'", q('#quoteModal [data-qgrp="PT"]').disabled && Array.prototype.slice.call(q("#qPkg").options, 1).every(function (o) { return /sessions · \d+ days · ₹/.test(o.textContent) && A().byId(D().packages, o.value).type === "Premium PT"; }));
+      ok("the four final Premium PT packages are offered; the old ones are switched off", ["pk23", "pk24", "pk25", "pk26"].every(function (id) { return !!q('#qPkg option[value="' + id + '"]'); }) && !q('#qPkg option[value="pk17"]') && A().byId(D().packages, "pk17").active === false);
+      ok("package values (#136 D)", A().byId(D().packages, "pk23").price === 65000 && A().byId(D().packages, "pk23").referenceMembershipPrice === 8500 && A().byId(D().packages, "pk26").days === 365 && A().byId(D().packages, "pk26").sessions === 144);
+      setVal("#qPkg", "pk23"); setVal("#qTrainer", "u13");
+      click(q("#quoteModal [data-save]"));
+      ok("timeline 'Quote sent (Assessment #1) · <package> · <price> · valid till <date>'", tl("p42", /^Quote sent \(Assessment #1\) · Premium PT 3 Months · 36 Sessions · ₹65,000 · valid till /));
+      A().closeAll(); role("Club Manager"); A().QuoteUI.create("p1");
+      ok("no round yet: 'Starts Assessment #1 · no trial'", /Starts Assessment #1 · no trial/.test(text("#quoteModal [data-q-for]")));
+      A().closeAll(); A().QuoteUI.create("p18");
+      ok("client: PT and Premium PT groups", !q('#quoteModal [data-qgrp="PT"]').disabled && !q('#quoteModal [data-qgrp="Premium PT"]').disabled);
+      click(q('#quoteModal [data-qgrp="PT"]'));
+      ok("group chip PT filters the list", Array.prototype.slice.call(q("#qPkg").options, 1).every(function (o) { return A().byId(D().packages, o.value).type !== "Premium PT"; }));
+      click(q('#quoteModal [data-qgrp="All"]')); setVal("#qPkg", "pk24");
+      ok("client with a running membership + Premium PT -> membership part = Next membership", /Next membership/.test(text("#quoteModal [data-q-pkghint]")));
+      A().closeAll();
+      ok("no bad text", !badText(), badText());
+    });
+    done();
+  });
+});
+
+// ---------- C. Request PT quote on a client · 1. Buy PT (client) · lead billing ----------
+part(function (done) {
+  load(CL, function () {
+    step("C: SE requests a PT quote on a client", function () {
+      role("Sales Executive"); openP("p18", "timeline");
+      ok("Request PT quote on an active client", act() === "quoteReq");
+      click(q('#profileDrawer [data-assess-act="quoteReq"]'));
+      setVal("#qrAsk", "u4"); setVal("#qrNote", "Wants PT after work");
+      click(q("#quoteReqModal [data-save]"));
+      ok("request saved for the client", !!A().Quote.openRequest("p18"));
+      A().closeAll();
+    });
+    step("1: Buy PT bills the client's open quote, locked; partial payment -> Collect payment", function () {
+      role("Sales Executive"); openP("p12", "timeline");
+      ok("owner SE: Bill quote", act() === "quoteBill");
+      click(q('#profileDrawer [data-assess-act="quoteBill"]'));
+      ok("Buy PT mode: steps Summary + Payment, locked callout, trainer", /Buy PT/.test(text("#sellMode")) && qa("#sellMode .step").length === 2 && !!q("#sellMode [data-buy-locked]") && /Deepak Verma/.test(text("#sellMode")));
+      click(q('#sellMode [data-cv="next"]'));
+      setVal("#payA0", "6000"); setVal("#payDue", iso(10));
+      click(q('#sellMode [data-cv="finish"]'));
+      var p = person("p12"), qq = A().Quote.byId("q3");
+      ok("quote Used, PT line from the quote (trainer = rep), balance due", qq.status === "Used" && p.pt.quoteId === "q3" && p.pt.trainerUserId === "u8" && p.pt.salesRepUserId === "u8" && p.pt.payment.paid === 6000 && p.pt.payment.total === 12000 && p.pt.payment.dueDate === iso(10));
+      ok("assessment Converted + timeline 'Assessment #1 · Converted'", A().Assess.last(p).status === "Converted" && tl("p12", /^Assessment #1 · Converted/));
+      ok("Collect payment shows (pending item)", A().profilePending(p).some(function (x) { return x.k === "pay"; }));
+      click(q('#sellMode [data-cv="done"]')); A().closeAll();
+    });
+    step("1: lead 'Bill quote' opens Convert with the quote preselected", function () {
+      role("Sales Executive"); openP("p43", "timeline");
+      click(q('#profileDrawer [data-assess-act="quoteBill"]'));
+      ok("Convert opened with quote q1", /Convert to client/.test(text("#sellMode")));
+      var g = q("#cvGender"); if (g && !g.value) setVal(g, "Male");
+      click(q('#sellMode [data-cv="next"]'));
+      ok("package step: quote q1 selected", !!q('#sellMode [data-quote="q1"].selected'));
+      A().closeAll(); A().closeAll();
+      ok("no bad text", !badText(), badText());
+    });
+    done();
+  });
+});
+
+// ---------- 3. Today: Quotes to bill · 4. Ownership requests ----------
+part(function (done) {
+  load(TODAY, function () {
+    step("3: Today 'Quotes to bill' (SE)", function () {
+      role("Sales Executive");
+      var s = text("#sec-tobill");
+      ok("Priya sees Manish's open quote with the valid-till date + Convert", /Quotes to bill/.test(s) && /Manish Gupta/.test(s) && /Valid till/.test(s) && !!q('#sec-tobill [data-act="bill"][data-p="p43"]'), s.slice(0, 300));
+      ok("client quote row = Buy PT", /Buy PT/.test(s) && !!q('#sec-tobill [data-act="bill"][data-p="p12"]'));
+      click(q('#sec-tobill [data-act="bill"][data-p="p12"]'));
+      ok("opens Buy PT", /Buy PT/.test(text("#sellMode")));
+      A().closeAll(); A().closeAll();
+    });
+    step("4: Ask to own -> pending, approve via the owner dialog; reject needs a reason", function () {
+      role("Club Manager");   // Sunita, Sec 31 = approver for Priya's request
+      ok("Ownership requests: Asha (asked by Priya)", /Asha Menon/.test(text("#sec-ownreq")) && /Priya/.test(text("#sec-ownreq")));
+      ok("lead not moved yet", person("p33").ownerUserId === "u7");
+      click(q('#sec-ownreq [data-act="ownrev"]'));
+      click(q('#ownReviewModal [data-own-dec="Rejected"]')); click(q("#ownReviewModal [data-save]"));
+      ok("reject without a reason -> error", !q("#ownReviewModal [data-own-rerr]").hidden && Dc().getElementById("ownReviewModal").classList.contains("open"));
+      click(q('#ownReviewModal [data-own-dec="Approved"]')); click(q("#ownReviewModal [data-save]"));
+      var om = q("#ownerModal"); if (om && om.classList.contains("open")) click(q("#ownerModal [data-save]"));
+      var r = A().byId(D().ownRequests, "or1");
+      ok("approved: owner = Priya, branch unchanged, event + both notified", r.status === "Approved" && person("p33").ownerUserId === "u6" && person("p33").branchId === "b2" &&
+        A().Event.of("p33", "OwnApproved").length === 1 && D().notifications.some(function (n) { return n.event === "askOwnDecided" && n.toUserIds.indexOf("u6") > -1 && n.toUserIds.indexOf("u7") > -1; }));
+      role("Sales Executive");
+      var p41 = person("p41");
+      ok("Ask to own: new request pending, owner unchanged, button gone while pending", A().Cross.askOwn(p41) && p41.ownerUserId === "u7" && !A().Cross.canAskOwn(p41) && !!A().Cross.myOwnPending(p41));
+      ok("approvers = leads.assign of the REQUESTER's branch (Sec 31), incl. CEO", A().Cross.ownApprovers("b1").map(function (u) { return u.id; }).sort().join() === ["u2", "u3", "u4", "u5"].sort().join());
+      role("Club Manager");
+      var rq = A().Cross.myOwnPending; var r2 = D().ownRequests.filter(function (x) { return x.personId === "p41" && x.status === "Pending"; })[0];
+      A().Cross.decideOwn(r2.id, "Rejected", "Arjun is working it");
+      ok("rejected: owner stays, reason recorded", r2.status === "Rejected" && r2.reason === "Arjun is working it" && p41.ownerUserId === "u7" && A().Event.of("p41", "OwnRejected").length === 1);
+      ok("no bad text", !badText(), badText());
+    });
+    done();
+  });
+});
+
+// ---------- 5. Fill-once · E. client composer + NEXT STEP ----------
+part(function (done) {
+  load(CL, function () {
+    step("5: fill-once fields: CM may change with a reason; SE asks a manager", function () {
+      role("Sales Executive"); editP("p2");
+      var fs = q('#profileDrawer [data-once="email"]');
+      ok("SE: filled email locked, 'ask a manager to change'", !person("p2").email || (fs.disabled && /ask a manager to change/i.test(fs.innerText)), person("p2").email);
+      A().closeAll(); role("Club Manager"); editP("p2");
+      var p = person("p2"), old = p.email;
+      if (!old) { p.email = "sneha.old@example.com"; old = p.email; A().closeAll(); editP("p2"); }
+      ok("CM: filled email editable, hint 'reason required'", !q('#profileDrawer [data-once="email"]').disabled && /reason required/.test(q('#profileDrawer [data-once="email"]').innerText));
+      setVal('#profileDrawer [name="email"]', "sneha.new@example.com");
+      click(q('#profileDrawer [data-pd="saveEdit"]'));
+      ok("no reason -> error", /reason for changing a locked field/i.test(text("#profileDrawer [data-derr]")) && p.email === old);
+      setVal('#profileDrawer [name="lockReason"]', "Typo in the email");
+      click(q('#profileDrawer [data-pd="saveEdit"]'));
+      ok("saved with reason in the timeline", p.email === "sneha.new@example.com" && tl("p2", /changed Email: .* → sneha\.new@example\.com · reason: Typo in the email/));
+      A().closeAll();
+    });
+    step("E: client composer names the real reason; NEXT STEP PT trial shows its assessment", function () {
+      role("MXM");
+      var z = person("p24");
+      z.trials.push({ id: "trz", type: "PT", kind: "free", packageId: "pk19", package: "PT Trial Session", from: new Date().toISOString(), to: new Date().toISOString(), price: 0, paid: 0, branchId: "b3", bookedByUserId: "u9", bookedAt: new Date().toISOString(), comment: "Re-check", trainerUserId: "u13", approverUserId: null, approval: "Not needed" });
+      openP("p24", "timeline");
+      var h = text("#profileDrawer [data-fu-why]");
+      ok("composer: not 'need an owner'; names Pooja (owner)", !/need an owner/.test(text("#profileDrawer [data-composer]")) && /Pooja/.test(h), h);
+      var ln = text("#profileDrawer [data-trial-line]");
+      ok("NEXT STEP 'PT trial · ends today · Assessment #2' (no 'Not needed')", /PT trial · ends today · Assessment #2/.test(ln) && !/Not needed/.test(text("#profileDrawer")), ln);
+      A().closeAll();
+      role("Sales Executive"); openP("p25", "timeline");
+      ok("lead NEXT STEP: PT trial line names Assessment #1", /PT trial .*Assessment #1/.test(text("#profileDrawer")));
+      A().closeAll();
+      ok("no bad text", !badText(), badText());
+    });
+    done();
+  });
+});
+
+load(CL, function () {
+  ["mock.perms", "mock.branch", "mock.settings"].forEach(function (k) { W().sessionStorage.removeItem(k); });
+  W().sessionStorage.setItem("mock.role", "CEO");
+  runParts(0);
+});
+</script>
+</body></html>

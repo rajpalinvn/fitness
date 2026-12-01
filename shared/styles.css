@@ -699,13 +699,13 @@ a.soon-card:hover { border-color: var(--color-primary); }
 .today-card.tone-neutral { border-left-color: var(--color-info); }
 .today-card.tone-clear { border-left-color: var(--color-success); } .today-card.tone-clear .cell-sub { color: var(--color-success); display: inline-flex; gap: var(--space-1); align-items: center; }
 .today-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); align-items: start;
-  grid-template-areas: "a u" "t p" "x x" "r r" "q q" "f f" "v v" "k k" "n n"; }
-.today-grid.no-unassigned { grid-template-areas: "a p" "t p" "x x" "r r" "q q" "f f" "v v" "k k" "n n"; }
-.today-grid.no-transfer { grid-template-areas: "a u" "t p" "r r" "q q" "f f" "v v" "k k" "n n"; }
-.today-grid.no-unassigned.no-transfer { grid-template-areas: "a p" "t p" "r r" "q q" "f f" "v v" "k k" "n n"; }
+  grid-template-areas: "a u" "t p" "x x" "r r" "q q" "b b" "o o" "f f" "v v" "k k" "n n"; }
+.today-grid.no-unassigned { grid-template-areas: "a p" "t p" "x x" "r r" "q q" "b b" "o o" "f f" "v v" "k k" "n n"; }
+.today-grid.no-transfer { grid-template-areas: "a u" "t p" "r r" "q q" "b b" "o o" "f f" "v v" "k k" "n n"; }
+.today-grid.no-unassigned.no-transfer { grid-template-areas: "a p" "t p" "r r" "q q" "b b" "o o" "f f" "v v" "k k" "n n"; }
 .today-sec[data-area="x"] { grid-area: x; }
 .today-sec[data-area="v"] { grid-area: v; }
-.today-sec[data-area="q"] { grid-area: q; }
+.today-sec[data-area="q"] { grid-area: q; } .today-sec[data-area="b"] { grid-area: b; } .today-sec[data-area="o"] { grid-area: o; }
 .today-sec[data-area="f"] { grid-area: f; }
 .today-sec[data-area="r"] { grid-area: r; }
 .today-sec[data-area="a"] { grid-area: a; } .today-sec[data-area="t"] { grid-area: t; } .today-sec[data-area="k"] { grid-area: k; } .today-sec[data-area="n"] { grid-area: n; }
@@ -728,7 +728,7 @@ a.soon-card:hover { border-color: var(--color-primary); }
 .today-clear .ico { width: 40px; height: 40px; color: var(--color-success); }
 .today-clear h2 { margin: var(--space-2) 0; }
 @media (max-width: 1024px) {
-  .today-grid, .today-grid.no-unassigned, .today-grid.no-transfer, .today-grid.no-unassigned.no-transfer { grid-template-columns: minmax(0, 1fr); grid-template-areas: "a" "t" "x" "r" "q" "f" "v" "k" "n" "u" "p"; }
+  .today-grid, .today-grid.no-unassigned, .today-grid.no-transfer, .today-grid.no-unassigned.no-transfer { grid-template-columns: minmax(0, 1fr); grid-template-areas: "a" "t" "x" "r" "q" "b" "o" "f" "v" "k" "n" "u" "p"; }
   .today-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .today-row { grid-template-columns: minmax(0, 1fr) auto; }
   .today-row .tr-status { grid-column: 1; grid-row: 2; justify-self: start; }
@@ -931,3 +931,11 @@ a.soon-card:hover { border-color: var(--color-primary); }
 .cross-card { padding: var(--space-2) 0; border-top: 1px solid var(--color-border); }
 .pal-cross { padding: var(--space-2); }
 .dd-sub { display: block; font-size: var(--font-size-xs); color: var(--color-text-muted); }
+
+/* PT assessment card (#136) */
+.assess-head { display: flex; align-items: center; gap: var(--space-2); margin-top: var(--space-1); font-weight: var(--font-weight-bold); }
+.assess-steps { list-style: none; margin: var(--space-1) 0 0; padding: 0; display: grid; gap: 2px; font-size: var(--font-size-sm); }
+.assess-steps li { position: relative; padding-left: 64px; }
+.assess-k { position: absolute; left: 0; top: 2px; color: var(--color-text-muted); font-size: var(--font-size-xs); text-transform: uppercase; letter-spacing: .04em; }
+.assess-line { display: flex; align-items: center; gap: var(--space-1); font-weight: var(--font-weight-medium); margin: 0 0 var(--space-2); }
+.mb-1 { margin-bottom: var(--space-1); }

@@ -146,6 +146,7 @@
       if (C2.canTrialHere(p)) acts.push('<button class="btn btn-sm" data-cross-act="trial" data-id="' + p.id + '">Trial at my branch</button>');
       if (C2.canSellHere(p)) acts.push('<button class="btn btn-sm btn-primary" data-cross-act="sell" data-id="' + p.id + '">Sell here</button>');
       if (C2.canAskOwn(p)) acts.push('<button class="btn btn-sm btn-ghost" data-cross-act="own" data-id="' + p.id + '">Ask to own</button>');
+      else if (lead && C2.myOwnPending(p)) acts.push('<span class="badge badge-warning" data-own-pending>Asked · waiting for approval</span>');
       return '<div class="cross-card mt-2" data-ro-row="' + p.id + '"><div><strong>' + esc(p.name) + '</strong> <span class="badge badge-warning" data-cross-label>' + esc(C2.label(p)) + "</span> " +
         '<span class="badge">' + (lead ? "Lead · " + esc(p.stage) : "Client · " + esc(App.empty(p.clientNo))) + "</span>" +
         '<div class="cell-sub">' + esc(p.cc + " " + p.mobile) + " · " + esc(App.branchName(p.branchId)) + " · Owner: " + esc(p.ownerUserId ? App.userName(p.ownerUserId) : "Unassigned") + "</div></div>" +
@@ -159,7 +160,7 @@
     if (a === "fu") App.Lead.crossFollowUp(p.id, {});
     if (a === "sell") App.Lead.crossFollowUp(p.id, { sellHere: true });
     if (a === "trial") App.Trial.open(p.id, { atBranch: App.Cross.myBranch() });
-    if (a === "own") { if (App.Cross.askOwn(p)) { App.toast("Asked to own " + p.name + " · the owner and the Club Manager are notified", "success"); b.disabled = true; b.textContent = "Asked"; } }
+    if (a === "own") { if (App.Cross.askOwn(p)) { App.toast("Asked to own " + p.name + " · waiting for approval (owner and approvers notified)", "success"); b.disabled = true; b.textContent = "Asked · waiting for approval"; } }
   });
 
   // ---------- READ-ONLY (#105): another branch's lead found by the full mobile. Shows everything, no actions. ----------
@@ -183,7 +184,8 @@
         (sell ? '<button class="btn btn-primary btn-block" data-pd="sellHere">Sell here</button>' : "") +
         (fu ? '<button class="btn btn-block" data-pd="crossFu">' + icon("plus") + "Add a follow-up for myself</button>" : "") +
         (App.Cross.canTrialHere(p) ? '<button class="btn btn-block" data-cross-act="trial" data-id="' + p.id + '">Trial at my branch</button>' : "") +
-        (App.Cross.canAskOwn(p) ? '<button class="btn btn-block btn-ghost" data-cross-act="own" data-id="' + p.id + '">Ask to own</button>' : "") + "</div>";
+        (App.Cross.canAskOwn(p) ? '<button class="btn btn-block btn-ghost" data-cross-act="own" data-id="' + p.id + '">Ask to own</button>'
+          : App.Cross.myOwnPending(p) ? '<span class="badge badge-warning" data-own-pending>Asked to own · waiting for approval</span>' : "") + "</div>";
   }
 
   // ---------- LEFT column ----------
@@ -298,7 +300,8 @@
           : (cls = "green", "<strong>Active</strong> · " + ms.left + " days left");
         out = '<div class="next-step ' + cls + '"><div class="ns-label">Next step</div>' + txt +
           '<div class="cell-sub">' + esc(p.membership.package) + " · ends " + esc(App.fmtDate(p.membership.end)) + "</div>" +
-          App.Trial.running(p).map(function (t) { return '<div class="cell-sub" data-trial-line>' + esc(t.type) + " trial · " + esc(t.package) + " · ends " + esc(App.fmtShortWhen(t.to)) + " · " + esc(t.approval) + "</div>"; }).join("") + pendingItems(p) +
+          App.Trial.running(p).map(function (t) { var left = App.daysFromToday(t.to);
+            return '<div class="cell-sub" data-trial-line>' + esc(t.type) + " trial · " + (left === 0 ? "ends today" : "ends " + esc(App.fmtShortWhen(t.to))) + " · " + esc(trialTag(p, t)) + "</div>"; }).join("") + pendingItems(p) +
           (f ? '<div class="ns-sub">Follow-up: ' + esc(f.type) + " · " + esc(App.fmtDue(f)) + "</div>" +
             '<div class="ns-actions"><button class="btn btn-sm" data-pd="outcome" data-f="' + f.id + '">Log outcome</button></div>' : "") + "</div>";
       }
@@ -306,7 +309,7 @@
     }
     var st = App.followUpStatus(f && App.dueIso(f)), body;
     // Trials (#94): one line per running trial (or the last ended one) in NEXT STEP.
-    var trialLine = App.Trial.lines(p).map(function (l) { return '<div class="cell-sub" data-trial-line>' + esc(l.text) + (l.running ? " · " + esc(l.t.package) + (l.t.kind === "paid" ? " · " + App.fmtMoney(l.t.paid) + " paid in full" : "") + " · " + esc(l.t.approval) : "") + "</div>"; }).join("");
+    var trialLine = App.Trial.lines(p).map(function (l) { return '<div class="cell-sub" data-trial-line>' + esc(l.text) + (l.running ? " · " + esc(l.t.package) + (l.t.kind === "paid" ? " · " + App.fmtMoney(l.t.paid) + " paid in full" : "") + (trialTag(p, l.t) ? " · " + esc(trialTag(p, l.t)) : "") : "") + "</div>"; }).join("");
     if (!f) body = trialLine + "<strong>No follow-up set</strong><div class=\"cell-sub\">Add one so this lead isn't forgotten.</div>" +
       (App.Followup.blockReason(p) ? '<div class="ns-actions"><button class="btn btn-sm btn-primary" data-pd="follow" disabled title="' + esc(App.Followup.blockReason(p)) + '">' + icon("plus") + 'Add follow-up</button><span class="hint" data-fu-block>' + esc(App.Followup.blockReason(p)) + ".</span></div>"
         : '<div class="ns-actions"><button class="btn btn-sm btn-primary" data-pd="follow">' + icon("plus") + "Add follow-up</button></div>");
@@ -618,7 +621,20 @@
       (e.sub ? '<div class="tl-quote">' + esc(e.sub) + "</div>" : "");
   }
 
+  // A trial's tag in NEXT STEP (#136 E): a PT trial names its assessment ("Assessment #1"); a membership trial its approval.
+  function trialTag(p, t) {
+    if (t.type === "PT") { var a = App.Assess.list(p).filter(function (x) { return x.trial === t; })[0]; return a ? a.label : "PT assessment"; }
+    return t.approval === "Not needed" ? "" : t.approval === "Approved" ? "Approved" : t.approval === "Rejected" ? "Rejected" : t.approval === "No approver available" ? "No approver available" : "Approval pending";
+  }
+
   // ---------- Composer (Note / Follow-up / WhatsApp) ----------
+  function composerWhy(p, lost) {
+    if (lost) return "Follow-ups need the lead re-opened.";
+    if (p.kind === "Lead" && !p.ownerUserId) return "Follow-ups need an owner: take or assign this lead first.";
+    if (p.kind === "Client") return "Client follow-ups are for " + (p.ownerUserId ? App.firstName(App.byId(D.users, p.ownerUserId)) + " (owner)" : "the owner") +
+      " and roles with \u201cEdit client details + client follow-ups\u201d. You can add a note.";
+    return App.Followup.blockReason(p) + ".";
+  }
   function mountComposer(p) {
     var box = drawer.querySelector("[data-composer]"); if (!box) return;
     var lost = isLost(p), fuBlock = App.Followup.blockReason(p);   // #119: lost or unassigned lead
@@ -628,7 +644,7 @@
       var dis = m[0] === "follow" && !!fuBlock;
       return '<button class="seg-btn' + (S.mode === m[0] ? " active" : "") + '" role="tab" aria-selected="' + (S.mode === m[0]) + '" data-mode="' + m[0] + '"' +
         (dis ? ' disabled title="' + esc(fuBlock) + '"' : "") + ">" + icon(m[2], "ico-sm") + m[1] + "</button>";
-    }).join("") + (fuBlock ? '<span class="hint">' + (lost ? "Follow-ups need the lead re-opened." : "Follow-ups need an owner: take or assign this lead first.") + "</span>" : "") + '</div><div class="composer-body"></div>';
+    }).join("") + (fuBlock ? '<span class="hint" data-fu-why>' + esc(composerWhy(p, lost)) + "</span>" : "") + '</div><div class="composer-body"></div>';
     var b = box.querySelector(".composer-body");
     form = null;
     if (S.mode === "follow") {
@@ -690,7 +706,8 @@
     // Edit locks (#134): Mobile, Source group and Inquiry type locked (grid row leads.editLocked may change them, reason required);
     // Email / Gender / Birth date are fill-once (editable only while empty). A disabled fieldset disables everything inside.
     var lk = App.canEditLocked(), lock = function (html) { return '<fieldset class="lock-fs" data-lock' + (lk ? "" : " disabled") + ">" + html + "</fieldset>"; };
-    var once = function (k, html) { return '<fieldset class="lock-fs" data-once="' + k + '"' + (p[k] ? " disabled" : "") + ">" + html + "</fieldset>"; };
+    var once = function (k, html) { return '<fieldset class="lock-fs" data-once="' + k + '"' + (p[k] && !lk ? " disabled" : "") + ">" + html + "</fieldset>"; };
+    var onceHint = function (k, emptyHint) { return !p[k] ? emptyHint : lk ? "Filled once · you may change it (reason required)." : "Filled once · ask a manager to change."; };
     var lockHint = lk ? "Locked field: you may change it (reason required)." : "Locked after creation. Ask a Club Manager.";
     return '<div class="panel-head"><span class="muted">Editing details</span></div>' +
       '<form class="details-form" data-details novalidate>' +
@@ -698,9 +715,9 @@
           fld("Name", '<input class="input" name="name" value="' + esc(p.name) + '">', true) +
           lock(fld("Mobile", '<div class="row row-tight"><select class="input cc" name="cc" data-no-highlight aria-label="Country code">' + opt(L.countryCodes, p.cc) +
             '</select><input class="input" name="mobile" value="' + esc(p.mobile) + '" inputmode="tel"></div>', true, "Unique across all branches. " + lockHint)) +
-          once("email", fld("Email", '<input class="input" name="email" type="email" value="' + esc(p.email || "") + '">', false, p.email ? "Filled once · can't be changed." : "Unique across all branches. Can be filled once.")) +
-          once("gender", fld("Gender", '<select class="input" name="gender">' + opt(L.genders, p.gender, true) + "</select>", false, p.gender ? "Filled once · can't be changed." : "Can be filled once.")) +
-          once("birthDate", fld("Birth date", '<input class="input" name="birthDate" type="date" value="' + esc(p.birthDate || "") + '">', false, p.birthDate ? "Filled once · can't be changed." : "Can be filled once.")) +
+          once("email", fld("Email", '<input class="input" name="email" type="email" value="' + esc(p.email || "") + '">', false, onceHint("email", "Unique across all branches. Can be filled once."))) +
+          once("gender", fld("Gender", '<select class="input" name="gender">' + opt(L.genders, p.gender, true) + "</select>", false, onceHint("gender", "Can be filled once."))) +
+          once("birthDate", fld("Birth date", '<input class="input" name="birthDate" type="date" value="' + esc(p.birthDate || "") + '">', false, onceHint("birthDate", "Can be filled once."))) +
           // FF ID (#127): not on leads (only in Convert and on clients); client = read-only (#126).
           (client ? fld("FF ID", '<div class="ro-val" data-ff-ro>' + esc(App.empty(p.ffId, "Not set yet")) + "</div>", false, "Read-only. Added once from Membership (Add FF ID).") : "") +
           lock(fld("Source", '<select class="input" name="source">' + opt(App.sourcesFor(p.branchId).concat(p.source && App.sourcesFor(p.branchId).indexOf(p.source) < 0 ? [p.source] : []), p.source) + "</select>", true, p.source && App.sourcesFor(p.branchId).indexOf(p.source) < 0 ? "Not used at this branch. Change it to pick from " + App.branchName(p.branchId) + "'s sources." : "Only sources for " + App.branchName(p.branchId) + ".")) +
@@ -710,7 +727,7 @@
           lock(fld("Inquiry type", '<select class="input" name="inquiryType">' + opt(L.inquiryTypes, p.inquiryType, true) + "</select>", true, "How they contacted us. " + lockHint)) +
           lock(App.Src.extraFields(p.source, { campaign: p.campaign, referredBy: p.referredBy, referredById: p.referredById }, "pd")) +
         "</div>" +
-        (lk ? fld("Reason for changing locked fields", '<textarea class="input" name="lockReason" rows="2" placeholder="Needed only when you change Mobile, Source, Campaign, Referred by or Inquiry type"></textarea>') : "") +
+        (lk ? fld("Reason for changing locked fields", '<textarea class="input" name="lockReason" rows="2" placeholder="Needed only when you change Mobile, Source, Campaign, Referred by, Inquiry type or a filled Email / Gender / Birth date"></textarea>') : "") +
         fld("Remarks", '<textarea class="input" name="remarks" rows="2">' + esc(p.remarks || "") + "</textarea>") +
         '<div class="error form-error" data-derr hidden></div>' +
         '<div class="composer-foot"><button type="button" class="btn" data-pd="cancelEdit">Cancel</button><button type="button" class="btn btn-primary" data-pd="saveEdit">Save changes</button></div>' +
@@ -740,6 +757,8 @@
     }
     // #134: a change to a locked field needs a reason.
     var LOCKED = ["cc", "mobile", "source", "campaign", "referredBy", "referredById", "inquiryType"];
+    // #136: a FILLED fill-once field (Email / Gender / Birth date) counts as locked: only leads.editLocked reaches it, with a reason.
+    ["email", "gender", "birthDate"].forEach(function (k) { if (p[k]) LOCKED.push(k); });
     var lockedChanged = LOCKED.some(function (k) { return v[k] != null && (p[k] || "") !== (v[k] || ""); });
     if (lockedChanged && !lockReason) return fail("lockReason", "Give a reason for changing a locked field.");
     if (v.ffId && D.people.some(function (o) { return o.id !== p.id && o.ffId === v.ffId; })) return fail("ffId", "This FF ID is already used by another person.");
@@ -958,6 +977,8 @@
       case "task": App.toast("Task form comes with the Tasks screen", ""); break;
       case "edit": if (App.canEditDetails(p)) { S.editing = true; render(); } break;
       case "renew": App.Renew.open(p.id); break;
+      case "quoteBill": App.QuoteUI.bill(p.id); break;   // #136: lead -> Convert (quote locked), client -> Buy PT
+      case "ptTrial": App.Trial.open(p.id); break;        // #136: after No sale, a PT trial starts the next assessment
       case "cancelEdit": S.editing = false; render(); break;
       case "saveEdit": saveDetails(p); break;
       case "openDup": App.openProfile(t.dataset.id, { state: "normal" }); break;

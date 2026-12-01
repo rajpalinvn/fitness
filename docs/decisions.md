@@ -883,3 +883,35 @@
     can't take PT (seeded "Can take PT sessions" = No); PT trainer lists skip GT trainers. (d) Global search (Ctrl K)
     panel: Leads and Clients sections (name, mobile, client no, FF ID) plus the exact cross-branch cards (#133);
     choosing a client opens the profile from any page.
+136. Part 7 (1 Dec 2026, c24 part 7; real-app decisions). (A) PT ASSESSMENT = one word for the whole MXM PT-selling
+    round: Assessment #1, #2 … (no "Re-assessment" label). A round starts with Book PT trial OR with a quote made
+    without a trial (no "Start assessment" button) and ends Converted (quote billed) or No sale. A quote made while
+    the round is open (trial booked / running, or a quote still valid) belongs to it. Profile card "PT assessment"
+    (lead and client) replaces the PT quote box: "Assessment #N" + pill (Trial running / Quote sent / Converted /
+    No sale), step lines Trial (trainer, dates) / Quote (package, price, valid till) / Billed (date, by) or Closed
+    (No sale + reason), earlier rounds in one line, and ONE action for the viewer: MXM / CM Create quote · owner SE
+    Bill quote · after the round closed Book trial (starts #N+1) · SE Request PT quote. Book trial (PT) shows "This
+    starts Assessment #N". Timeline: "Assessment #1 started · PT trial with Sanjay", "Quote sent (Assessment #1) ·
+    <package> · <price> · valid till <date>", "Assessment #1 · Converted", "Assessment #1 · No sale · <reason>".
+    (B) Create PT quote: no "Book a PT trial next" toggle; top line "For Assessment #N · trial with <trainer>, <date>"
+    or "Starts Assessment #N · no trial"; group chips All / PT / Premium PT on the package picker, options show
+    sessions · days · price; clients get PT and Premium PT; on a client with a running membership the Premium PT
+    membership part becomes the Next membership (start = current end + 1, as an advance renewal). (C) An SE can
+    Request PT quote on an active client too. (D) Final Premium PT packages: 3 Months · 36 Sessions ₹65,000 (ref
+    ₹8,500, 90 days), 6 Months · 72 ₹1,25,000 (₹15,000, 180), 9 Months · 108 ₹1,80,000 (₹20,000, 270), 12 Months ·
+    144 ₹2,30,000 (₹25,000, 365); the older Premium PT packages are switched off (kept for sold / quoted records).
+    (1) Client PT quote billing: on an Active / Renewal-due client with an Open quote, the SE (owner or open
+    follow-up holder; managers by their client scope) bills it LOCKED in "Buy PT" (drawer work mode: Summary ·
+    Payment; package, trainer = PT sales rep, discount as quoted; partial payment like Convert, balance = Collect
+    payment). The quote becomes Used and the assessment Converted. A lead's "Bill quote" opens Convert with the
+    quote preselected. (2) No sale: automatic when the PT trial ends without a quote, or when its quote expires /
+    is cancelled (nightly job; mockup: page load), logged once by the system. (3) Today "Quotes to bill" (SE): open
+    quotes on my leads / clients with the valid-till date; opens Convert (lead) or Buy PT (client). (4) Ask to own
+    (#133d) needs APPROVAL: approvers = users with `leads.assign` covering the REQUESTER's branch (self-approval
+    allowed); Today "Ownership requests" + review modal Approve / Reject (reason required to reject); owner and
+    requester notified; the owner changes only on approval, through the owner-change dialog (#99); the lead's branch
+    stays. (5) Fill-once (#134b): after Email / Gender / Birth date are filled, `leads.editLocked` (CM, RM, CEO) may
+    change them with a reason, like the locked fields; others see "Filled once · ask a manager to change".
+    (E) Fixes: a client's composer names the real reason when follow-ups are blocked (client follow-ups need
+    `clients.edit`; the owner is named), not "needs an owner"; NEXT STEP shows a PT trial as its assessment
+    ("PT trial · ends today · Assessment #1"), never the approval value "Not needed".

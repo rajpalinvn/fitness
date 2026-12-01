@@ -500,7 +500,10 @@
   P("p7").trials = (P("p7").trials || []).concat([{ id: "tr20", type: "PT", kind: "free", packageId: "pk19", package: "PT Trial Session", from: day(-95), to: day(-95), price: 0, paid: 0,
     branchId: "b1", bookedByUserId: "u4", bookedAt: day(-96), comment: "PT assessment · strength", trainerUserId: "u8", approverUserId: null, approval: "Not needed", endedFollowUpId: null }]);
   P("p24").pt = { packageId: "pk10", package: "PT 24 Sessions", price: 22000, discount: 0, finalPrice: 22000, sessions: 24, start: day(-40), end: day(140),
-    salesRepUserId: "u11", payment: pay(22000, dd(10), [rc("GC-000028", day(-40), "u11", [["UPI", 11000, "UPI-40012003"]])]) };
+    salesRepUserId: "u13", trainerUserId: "u13", soldByUserId: "u11", quoteId: "q4", payment: pay(22000, dd(10), [rc("GC-000028", day(-40), "u11", [["UPI", 11000, "UPI-40012003"]])]) };
+  // #136: Zoya's Assessment #1 (PT trial with Sanjay, booked by Meera) -> quote q4 -> billed = Converted.
+  P("p24").trials = [{ id: "tr30", type: "PT", kind: "free", packageId: "pk19", package: "PT Trial Session", from: day(-46), to: day(-46), price: 0, paid: 0,
+    branchId: "b3", bookedByUserId: "u9", bookedAt: day(-47), comment: "PT assessment · strength", trainerUserId: "u13", approverUserId: null, approval: "Not needed", endedFollowUpId: "sold" }];   // "sold": quote billed the same day, no Trial ended follow-up
 
   // CreatedBy never changes; Owner is changeable (history kept); Sales rep is per sale line (decision #36).
   people.forEach(function (p) {
@@ -670,12 +673,17 @@
     pk("pk9",  "PT 12 Sessions",            "PT", { subType: "One-on-one", days: 90, sessions: 12, priceHistory: [{ price: 12000, from: dd(-365) }], soldCount: 4 }),
     pk("pk10", "PT 24 Sessions",            "PT", { subType: "One-on-one", days: 180, sessions: 24, priceHistory: [{ price: 22000, from: dd(-365) }], soldCount: 1 }),
     // Premium PT (decision #92): one package = membership + PT; referenceMembershipPrice is part of each price entry (#50 rule).
-    pk("pk17", "Quarterly + 12 PT",          "Premium PT", { subType: "One-on-one", days: 90, sessions: 12, priceHistory: [{ price: 30000, referenceMembershipPrice: 8000, from: dd(-120) }], soldCount: 2 }),
-    pk("pk18", "Annual + 36 PT",             "Premium PT", { subType: "One-on-one", days: 365, sessions: 36, priceHistory: [{ price: 95000, referenceMembershipPrice: 24000, from: dd(-60) }] }),
+    // #136: the four final Premium PT packages. The older Premium PT packages are switched OFF (kept: sold, quoted and edge seeds use them).
+    pk("pk23", "Premium PT 3 Months · 36 Sessions",  "Premium PT", { subType: "One-on-one", days: 90,  sessions: 36,  priceHistory: [{ price: 65000,  referenceMembershipPrice: 8500,  from: dd(-1) }] }),
+    pk("pk24", "Premium PT 6 Months · 72 Sessions",  "Premium PT", { subType: "One-on-one", days: 180, sessions: 72,  priceHistory: [{ price: 125000, referenceMembershipPrice: 15000, from: dd(-1) }] }),
+    pk("pk25", "Premium PT 9 Months · 108 Sessions", "Premium PT", { subType: "One-on-one", days: 270, sessions: 108, priceHistory: [{ price: 180000, referenceMembershipPrice: 20000, from: dd(-1) }] }),
+    pk("pk26", "Premium PT 12 Months · 144 Sessions","Premium PT", { subType: "One-on-one", days: 365, sessions: 144, priceHistory: [{ price: 230000, referenceMembershipPrice: 25000, from: dd(-1) }] }),
+    pk("pk17", "Quarterly + 12 PT",          "Premium PT", { subType: "One-on-one", days: 90, sessions: 12, priceHistory: [{ price: 30000, referenceMembershipPrice: 8000, from: dd(-120) }], soldCount: 2, active: false }),
+    pk("pk18", "Annual + 36 PT",             "Premium PT", { subType: "One-on-one", days: 365, sessions: 36, priceHistory: [{ price: 95000, referenceMembershipPrice: 24000, from: dd(-60) }], active: false }),
     // EDGE (#103): Premium PT with the membership FREE (reference ₹0) -> ₹0 membership line on the bill, no GST, drives status / renewal.
     // EDGE (#103 Q27): ₹20,000 membership for the paid trial adjust GST check (₹20,000 − ₹800 trial = GST on ₹19,200).
     pk("pk22", "Half-Yearly Membership", "Membership", { subType: "Regular", days: 180, priceHistory: [{ price: 20000, from: dd(-90) }] }),
-    pk("pk21", "Monthly + 8 PT (membership free)", "Premium PT", { subType: "One-on-one", days: 30, sessions: 8, priceHistory: [{ price: 12000, referenceMembershipPrice: 0, from: dd(-30) }] }),
+    pk("pk21", "Monthly + 8 PT (membership free)", "Premium PT", { subType: "One-on-one", days: 30, sessions: 8, priceHistory: [{ price: 12000, referenceMembershipPrice: 0, from: dd(-30) }], active: false }),
     pk("pk12", "Buddy PT 12 Sessions",     "PT", { subType: "One-on-one", people: 2, days: 90, sessions: 12, priceHistory: [{ price: 20000, from: dd(-60) }] }),  // EDGE: couple PT
     pk("pk13", "Branch transfer",           "Add-on", { subType: "Transfer", priceHistory: [{ price: 0, from: dd(-90) }], requiresMembership: true }),          // EDGE: free Add-on (allowed, decision #45)
     pk("pk14", "Student Monthly",           "Membership", { subType: "Student", days: 30, audience: "New", branchIds: ["b1", "b2"],
@@ -727,10 +735,18 @@
   window.DUMMY = {
     roleDemoUser: roleDemoUser, notifications: notifications, events: [],
     // PT quotes (#110–#113). Person-agnostic (personId); leads only for now (Premium PT, #89).
+    // Ask to own with approval (#136): Priya (SE, Sec 31) asked to own Asha (Sec 65, owner Arjun). Approvers = leads.assign of
+    // the REQUESTER's branch (Sec 31: Sunita CM, Karan SM, Vikram RM, Anita CEO); self-approval allowed.
+    ownRequests: [
+      { id: "or1", personId: "p33", byUserId: "u6", branchId: "b1", at: day(-1), status: "Pending", decidedByUserId: null, decidedAt: null, reason: null }
+    ],
     quoteRequests: [
       { id: "qr1", personId: "p42", askedUserId: "u9", byUserId: "u10", note: "Wants weight-loss PT, mornings", at: day(-1), status: "Open", closedAt: null, quoteId: null }
     ],
     ptQuotes: [
+      // #136: Zoya (client, Golf Course) Assessment #1 = PT trial with Sanjay -> quote by Meera -> billed by Pooja = Converted.
+      { id: "q4", personId: "p24", packageId: "pk10", package: "PT 24 Sessions", trainerUserId: "u13", price: 22000, refPrice: 0, discount: 0, discountReason: null, discountReasonOther: null,
+        validTill: dd(-39), note: "Strength, evenings", status: "Used", createdByUserId: "u9", createdAt: day(-46, 18), requestId: null, usedAt: day(-40), usedByUserId: "u11" },
       { id: "q1", personId: "p43", packageId: "pk17", package: "Quarterly + 12 PT", trainerUserId: "u8", price: 30000, refPrice: 8000, discount: 2200, discountReason: "Referral", discountReasonOther: null,
         validTill: dd(5), note: "Mornings, 3x a week", status: "Open", createdByUserId: "u4", createdAt: day(-2), requestId: null },
       { id: "q2", personId: "p43", packageId: "pk18", package: "Annual + 36 PT", trainerUserId: "u8", price: 95000, refPrice: 24000, discount: 0, discountReason: null, discountReasonOther: null,

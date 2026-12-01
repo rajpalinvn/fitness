@@ -390,10 +390,10 @@
         it.tasks.forEach(function (t) { t.status = "Closed by system"; t.closedAt = now; t.closeReason = "Owner changed"; });
       }
       p.ownerHistory = p.ownerHistory || [];
-      p.ownerHistory.push({ from: old || null, to: newOwnerId, at: now, by: me ? me.id : null, how: o.reason === "reopen" ? "Re-opened" : o.reason === "take" ? "Taken" : "Changed" });
+      p.ownerHistory.push({ from: old || null, to: newOwnerId, at: now, by: me ? me.id : null, how: o.reason === "reopen" ? "Re-opened" : o.reason === "take" ? "Taken" : o.reason === "askOwn" ? "Asked to own (approved)" : "Changed" });
       p.ownerUserId = newOwnerId; p.unassignedReason = null; p.releaseWarnedAt = null;
       // Event (#104): reason Assigned / Taken / Reopened / TransferPick / CrossBranch / BulkChange.
-      var why = { reopen: "Reopened", take: "Taken", transferPick: "TransferPick", crossBranch: "CrossBranch" }[o.reason] || (ids.length > 1 ? "BulkChange" : "Assigned");
+      var why = { reopen: "Reopened", take: "Taken", transferPick: "TransferPick", crossBranch: "CrossBranch", askOwn: "AskToOwn" }[o.reason] || (ids.length > 1 ? "BulkChange" : "Assigned");
       App.Event.log(p.id, { type: "OwnerChanged", from: old || null, to: newOwnerId, reason: why });
       if (choice === "close" && n) {
         var due = (ids.length === 1 && o.due) || earliest || App.todayIso();
@@ -636,5 +636,37 @@
   var Lead = { markLost: markLost, reopen: reopen, assign: assign, assignMany: assignMany, move: move, applyMove: applyMove, pickPerson: pickPerson, take: take,
     canMove: canMove, canPick: canPick, canTake: canTake, canAssignFollowUp: canAssignFollowUp,
     crossFollowUp: crossFollowUp, applyCross: applyCross, crossTakeOver: crossTakeOver, crossSetting: crossSetting };
+  // Ask to own · review (#136 4): Approve / Reject with a reason (required to reject). The lead moves to the requester ONLY on
+  // approval, through the owner-change dialog (open follow-ups / tasks). Owner + requester are notified either way.
+  function reviewOwn(rid) {
+    var r = App.byId(D.ownRequests, rid), p = r && person(r.personId); if (!r || !p || r.status !== "Pending") return;
+    var by = App.byId(D.users, r.byUserId), m = App.makeModal("ownReviewModal"), decision = "";
+    m.title.textContent = "Ask to own · " + p.name;
+    m.body.innerHTML = "<p><strong>" + esc(by.name) + "</strong> (" + esc(App.branchName(r.branchId)) + ") asks to own <strong>" + esc(p.name) + "</strong> · " + esc(App.branchName(p.branchId)) +
+        " · now " + esc(p.ownerUserId ? App.userName(p.ownerUserId) : "Unassigned") + " · asked " + esc(App.fmtShortWhen(r.at)) + "</p>" +
+      '<div class="seg" role="radiogroup" aria-label="Decision">' + [["Approved", "Approve"], ["Rejected", "Reject"]].map(function (d) {
+        return '<button type="button" class="seg-btn" role="radio" aria-checked="false" data-own-dec="' + d[0] + '">' + d[1] + "</button>"; }).join("") + "</div>" +
+      '<span class="error" data-own-derr hidden>Choose Approve or Reject.</span>' +
+      '<div class="field mt-2"><label for="ownReason">Reason <span class="req" data-own-req hidden>*</span></label><textarea class="input" id="ownReason" rows="2" placeholder="e.g. Walked in at Sec 31, Priya has been calling"></textarea>' +
+      '<span class="error" data-own-rerr hidden>A reason is needed to reject.</span></div>' +
+      '<p class="hint">Approve changes the owner to ' + esc(App.firstName(by)) + " (the lead's branch stays). " + (r.byUserId === App.me().id ? "You may approve your own request." : "") + "</p>";
+    m.body.onclick = function (e) {
+      var b = e.target.closest("[data-own-dec]"); if (!b) return; decision = b.dataset.ownDec;
+      m.body.querySelectorAll("[data-own-dec]").forEach(function (x) { x.classList.toggle("active", x === b); x.setAttribute("aria-checked", x === b); });
+      m.body.querySelector("[data-own-req]").hidden = decision !== "Rejected"; m.body.querySelector("[data-own-derr]").hidden = true;
+    };
+    m.foot.innerHTML = '<button class="btn" data-close>Cancel</button><button class="btn btn-primary" data-save>Save decision</button>';
+    m.foot.querySelector("[data-save]").onclick = function () {
+      var reason = m.body.querySelector("#ownReason").value.trim();
+      if (!decision) { m.body.querySelector("[data-own-derr]").hidden = false; return; }
+      if (decision === "Rejected" && !reason) { m.body.querySelector("[data-own-rerr]").hidden = false; m.body.querySelector("#ownReason").classList.add("invalid"); return; }
+      App.close(m.el);
+      App.Cross.decideOwn(r.id, decision, reason);
+      if (decision === "Approved") Owner.change([p.id], r.byUserId, { reason: "askOwn" });
+      else { App.toast("Ask to own rejected · " + p.name, ""); App.dataChanged(); }
+    };
+    App.openModal("ownReviewModal");
+  }
+  Lead.reviewOwn = reviewOwn;
   App.Lead = Lead; App.Owner = Owner;
 })();

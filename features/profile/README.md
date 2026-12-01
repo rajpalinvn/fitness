@@ -152,3 +152,25 @@ Ready for review
 | Mobile, Source, Campaign, Referred by, Inquiry type | Locked after creation. Grid row `leads.editLocked` (CM, RM, CEO) may change them; "Reason for changing locked fields" required when one changes. Others see "Locked after creation. Ask a Club Manager." |
 | Email, Gender, Birth date | Fill-once: editable only while empty ("Filled once · can't be changed"). |
 | Every change | Logged field by field in the timeline: "Anita changed Mobile: +91 … → +91 … · reason: …". |
+
+## Part 7 (#136): PT assessment card · fill-once · fixes
+
+**PT assessment card** (lead and client; replaces the PT quote box). Shows when the person has a round, an open request, or the viewer has an action.
+
+| Field | Type | Required | Unique | Default | Notes |
+|---|---|---|---|---|---|
+| Title | text | — | — | "Assessment #N" | One word for the round; N per person |
+| Status pill | enum | — | — | derived | Trial running / Quote sent / Converted / No sale (color + words) |
+| Trial line | text | — | — | "No trial · quote made directly" | Trainer · dates · ends today / ended / booked |
+| Quote line | text | — | — | "Not made yet" / "None" | Package · final price (discount) · valid till · trainer · Cancel quote (creator / CM) |
+| Billed / Closed line | text | — | — | "Not yet" | Converted: date · by; No sale: reason |
+| Earlier rounds | text | — | — | hidden | "Earlier: Assessment #1 · No sale · <date>" |
+| Action | button | — | — | one at most | MXM / CM: Create quote · owner SE: Bill quote · after close: Book trial ("starts Assessment #N+1") · SE: Request PT quote |
+
+**Buy PT** (drawer work mode, client with an Open quote): Summary (locked callout, quote, package, trainer = PT rep, PT dates, Next membership for Premium PT, discount as quoted, FF ID / fob unchanged) → Payment (shared payment part; partial allowed with a due date → Collect payment). Done: quote Used, "Assessment #N · Converted".
+
+**Fill-once (Email / Gender / Birth date):** editable while empty; once filled, only `leads.editLocked` (CM, RM, CEO) may change them, with the locked-field reason; others: "Filled once · ask a manager to change".
+
+**Fixes:** client composer hint names the real reason (client follow-ups need "Edit client details + client follow-ups"; the owner is named) · NEXT STEP PT trial line = "PT trial · ends today · Assessment #N" (no "Not needed").
+
+States: card hidden when nothing applies; Buy PT errors as Convert payment (minimum, due date); success toast "<name> · PT bought".

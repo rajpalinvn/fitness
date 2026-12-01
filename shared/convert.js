@@ -21,7 +21,7 @@
   function pkg() { return C.pkgId ? App.byId(D.packages, C.pkgId) : null; }
   function isPrem() { var k = pkg(); return !!k && k.type === "Premium PT"; }
   // Renew mode (#129): FF ID and key fob stay the same -> no Corporate entry step, no fob deposit.
-  function needsFob() { var k = pkg(); return !C.renew && !!k && k.saleType === "Paid" && (k.type === "Membership" || k.type === "Premium PT"); }
+  function needsFob() { var k = pkg(); return !C.renew && !C.buyPt && !!k && k.saleType === "Paid" && (k.type === "Membership" || k.type === "Premium PT"); }
   // Corporate entry step (decision #93): FF ID mandatory, key fob can stay Pending. Shown for every package sold here.
   function showCorp() { return needsFob(); }
   function isoDay(d) { var x = new Date(d); return x.getFullYear() + "-" + ("0" + (x.getMonth() + 1)).slice(-2) + "-" + ("0" + x.getDate()).slice(-2); }
@@ -79,20 +79,21 @@
   // Extra accessories added in the bill (decision #71): price locked from the item master; "Free" = complimentary with a reason.
   function extraLine(x) { var it = App.byId(D.items, x.itemId); return { it: it, amount: x.free ? 0 : it.sellingPrice * x.qty }; }
   function extrasPaid() { return C.extras.reduce(function (s, x) { return s + extraLine(x).amount; }, 0); }
-  function endDate() { var k = pkg(); return k ? plus(C.start, k.days - 1) : null; }   // start day included (decision #39)
+  function endDate() { var k = pkg(); return k ? plus(C.start, k.days - 1) : null; }
+  function memNext() { return !!C.buyPt && isPrem(); }   // Buy PT + Premium PT: membership part = the next membership   // start day included (decision #39)
   // Paid trial adjust (#94): membership paid trial for any package; PT paid trial only when buying Premium PT.
   //   running  -> ticked + LOCKED, membership start = trial start (set by system)
   //   ended within the buffer (Settings value) + grid row trials.adjustAfterEnd -> optional, start = today
   //   else -> no adjust, one info line. Free trials never.
   function adjustInfo(type) {
-    var p = person(), k = pkg(); if (C.renew || !k || (type === "PT" && !isPrem())) return null;
+    var p = person(), k = pkg(); if (C.renew || C.buyPt || !k || (type === "PT" && !isPrem())) return null;
     var st = App.paidTrialStatus(p, type); if (!st) return null;
     if (!st.ended) return { type: type, t: st.t, locked: true, on: true, amount: st.t.paid, why: "Running paid " + App.Trial.label(type) + " trial · adjusted (locked) · membership start = trial start, set by system" };
     var days = -st.left, buffer = App.setting("paidTrialAdjustBufferDays"), allowed = App.scopeAllows("trials.adjustAfterEnd", p);
     if (days <= buffer && allowed) return { type: type, t: st.t, locked: false, on: type === "PT" ? !!C.adjustPt : !!C.adjustMem, amount: st.t.paid, why: "Paid " + App.Trial.label(type) + " trial ended " + days + (days === 1 ? " day" : " days") + " ago · within the " + buffer + "-day buffer · start = today if adjusted" };
     return { type: type, t: st.t, none: true, why: days > buffer ? "Paid " + App.Trial.label(type) + " trial ended " + days + " days ago · past the " + buffer + "-day buffer, no adjust" : "Paid " + App.Trial.label(type) + " trial ended " + days + (days === 1 ? " day" : " days") + " ago · only roles with \"Paid trial adjust after it ended\" (" + App.state.role + ": no) can adjust" };
   }
-  function adjusts() { if (C.renew) return []; return [adjustInfo("Membership"), adjustInfo("PT")].filter(function (a) { return a && !a.none && a.on; }); }
+  function adjusts() { if (C.renew || C.buyPt) return []; return [adjustInfo("Membership"), adjustInfo("PT")].filter(function (a) { return a && !a.none && a.on; }); }
   function adjAmount(type) { return adjusts().filter(function (a) { return a.type === type; }).reduce(function (s, a) { return s + a.amount; }, 0); }
   function startLocked() { if (C.renew) return true; var a = adjustInfo("Membership"); return !!(a && a.locked); }
   function syncAdjustDefaults() {
@@ -105,7 +106,7 @@
   // Sales rep default (#107, replaces #103 "lead owner"): the person creating the sale, everywhere (incl. Premium PT).
   // A creator without sales.rep -> the first user with it. Every change from the default = SalesRepChanged event.
   // Incentives (#131): SE and MXM are always their own sales rep (locked); renewal too (seller). The PT line's rep = the allotted trainer.
-  function repLocked() { var r = App.Perm.roleByName(App.state.role); return !!C && (C.renew || (!!r && (r.short === "SE" || r.short === "MXM"))); }
+  function repLocked() { var r = App.Perm.roleByName(App.state.role); return !!C && (C.renew || C.buyPt || (!!r && (r.short === "SE" || r.short === "MXM"))); }
   function ptTrainer() { var q0 = quote(); return q0 ? q0.trainerUserId : C.trainerId || ""; }
   function memIncentive() { return App.setting("premiumMemIncentive") === "Seller" ? "Seller" : "No incentive"; }
   function defaultRep(p) { var me = App.me(); if (me && App.usersWith("sales.rep").some(function (u) { return u.id === me.id; })) return me.id; var l = App.usersWith("sales.rep", p && p.branchId); return l[0] ? l[0].id : (me && me.id); }
@@ -115,20 +116,27 @@
   function open(pid, o) {
     o = o || {};
     var p = App.byId(D.people, pid);
-    if (o.renew ? !App.Renew.can(p) : !App.Followup.isOpenLead(p)) return;
+    if (o.buyPt ? !App.Quote.canBill(p) : o.renew ? !App.Renew.can(p) : !App.Followup.isOpenLead(p)) return;
     C = { pid: pid, step: 1, done: false, email: p.email || "", gender: p.gender || "", birthDate: p.birthDate || "", ffId: p.ffId || "",
       pkgId: null, mode: "%", disc: "", reason: "", reasonOther: "", repId: defaultRep(p), start: isoDay(new Date()), adjustMem: false, adjustPt: false,
       fob: "", fobFree: false, fobFreeWhy: "", issue: {}, extras: [], picker: false, pickQ: "", errors: {}, pkgQ: "", open: {},
       pay: { rows: [{ method: (App.activePayMethods()[0] || {}).name || "", amount: "", ref: "", slip: "" }] }, payDue: "", sellHere: !!o.sellHere };
     if (o.renew) { C.renew = true; C.step = 2; C.start = App.Renew.startIso(p); C.repId = App.me().id; C.sellBranch = App.Renew.sellBranch(p); }   // #129 / #132
     C.trainerId = "";
+    // Buy PT (#136 1): an Active / Renewal-due client bills an OPEN quote, LOCKED (package, trainer, discount as quoted).
+    // Steps: Summary · Payment. Premium PT on a running membership: the membership part = the Next membership (advance renewal start).
+    if (o.buyPt) { var bq = App.Quote.byId(o.buyPt); C.buyPt = true; C.step = 5; C.quoteId = bq.id; C.pkgId = bq.packageId; C.mode = "₹"; C.disc = String(bq.discount || "");
+      C.reason = bq.discountReason || ""; C.reasonOther = bq.discountReasonOther || ""; C.memStart = App.Renew.startIso(p); }
+    // A lead opened from "Bill quote": the open quote is preselected (same as clicking its card in Package).
+    if (o.quoteId && !o.buyPt) { var lq = App.Quote.byId(o.quoteId); if (lq && lq.status === "Open") { C.quoteId = lq.id; C.pkgId = lq.packageId; C.mode = "₹"; C.disc = String(lq.discount || ""); C.reason = lq.discountReason || ""; C.reasonOther = lq.discountReasonOther || ""; } }
     if (repLocked()) C.repId = App.me().id;   // #131: SE / MXM = themselves
     // Membership open by default; others collapsed (decision #74). Fallback: first group with packages.
     var groups = GROUPS.filter(function (g) { return sellable(p).some(function (x) { return x.type === g[0]; }); });
     var def = groups.filter(function (g) { return g[0] === "Membership"; })[0] || groups[0];
     if (def) C.open[def[0]] = true;
-    m = App.DrawerMode.open(pid, { key: "convert", title: C.renew ? App.Renew.label(p) : "Convert to client", onExit: function () {
-      if (C && !C.done) App.toast(C.renew ? "Renewal not saved" : "Conversion not saved", "");
+    if (C.quoteId && !C.buyPt) syncAdjustDefaults();
+    m = App.DrawerMode.open(pid, { key: "convert", title: C.buyPt ? "Buy PT" : C.renew ? App.Renew.label(p) : "Convert to client", onExit: function () {
+      if (C && !C.done) App.toast(C.buyPt ? "PT sale not saved" : C.renew ? "Renewal not saved" : "Conversion not saved", "");
       // Cancel of Sell here changes nothing except the event (#106).
       if (C && !C.done && C.sellHere) App.Event.log(C.pid, { type: "SellHereCancelled", text: "Sell here cancelled by " + App.firstName(App.me()) + " · nothing changed" });
       var done = C && C.done && C.clientId; C = null;
@@ -139,7 +147,7 @@
   }
 
   // ---------- render ----------
-  function visibleSteps() { return STEPS.filter(function (s) { return C.renew ? s.k !== 1 && s.k !== 4 : s.k !== 4 || !pkg() || showCorp(); }); }
+  function visibleSteps() { return STEPS.filter(function (s) { return C.buyPt ? s.k === 5 || s.k === 6 : C.renew ? s.k !== 1 && s.k !== 4 : s.k !== 4 || !pkg() || showCorp(); }); }
   function header() {
     var vs = visibleSteps();
     return '<ol class="stepper" aria-label="Steps">' + vs.map(function (s, i) {
@@ -150,7 +158,7 @@
   }
   function render() {
     var p = person();
-    m.title.textContent = C.renew ? (C.done ? "Renewed" : App.Renew.label(p)) : C.done ? "Converted" : "Convert to client";
+    m.title.textContent = C.buyPt ? (C.done ? "PT bought" : "Buy PT") : C.renew ? (C.done ? "Renewed" : App.Renew.label(p)) : C.done ? "Converted" : "Convert to client";
     if (C.done) {
       m.body.innerHTML = C.doneHtml; m.foot.innerHTML = '<button class="btn btn-primary" data-cv="done">Done · back to profile</button>';
       m.foot.querySelector("[data-cv=done]").onclick = function () { m.exit(); };
@@ -555,6 +563,7 @@
 
   // Step 5 — summary
   function s5(p) {
+    if (C.buyPt) return s5buy(p);
     var k = pkg(), mo = money(), e = endDate(), prem = k.type === "Premium PT";
     var rows = [["Person", p.name + " · " + p.cc + " " + p.mobile], ["Package", k.name + (prem ? " · 2 lines: Membership (included) " + App.fmtMoney(mo.mem) + " + PT " + App.fmtMoney(mo.pt) : "")], ["Sale type", k.saleType + (prem ? " · membership + PT" : "")],
       ["Start – end", App.fmtDate(new Date(C.start + "T00:00").toISOString()) + " – " + App.fmtDate(e.toISOString())]];
@@ -577,6 +586,24 @@
     return sec("Summary", '<dl class="kv kv-wide">' + rows.map(function (r) { return "<dt>" + esc(r[0]) + "</dt><dd>" + esc(r[1]) + "</dd>"; }).join("") + "</dl>" +
       (open ? '<p class="hint">' + open + " open follow-up" + (open > 1 ? "s" : "") + " will be closed by system · client converted.</p>" : "") +
       '<div class="callout">' + icon("info") + "<span>Next: Payment. " + esc(p.name.split(" ")[0]) + " becomes a client when the first payment is saved.</span></div>");
+  }
+
+  function s5buy(p) {
+    var k = pkg(), mo = money(), q = quote(), e = endDate(), a = App.Assess.list(p).filter(function (x) { return x.quotes.indexOf(q) > -1; })[0];
+    var rows = [["Person", p.name + " · " + p.clientNo + " · " + App.branchName(p.branchId)],
+      ["Quote", (a ? a.label + " · " : "") + "by " + App.userName(q.createdByUserId) + " · valid till " + App.fmtIsoDate(q.validTill)],
+      ["Package", k.name + (k.sessions ? " · " + k.sessions + " sessions" : "") + " · locked as quoted"],
+      ["Trainer (PT line)", App.userName(q.trainerUserId) + " · allotted trainer = PT sales rep (#131), locked"],
+      ["PT", App.fmtDate(new Date(C.start + "T00:00").toISOString()) + " – " + App.fmtDate(e.toISOString()) + " · starts today"]];
+    if (memNext()) { var ms = C.memStart, me2 = plus(ms, k.days - 1);
+      rows.push(["Membership part", "Next membership · " + App.fmtIsoDate(ms) + " – " + App.fmtDate(me2.toISOString()) + " · starts the day after the current one ends (same as an advance renewal)"]); }
+    rows.push(["Discount", mo.disc ? App.fmtMoney(mo.disc) + " off the PT part · " + reasonText() + " · as quoted" : "None"]);
+    rows.push(["Seller", App.userName(C.repId) + (isPrem() ? " · membership line: " + (memIncentive() === "Seller" ? "seller" : "No incentive") : "")]);
+    rows.push([CORP, "Stay the same · FF ID: " + App.empty(p.ffId, "Not set yet") + " · Key fob: " + App.empty(p.keyFob, "Not set yet")]);
+    return sec("Summary", '<div class="callout" data-buy-locked>' + icon("lock") + "<span>Billing the PT quote exactly as quoted: package, trainer and discount are locked.</span></div>" +
+      '<dl class="kv kv-wide">' + rows.map(function (r) { return "<dt>" + esc(r[0]) + "</dt><dd>" + esc(r[1]) + "</dd>"; }).join("") + "</dl>" +
+      (p.pt && App.packageStatus(p.pt) && App.packageStatus(p.pt).key !== "expired" ? '<p class="hint" data-buy-ptnote>Current PT (' + esc(p.pt.package) + ") moves to PT history; the new PT replaces it.</p>" : "") +
+      '<div class="callout">' + icon("info") + "<span>Next: Payment. A balance shows as <strong>Collect payment</strong> on the profile and in Today.</span></div>");
   }
 
   // Step 6 — Payment (decisions #79–#83). Money taken = client.
@@ -708,6 +735,7 @@
 
   // ---------- finish ----------
   function finish() {
+    if (C.buyPt) return finishBuyPt();
     if (C.renew) return finishRenew();
     var xe = Object.assign(checkExtras(), check4(), check6());
     if (Object.keys(xe).length) { C.errors = xe; if (xe.ffId) { C.step = 4; } render(); var f0 = m.body.querySelector(".invalid, .error"); if (f0 && f0.focus) f0.focus(); return; }
@@ -760,7 +788,8 @@
     p.membership.payment = { total: T.total - al.ptDue, paid: T.paid - al.pt, dueDate: T.balance && (T.total - al.ptDue) > (T.paid - al.pt) ? C.payDue : null, receipts: [receipt] };
     if (prem) {
       p.pt = { packageId: k.id, package: k.name + " · PT (included)", premium: true, price: mo.pt, discount: mo.ptDisc, finalPrice: mo.ptFinal - adjP, sessions: k.sessions,
-        start: startIso, end: endIso, salesRepUserId: ptTrainer(), trainerUserId: ptTrainer(), soldByUserId: C.repId, discountReason: mo.ptDisc ? why : null,   // #131 PT rep = trainer trialAdjust: adjP ? { trialId: adjustInfo("PT").t.id, amount: adjP } : undefined,
+        start: startIso, end: endIso, salesRepUserId: ptTrainer(), trainerUserId: ptTrainer(), soldByUserId: C.repId, discountReason: mo.ptDisc ? why : null,   // #131 PT rep = trainer
+        trialAdjust: adjP ? { trialId: adjustInfo("PT").t.id, amount: adjP } : undefined,
         payment: { total: al.ptDue, paid: al.pt, dueDate: al.ptDue > al.pt ? C.payDue : null, receipts: [receipt] } };
     }
     // The adjusted trial ends at conversion (#94); other running trials keep running until their end date.
@@ -786,12 +815,69 @@
       if (p.pt) { p.pt.trainerUserId = qq.trainerUserId; p.pt.quoteId = qq.id; }
       p.membership.quoteId = qq.id; qq.status = "Used"; qq.usedAt = now; qq.usedByUserId = me.id;
       App.Event.log(p.id, { type: "QuoteUsed", from: "Open", to: "Used", text: "PT quote billed by " + App.firstName(me) + " · trainer " + App.firstName(App.byId(D.users, qq.trainerUserId)) + " on the PT line" });
+      assessConverted(p, qq);
     }
     App.Event.log(p.id, { type: "Converted", to: "Client", remark: k.name });
     App.toast(p.name + " is now a client (" + clientNo + ")", "success");
     C.clientId = p.id;
     App.dataChanged();
     App.openProfile(p.id, { state: "normal", tab: "membership" });   // updates the link to #client-…; shows when the mode exits
+  }
+
+  // #136: the round of a billed quote closes as Converted (timeline "Assessment #1 · Converted").
+  function assessConverted(p, qq) {
+    var a = App.Assess.list(p).filter(function (x) { return x.quotes.indexOf(qq) > -1; })[0]; if (!a) return;
+    App.Event.log(p.id, { type: "AssessmentClosed", from: "QuoteSent", to: "Converted", remark: a.label, text: a.label + " · Converted · " + qq.package + " billed by " + App.firstName(App.me()) });
+  }
+  // ---------- Buy PT (#136 1): client bills the open quote, locked ----------
+  function finishBuyPt() {
+    var xe = Object.assign(checkExtras(), check6());
+    if (Object.keys(xe).length) { C.errors = xe; render(); var f0 = m.body.querySelector(".invalid, .error"); if (f0 && f0.focus) f0.focus(); return; }
+    var T = payTotals(), p = person(), k = pkg(), mo = money(), qq = quote(), now = new Date().toISOString(), me = App.me(), why = reasonText(), prem = isPrem();
+    var startIso = new Date(C.start + "T00:00").toISOString(), endIso = endDate().toISOString();
+    function takeStock(itemId, qty, note) {
+      var st = D.itemStock.filter(function (x) { return x.itemId === itemId && x.branchId === p.branchId; })[0];
+      st.qty -= qty; D.stockMoves.push({ itemId: itemId, branchId: p.branchId, qty: -qty, at: now, by: me.id, note: note });
+    }
+    var receiptNo = App.nextReceiptNo(p.branchId, true), al = alloc();
+    var rows = C.pay.rows.map(function (r) { var a = Math.round(Number(r.amount) * 100) / 100; return Object.assign(App.PayRef.save(r, receiptNo, p, a), { amount: a, slip: r.slip || null }); });
+    var receipt = { no: receiptNo, at: now, by: me.id, rows: rows };
+    var items = C.extras.map(function (x) { var l = extraLine(x); return { itemId: x.itemId, name: l.it.name, qty: x.qty, price: l.amount, free: x.free, reason: x.free ? x.why.trim() : null }; });
+    items.forEach(function (x) { takeStock(x.itemId, x.qty, (x.free ? "Complimentary (" + x.reason + ")" : "Sold") + " · " + p.name); });
+    var fl = freeLines(p, k).map(function (f) { return { itemId: f.itemId, name: f.name, qty: f.qty, status: f.status }; });
+    fl.forEach(function (f) { if (f.status !== "Issued") return; takeStock(f.itemId, f.qty, "Free with " + k.name + " · " + p.name); p.freeItemsReceived = (p.freeItemsReceived || []).concat(f.itemId); });
+    // Allocation as Convert: accessories → membership part → PT part. Accessories ride on the first line of this sale.
+    var memDue = prem ? al.memDue : 0, memPaid = prem ? al.mem : 0;
+    if (prem) {
+      var ms = new Date(C.memStart + "T00:00").toISOString(), mEnd = plus(C.memStart, k.days - 1).toISOString();
+      p.nextMembership = { packageId: k.id, package: k.name + " · Membership (included)", saleType: k.saleType, start: ms, end: mEnd, price: mo.mem, discount: 0, discountReason: null,
+        finalPrice: mo.memFinal, salesRepUserId: memIncentive() === "Seller" ? me.id : null, incentive: memIncentive(), soldByUserId: me.id, premium: true, incentiveByScheme: true, quoteId: qq.id,
+        branchId: p.branchId, renewalOf: p.membership.packageId, renewedAt: now, freeItems: fl, items: items,
+        payment: { total: memDue + (T.total - mo.final), paid: memPaid + (T.paid - al.mem - al.pt), dueDate: T.balance && memDue + (T.total - mo.final) > memPaid + (T.paid - al.mem - al.pt) ? C.payDue : null, receipts: [receipt] } };
+    }
+    if (p.pt) p.pastPts = (p.pastPts || []).concat([p.pt]);
+    var ptDue = prem ? al.ptDue : T.total, ptPaid = prem ? al.pt : T.paid;
+    p.pt = { packageId: k.id, package: prem ? k.name + " · PT (included)" : k.name, premium: prem || undefined, price: prem ? mo.pt : mo.price, discount: mo.disc, finalPrice: prem ? mo.ptFinal : mo.final,
+      sessions: k.sessions, start: startIso, end: endIso, salesRepUserId: qq.trainerUserId, trainerUserId: qq.trainerUserId, soldByUserId: me.id, discountReason: mo.disc ? why : null, quoteId: qq.id,
+      freeItems: prem ? undefined : fl, items: prem ? undefined : items,
+      payment: { total: ptDue, paid: ptPaid, dueDate: ptDue > ptPaid ? C.payDue : null, receipts: [receipt] } };
+    qq.status = "Used"; qq.usedAt = now; qq.usedByUserId = me.id;
+    p.lastActivityAt = now;
+    App.addTimeline(p.id, "milestone", "PT bought · " + k.name + " · " + App.fmtMoney(mo.final) + (mo.disc ? " (" + App.fmtMoney(mo.disc) + " off: " + why + ")" : "") + " · trainer " + App.firstName(App.byId(D.users, qq.trainerUserId)) +
+      (prem ? " · next membership from " + App.fmtIsoDate(C.memStart) : "") + " · sold by " + App.firstName(me));
+    App.addTimeline(p.id, "milestone", "Payment " + App.fmtMoney(T.paid) + " received · " + rows.map(function (r) { return r.method + " " + App.fmtMoney(r.amount); }).join(" + ") + " · receipt " + receiptNo +
+      (T.balance ? " · balance " + App.fmtMoney(T.balance) + " due " + App.fmtIsoDate(C.payDue) : " · paid in full"));
+    if (T.balance) App.Followup.create(p.id, { type: "Payment expected", dueDate: C.payDue, dueTime: null, note: "PT balance " + App.fmtMoney(T.balance) + " · receipt " + receiptNo });
+    App.Event.log(p.id, { type: "QuoteUsed", from: "Open", to: "Used", text: "PT quote billed by " + App.firstName(me) + " · trainer " + App.firstName(App.byId(D.users, qq.trainerUserId)) + " on the PT line" });
+    App.Event.log(p.id, { type: "PtBought", to: k.name, remark: qq.id });
+    assessConverted(p, qq);
+    C.done = true; C.clientId = p.id;
+    C.doneHtml = '<div class="state">' + icon("check") + "<h3>" + esc(p.name) + " bought " + esc(k.name) + "</h3>" +
+      '<p class="muted">Receipt <span class="mono">' + esc(receiptNo) + "</span> · paid " + App.fmtMoney(T.paid) + (T.balance ? " · balance " + App.fmtMoney(T.balance) + " due " + esc(App.fmtIsoDate(C.payDue)) : " · paid in full") + "</p>" +
+      '<p class="hint">Quote used · the assessment is Converted.' + (T.balance ? " Collect the balance with Collect payment." : "") + "</p></div>";
+    render();
+    App.toast(p.name + " · PT bought", "success");
+    App.dataChanged();
   }
 
   // ---------- Renew / buy next membership in advance (#129) ----------
@@ -843,4 +929,5 @@
 
   App.Convert = { open: open, defaultRep: defaultRep };
   App.Renew.open = function (pid) { open(pid, { renew: true }); };
+  App.BuyPt = { open: function (pid, qid) { open(pid, { buyPt: qid || (App.Quote.openOf(pid) || {}).id }); } };
 })();

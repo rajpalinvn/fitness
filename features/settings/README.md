@@ -384,3 +384,6 @@ Ready for review
 - PT People 2 = **Buddy** (was "Couple"): chip "Single / Buddy", tag "Buddy".
 - Trainer types: General Trainer (GT) has "Can take PT sessions" = **No**; PT trainer pickers skip GT trainers.
 - Staff pickers everywhere: "Name (SE)" + branch line.
+
+## Packages (#136)
+Four final Premium PT packages: 3 Months · 36 Sessions (₹65,000, reference ₹8,500, 90 days), 6 Months · 72 (₹1,25,000, ₹15,000, 180), 9 Months · 108 (₹1,80,000, ₹20,000, 270), 12 Months · 144 (₹2,30,000, ₹25,000, 365). The older Premium PT packages are switched off (Inactive), not deleted.

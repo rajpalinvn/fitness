@@ -281,3 +281,6 @@ Ready for review
 
 ## Home branch (#132)
 Renew sells at the **selling branch** (my top-bar branch if mine, else the client's branch if mine, else my first branch); packages of that branch. Another branch than the home branch: Summary row "Home branch Sec 31 → Sec 65 on <start>"; home branch + owner move on the new membership's start day (today for an expired client). PT never decides the home branch. Branch transfer of a running membership / PT = future Add-on "Transfer".
+
+## Buy PT (#136)
+Same stepper as Convert in "Buy PT" mode for an Active / Renewal-due client with an Open quote: steps Summary · Payment only. Package, trainer and discount are LOCKED from the quote; PT starts today; Premium PT's membership part becomes the Next membership (start = current end + 1). No FF ID / key fob step. Partial payment and due date as Convert; the quote becomes Used and the assessment Converted. A lead's "Bill quote" opens Convert with the quote preselected. Mockup: no paid PT trial adjust in Buy PT (that comes with client Sell mode, #94 c4).
