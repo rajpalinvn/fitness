@@ -16,6 +16,7 @@ and expected in the API. Renamed in round 6.
 | Entity | Field | Notes |
 |---|---|---|
 | Follow-up | `status` | Open / Done / Cancelled / Closed by system (decision #37). |
+| Follow-up | `note`, `outcomeNote` | `note` = the plan, set when the follow-up is created ("What is this follow-up about?"). `outcomeNote` = the remark typed with the outcome. Kept apart, never joined. |
 | Follow-up | `closeReason`, `closedAt` | Only for Closed by system: Client converted / Lead lost / Client transferred. |
 | Person | `trials` [] | Trial records (decision #94), see "Trials" below. Replaces `freeTrialCount` / `freeTrial`. |
 | Membership (sale line) | `discount`, `discountReason`, `finalPrice`, `salesRepUserId` | One sales rep per line (decision #36). |

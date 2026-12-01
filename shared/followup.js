@@ -188,7 +188,8 @@
   }
   function finishDone(f, outcome, note) {
     f.status = "Done"; f.outcome = outcome; f.doneAt = new Date().toISOString();
-    if (note) f.note = f.note ? f.note + " · " + note : note;
+    // The outcome remark is its own field; f.note stays the plan ("what is this follow-up about?"), so the two never mix.
+    if (note) f.outcomeNote = note;
     var p = person(f.personId); p.lastActivityAt = f.doneAt;
     App.dataChanged();
   }
@@ -401,7 +402,9 @@
       }
       var what = { move: n + " open item" + (n === 1 ? "" : "s") + " moved", close: n + " closed · 1 new follow-up", keep: n + " kept with " + App.firstName(App.byId(D.users, old)) }[choice];
       App.addTimeline(p.id, "milestone", (old ? "Owner changed from " + App.firstName(App.byId(D.users, old)) + " to " + App.firstName(App.byId(D.users, newOwnerId)) : "Owner set to " + App.firstName(App.byId(D.users, newOwnerId))) +
-        " by " + App.firstName(me) + (n ? " · " + what : ""));
+        " by " + App.firstName(me) + (n ? " · " + what : ""),
+        // The timeline shows these as details: from -> to, why, and which follow-ups moved, closed or stayed.
+        { change: { from: old || null, to: newOwnerId, reason: why, choice: n ? choice : null, fuIds: it.fus.map(function (f) { return f.id; }) } });
       done.push(p.id);
     });
     App.dataChanged();
@@ -616,16 +619,20 @@
   }
 
   // Human sentence for a finished follow-up: "Priya called · Interested · next call Fri"
-  function describeDone(f) {
+  // A done follow-up in parts, so the timeline can show the outcome as a badge and the next follow-up as a chip.
+  function doneParts(f) {
     var who = App.firstName(App.byId(D.users, App.fuAssignee(f)));
-    var s = who + " " + (VERB[f.type] || "followed up") + " · " + f.outcome;
     var n = f.nextId && App.byId(D.followUps, f.nextId);
-    if (n) s += " · next " + (NEXT_WORD[n.type] || "follow-up") + " " + App.fmtShortWhen(App.dueIso(n));
-    return s;
+    return { type: f.type, title: who + " " + (VERB[f.type] || "followed up"), outcome: f.outcome,
+      next: n ? { fu: n, text: "next " + (NEXT_WORD[n.type] || "follow-up") + " " + App.fmtShortWhen(App.dueIso(n)) } : null };
+  }
+  function describeDone(f) {
+    var d = doneParts(f);
+    return d.title + " · " + d.outcome + (d.next ? " · " + d.next.text : "");
   }
 
   App.Followup = { mountForm: mountForm, openAdd: openAdd, openOutcome: openOutcome, cancel: cancel, create: create,
-    describeDone: describeDone, isOpenLead: isOpenLead, closeBySystem: closeBySystem, blockReason: blockReason, openFollowUps: openFollowUps };
+    describeDone: describeDone, doneParts: doneParts, isOpenLead: isOpenLead, closeBySystem: closeBySystem, blockReason: blockReason, openFollowUps: openFollowUps };
   var Lead = { markLost: markLost, reopen: reopen, assign: assign, assignMany: assignMany, move: move, applyMove: applyMove, pickPerson: pickPerson, take: take,
     canMove: canMove, canPick: canPick, canTake: canTake, canAssignFollowUp: canAssignFollowUp,
     crossFollowUp: crossFollowUp, applyCross: applyCross, crossTakeOver: crossTakeOver, crossSetting: crossSetting };
