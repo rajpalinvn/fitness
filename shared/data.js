@@ -187,8 +187,10 @@
     { key: "inactivityReleaseDays",    label: "Release inactive leads after",           def: 7, min: 1, max: 90, unit: "days", by: "settings.editInactivity", hint: "Next follow-up overdue or not set for this many days → the lead becomes Unassigned. Checked daily at 02:00 India time." },
     { key: "releaseWarnDaysBefore",    label: "Warn the owner before release",          def: 1, min: 0, max: 89, unit: "days before", by: "settings.editInactivity", hint: "Must be less than the inactivity days." },
     { key: "exClientAfterDays",        label: "Ex-client after (days without an active package)", def: 30, min: 0, max: 365, unit: "days", by: "CEO", hint: "Expired for this many days after the last package ends (membership or PT), then Ex-client." },
-    { key: "reassessAfterDays",        label: "Re-assess PT after",                     def: 90, min: 7, max: 365, unit: "days", by: "CEO", hint: "An active client with no PT whose last assessment ended this many days ago shows under \"Re-assess due\" for the MXM (#130)." },
+    { key: "reassessAfterDays",        label: "Re-assess PT after",                     def: 30, min: 7, max: 365, unit: "days", by: "CEO", hint: "An active client with no PT whose last assessment ended this many days ago shows under \"Re-assess due\" for the MXM (#130)." },
     { key: "premiumMemIncentive",      label: "Premium PT · membership line incentive",  def: "None", options: ["None", "Seller"], by: "CEO", hint: "Who gets the incentive on the membership part of a Premium PT sale: None (\"No incentive\", default) or the Seller. The PT line always goes to the allotted trainer (#131)." },
+    { key: "ptSlotMinutes",            label: "PT slot length",                         def: 60, min: 30, max: 120, unit: "minutes", by: "CEO", hint: "Length of one trainer slot (availability, trials, PT sessions) (#140 D)." },
+    { key: "noQuoteAfterTrialDays",    label: "No sale when no quote after the trial",  def: 2, min: 1, max: 14, unit: "days", by: "CEO", hint: "System closes the assessment as No sale when the PT trial ended this many days ago and no quote was made (#140 H)." },
     { key: "ptQuoteValidDays",         label: "PT quote valid for",                     def: 7, min: 1, max: 90, unit: "days", by: "CEO", hint: "A PT quote can be billed until this many days after it is made; then it shows Expired." },
     { key: "ptTrialsPerPerson",        label: "PT trials per person",                   def: 0, min: 0, max: 20, unit: "trials (0 = no limit)", by: "CEO", hint: "PT trials are CM / MXM assessments: no approval, no limit by default; repeats show as info only." },
     { key: "crossBranchOwnerChange",   label: "When another branch's staff works on a lead, owner changes", def: "On sale", options: ["On sale", "On first follow-up", "Never"], by: "CEO", hint: "On the trigger the lead moves to that staff's branch, they become the owner and the old owner's open follow-ups close (\"Taken over by <branch>\"). Never: owner and branch stay; the seller is only the sales rep." },
@@ -568,6 +570,44 @@
   P("p51").pt = { packageId: "pk9", package: "PT 12 Sessions", price: 12000, discount: 0, finalPrice: 12000, sessions: 12, start: day(-2), end: day(88),
     salesRepUserId: "u8", trainerUserId: "u8", soldByUserId: "u6", quoteId: "q6", payment: pay(12000, null, [rc("S31-000122", day(-2), "u6", [["UPI", 12000, "UPI-51012001"]])]) };
 
+
+  // ---------- #140 Part 11: PT assessment rounds, trials with days, forms, interests, sessions (one person per case) ----------
+  function C(id, name, mob, branchId, owner, ffId, fob, joined, extra) {
+    return Object.assign({ id: id, kind: "Client", name: name, cc: "+91", mobile: mob, email: name.split(" ")[0].toLowerCase() + "@example.com", gender: null, birthDate: null,
+      ffId: ffId, source: "Walk-in", temperature: "Warm", stage: "Converted", inquiryType: "Walk-in", campaign: null, ownerUserId: owner, branchId: branchId, remarks: null,
+      externalId: null, createdAt: day(joined - 5), lastActivityAt: day(-1), clientNo: "CL-" + (1100 + Number(id.slice(1))), homeBranchId: branchId, joinedAt: day(joined), keyFob: fob, photo: null,
+      membership: { packageId: "pk7", package: "Annual Membership", saleType: "Paid", start: day(joined), end: day(joined + 364), price: 24000, discount: 0, discountReason: null, finalPrice: 24000, salesRepUserId: owner,
+        payment: pay(24000, null, [rc(branchId === "b3" ? "GC-0001" + id.slice(1) : "S65-0001" + id.slice(1), day(joined), owner, [["UPI", 24000, "UPI-7" + id.slice(1) + "0001"]])]) } }, extra || {});
+  }
+  function TD(n0, count, slot) { var out = []; for (var i = 0; i < count; i++) out.push({ date: dd(n0 + i), slot: slot }); return out; }
+  function PTT(id, n0, count, trainer, slot, pkg, extra) {
+    var paid = pkg === "pk20";
+    return Object.assign({ id: id, type: "PT", kind: paid ? "paid" : "free", packageId: pkg, package: paid ? "PT Trial · 3 Sessions" : "PT Trial Session", from: day(n0, 0, 1), to: day(n0 + count - 1, 23, 0),
+      price: paid ? 1500 : 0, paid: paid ? 1500 : 0, branchId: "b3", bookedByUserId: "u9", bookedAt: day(n0 - 1), comment: "PT assessment", trainerUserId: trainer, approverUserId: null,
+      approval: "Not needed", endedFollowUpId: null, slot: slot, days: TD(n0, count, slot) }, extra || {});
+  }
+  people.push(
+    C("p60", "Kiran Rao", "90000 01300", "b3", "u10", "FF-30160", "KF-GC-0260", -60, { trials: [PTT("tr60", 1, 3, "u13", "07:00", "pk20")],
+      note: "STORY (#140 A): Trial booked (starts tomorrow, 3 days, same slot) after Rahul's PT interest" }),
+    C("p61", "Meghna Pillai", "90000 01301", "b3", "u10", "FF-30161", "KF-GC-0261", -80, { trials: [PTT("tr61", -1, 3, "u13", "18:00", "pk20")],
+      note: "STORY (#140 A, F): Trial running · Day 2 of 3 (day 1 attended, logged)" }),
+    C("p62", "Rohan Desai", "90000 01302", "b3", "u11", "FF-30162", "KF-GC-0262", -40, { trials: [PTT("tr62", -1, 1, "u13", "08:00", "pk19")],
+      note: "STORY (#140 A, G): Form pending (trial yesterday, attended, no fitness form yet)" }),
+    C("p63", "Isha Batra", "90000 01303", "b3", "u11", "FF-30163", "KF-GC-0263", -30, { trials: [PTT("tr63", -1, 1, "u13", "19:00", "pk19")],
+      note: "STORY (#140 A, C): Assessed (form done, package suggested) -> Ready to quote" }),
+    C("p64", "Varun Sethi", "90000 01304", "b2", "u7", "FF-20164", "KF-S65-0264", -90, { trials: [Object.assign(PTT("tr64", -40, 1, "u15", "07:00", "pk19"), { branchId: "b2", bookedByUserId: "u14" })],
+      note: "STORY (#140 H): No sale by MXM (Price too high) 35 days ago -> Re-assess due (30 days)" }),
+    C("p65", "Tanvi Kulkarni", "90000 01305", "b2", "u7", "FF-20165", "KF-S65-0265", -50, { trials: [Object.assign(PTT("tr65", -5, 3, "u15", "18:00", "pk20"), { branchId: "b2", bookedByUserId: "u14" })],
+      note: "STORY (#140 F): all 3 trial days 'Client didn't come' -> trial ends -> No sale · Trial not attended" }),
+    C("p66", "Aman Gill", "90000 01306", "b3", "u10", "FF-30166", "KF-GC-0266", -100, { trials: [PTT("tr66", -6, 1, "u13", "06:00", "pk19")],
+      note: "STORY (#140 C, H): Quote sent, expires tomorrow -> Quotes expiring" }),
+    L("p67", "Neeraj Bhatt", "90000 01307", "b3", "u10", "Contacted", { createdAt: day(-6), lastActivityAt: day(0), source: "Instagram", temperature: "Hot",
+      note: "STORY (#140 B): PT interest sent today by Rahul (Client asked · Morning)" }),
+    C("p68", "Sameer Khan", "90000 01308", "b3", "u11", "FF-30168", "KF-GC-0268", -120, {
+      note: "STORY (#140 B): PT interest yesterday (Renewal talk) + an older one DECLINED by Meera with a reason" }),
+    C("p69", "Ritika Jain", "90000 01309", "b3", "u19", "FF-30169", "KF-GC-0269", -70, {
+      note: "STORY (#140 B, C): PT interest pending for 4 days (age shown)" })
+  );
   // CreatedBy never changes; Owner is changeable (history kept); Sales rep is per sale line (decision #36).
   people.forEach(function (p) {
     if (!("createdByUserId" in p)) p.createdByUserId = p.synced ? null : p.ownerUserId;  // Meta sync: created by the system
@@ -945,6 +985,92 @@
       var t = typeByName(f.type); if (t && !f.typeId) f.typeId = t.id;
       if (f.outcome && !f.outcomeId) { var o = outByName(f.outcome); if (o) f.outcomeId = o.id; }
     });
+  })(window.DUMMY);
+
+  // ---------- #140 Part 11 seed: PT interest, availability, trial day logs, fitness forms, No sale, PT sessions, policy versions ----------
+  (function (D) {
+    function day(o, h, m) { var d = new Date(); d.setDate(d.getDate() + o); d.setHours(h == null ? 10 : h, m || 0, 0, 0); return d.toISOString(); }
+    function dd(o) { var d = new Date(); d.setDate(d.getDate() + o); return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
+    function P(id) { return D.people.filter(function (p) { return p.id === id; })[0]; }
+    // B. PT interest (replaces Request PT quote). One open per person. how: Client asked / I spotted interest / Renewal talk.
+    D.ptInterests = [
+      { id: "pi1", personId: "p67", byUserId: "u10", toUserId: "u9", how: "Client asked", time: "Morning", remark: "Wants weight loss before a wedding in March", at: day(0, 9, 40), status: "Open" },
+      { id: "pi2", personId: "p68", byUserId: "u11", toUserId: "u9", how: "Renewal talk", time: "Evening", remark: "Asked about PT while renewing, budget about ₹20,000", at: day(-1, 18, 10), status: "Open" },
+      { id: "pi3", personId: "p69", byUserId: "u19", toUserId: "u9", how: "I spotted interest", time: "Afternoon", remark: "Trains alone daily, asked a trainer about form", at: day(-4, 13), status: "Open" },
+      { id: "pi4", personId: "p68", byUserId: "u11", toUserId: "u9", how: "I spotted interest", time: "Morning", remark: "Looked at PT price list", at: day(-30, 11), status: "Declined",
+        declinedAt: day(-29, 10), declineReason: "Client said he is not interested now; asked again at renewal" },
+      { id: "pi5", personId: "p60", byUserId: "u10", toUserId: "u9", how: "Client asked", time: "Morning", remark: "Wants strength training, mornings only", at: day(-2, 10), status: "Done", doneAt: day(0, 9), doneText: "Trial booked" }
+    ];
+    // D. Trainer availability: weekly slots (start times, slot length = Settings "PT slot length") + leave dates.
+    var M = ["06:00", "07:00", "08:00"], E = ["17:00", "18:00", "19:00"];
+    D.availability = {
+      u13: { week: { Mon: M.concat(E), Tue: M.concat(E), Wed: M.concat(E), Thu: M.concat(E), Fri: M.concat(E), Sat: M, Sun: [] }, leave: [dd(3)] },
+      u8:  { week: { Mon: ["07:00", "08:00", "09:00", "18:00", "19:00"], Tue: ["07:00", "08:00", "09:00", "18:00", "19:00"], Wed: ["07:00", "08:00", "09:00"], Thu: ["07:00", "08:00", "09:00", "18:00", "19:00"], Fri: ["07:00", "08:00", "09:00"], Sat: [], Sun: [] }, leave: [] },
+      u15: { week: { Mon: [], Tue: [], Wed: [], Thu: [], Fri: [], Sat: [], Sun: [] }, leave: [] }   // EDGE: "No slots set"
+    };
+    // F. Trial day logs (trainer). Yes -> what was done + optional body values + remark; No -> reason + remark.
+    D.trialDays = [
+      { trialId: "tr61", date: dd(-1), attended: true, done: ["Cardio", "Fitness test"], body: { weight: 68 }, remark: "Good stamina, knee a little stiff", byUserId: "u13", at: day(-1, 19) },
+      { trialId: "tr62", date: dd(-1), attended: true, done: ["Strength", "Mobility"], body: {}, remark: "First time with weights", byUserId: "u13", at: day(-1, 9) },
+      { trialId: "tr63", date: dd(-1), attended: true, done: ["Fitness test", "Diet talk"], body: { weight: 74 }, remark: "Motivated, wants 3 days a week", byUserId: "u13", at: day(-1, 20) },
+      { trialId: "tr66", date: dd(-6), attended: true, done: ["Cardio", "Strength"], body: {}, remark: "Fit, wants a sports focus", byUserId: "u13", at: day(-6, 7) },
+      { trialId: "tr64", date: dd(-40), attended: true, done: ["Fitness test"], body: {}, remark: "Ok", byUserId: "u15", at: day(-40, 8) },
+      { trialId: "tr65", date: dd(-5), attended: false, reason: "Client didn't come", remark: "No answer on call", byUserId: "u15", at: day(-5, 19) },
+      { trialId: "tr65", date: dd(-4), attended: false, reason: "Client didn't come", remark: "Called twice", byUserId: "u15", at: day(-4, 19) },
+      { trialId: "tr65", date: dd(-3), attended: false, reason: "Client didn't come", remark: "Trial ends", byUserId: "u15", at: day(-3, 19) }
+    ];
+    // G. Fitness form per assessment round (trial trainer fills; MXM can edit; edits logged). Health is hidden from SE.
+    function F(id, pid, n, trial, by, at, v) { return Object.assign({ id: id, personId: pid, assessN: n, trialId: trial, byUserId: by, at: at, edits: [], goals: [], height: null, weight: null,
+      bodyFat: null, waist: null, chest: null, hips: null, arms: null, thighs: null, health: ["None"], healthOther: "", level: "Beginner", routine: "", remark: "", suggestPackageId: null }, v); }
+    D.fitnessForms = [
+      F("ff1", "p63", 1, "tr63", "u13", day(-1, 20, 30), { goals: ["Weight loss", "Stamina"], height: 162, weight: 74, waist: 88, health: ["Thyroid"], level: "Beginner", routine: "Walks 30 min daily, desk job",
+        remark: "Start 3 days a week, low impact first", suggestPackageId: "pk10" }),
+      F("ff2", "p66", 1, "tr66", "u13", day(-6, 8), { goals: ["Sports", "Strength"], height: 178, weight: 76, level: "Intermediate", routine: "Plays cricket on weekends", remark: "Sports conditioning", suggestPackageId: "pk9" }),
+      F("ff3", "p64", 1, "tr64", "u15", day(-40, 9), { goals: ["Muscle gain"], height: 175, weight: 64, level: "Beginner", routine: "Gym 2 days a week", remark: "Needs a plan and diet", suggestPackageId: "pk10" }),
+      // Re-assessment (Suresh p51): #1 vs #2 shows previous vs now.
+      F("ff4", "p51", 1, "tr51", "u8", day(-40, 10), { goals: ["Weight loss"], height: 172, weight: 92, bodyFat: 31, waist: 102, health: ["Back pain"], level: "Beginner", routine: "Sits all day", remark: "Back care first" }),
+      F("ff5", "p51", 2, null, "u8", day(-3, 10), { goals: ["Weight loss", "Strength"], height: 172, weight: 88, bodyFat: 29, waist: 98, health: ["Back pain"], level: "Beginner", routine: "Walks in the evening now", remark: "Lost 4 kg, ready for PT",
+        suggestPackageId: "pk10", edits: [{ at: day(-3, 12), byUserId: "u4", what: "Package suggestion · PT 12 Sessions → PT 24 Sessions" }] })
+    ];
+    // H. No sale set by MXM with a reason (system No sale reasons come from the rules).
+    P("p64").assessNoSale = { 1: { reason: "Price too high", remark: "Will think after Diwali", byUserId: "u14", at: day(-35, 12) } };
+    // Quote about to expire (Quotes expiring <= 2 days).
+    D.ptQuotes.push({ id: "q60", personId: "p66", packageId: "pk9", package: "PT 12 Sessions", trainerUserId: "u13", price: 12000, refPrice: 0, discount: 0, discountReason: null, discountReasonOther: null,
+      validTill: dd(1), note: "Sports conditioning", status: "Open", createdByUserId: "u9", createdAt: day(-6, 9), requestId: null, usedAt: null, usedByUserId: null });
+    // L. PT session policy: ONE for all branches, VERSIONED. A booking stores only the version number.
+    var base = { whoCanBook: "Client and trainer", freeCancelHours: 6, graceMinutes: 15, noShowUses: true, noShowPays: true, trainerMissPays: false, disputeHours: 24, reminderHours: 2, pinLength: 4,
+      channels: { popup: true, whatsapp: false, sms: false, email: false } };
+    D.ptPolicyVersions = [
+      { v: 1, at: day(-60, 11), byUserId: "u2", changes: "First version", values: base },
+      { v: 2, at: day(-20, 16), byUserId: "u2", changes: "Free cancel 6 h → 4 h", values: Object.assign({}, base, { freeCancelHours: 4 }) }
+    ];
+    // K. PT sessions. Statuses: Requested · Booked · Done · No-show · Late cancel · Cancelled · Expired · Trainer miss.
+    function S(id, pid, tr, o, hh, st, x) { return Object.assign({ id: id, personId: pid, trainerUserId: tr, date: dd(o), time: hh, status: st, requestedBy: "client", policyV: 2, pin: null,
+      createdAt: day(o - 2, 9), acceptedAt: null, doneAt: null, cancelledBy: null, cancelledAt: null, dispute: null, bookedByUserId: null }, x || {}); }
+    // Today's booked sessions sit 2-4 hours from now (rounded to the hour) so they are never swept to No-show while you look.
+    function soon(k) { var d = new Date(); d.setHours(d.getHours() + k, 0, 0, 0); var o = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate())) / 86400000); return { o: o, t: ("0" + d.getHours()).slice(-2) + ":00" }; }
+    var s2 = soon(2), s3 = soon(3), s4 = soon(4);
+    D.ptSessions = [
+      S("ps1", "p24", "u13", -20, "07:00", "Done", { doneAt: day(-20, 7, 50), pin: "3381", policyV: 1 }),
+      S("ps2", "p24", "u13", -15, "07:00", "Done", { doneAt: day(-15, 7, 52), pin: "1904" }),
+      S("ps3", "p24", "u13", -10, "18:00", "Done", { doneAt: day(-10, 18, 45), pin: "5520", requestedBy: "trainer" }),
+      S("ps4", "p24", "u13", -7, "07:00", "No-show", { pin: "6617" }),
+      S("ps5", "p24", "u13", -4, "18:00", "Trainer miss", { pin: "2209", dispute: { kind: "trainerMiss", at: day(-4, 18, 40), status: "Open" } }),
+      S("ps6", "p24", "u13", -3, "07:00", "Late cancel", { cancelledBy: "client", cancelledAt: day(-3, 5), pin: "8812" }),
+      S("ps7", "p24", "u13", -2, "18:00", "Cancelled", { cancelledBy: "trainer", cancelledAt: day(-3, 12), pin: "7004" }),
+      S("ps8", "p24", "u13", -1, "07:00", "Expired", { requestedBy: "trainer" }),
+      S("ps9", "p24", "u13", -1, "18:00", "No-show", { pin: "4410", dispute: { kind: "wasThere", at: day(-1, 21), status: "Open" } }),
+      S("ps10", "p24", "u13", s3.o, s3.t, "Booked", { pin: "4821", acceptedAt: day(-1, 12) }),
+      S("ps11", "p24", "u13", 1, "07:00", "Requested", { requestedBy: "trainer", createdAt: day(0, 8) }),
+      S("ps12", "p24", "u13", 2, "18:00", "Requested", { requestedBy: "client", createdAt: day(0, 9) }),
+      S("ps13", "p50", "u13", s2.o, s2.t, "Booked", { pin: "9035", acceptedAt: day(-1, 10), requestedBy: "trainer" }),
+      S("ps14", "p50", "u13", -2, "07:00", "Done", { doneAt: day(-2, 7, 55), pin: "1288" }),
+      S("ps15", "p50", "u13", s4.o, s4.t, "Booked", { pin: "6402", acceptedAt: day(0, 8), bookedByUserId: "u9", requestedBy: "mxm" })   // MXM backup booking
+    ];
+    D.clientNotices = [
+      { id: "cn1", personId: "p24", kind: "reminder", text: "Reminder: PT with Sanjay in 2 hours", at: day(0, 16), unread: true },
+      { id: "cn2", personId: "p24", kind: "done", text: "Session 3 of 24 done", at: day(-10, 18, 46), unread: false }
+    ];
   })(window.DUMMY);
   packages.forEach(function (p) { p.tenantId = "t1"; });
 })();

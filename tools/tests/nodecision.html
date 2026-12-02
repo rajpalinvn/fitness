@@ -69,7 +69,7 @@ page("features/leads/index.html", "Sales Executive", function () {
   click(q('[data-quote="q1"]')); check("SE convert step 2 with quotes"); next(); check("SE convert step 3 locked quote");
   closeAll();
   A().Perm.save([{ short: "SE", key: "leads.view", value: "All" }]);
-  A().openProfile("p11", { state: "normal" }); click(q('[data-pd="quoteReq"]')); check("request quote modal"); closeAll();
+  A().openProfile("p28", { state: "normal" }); click(q('[data-pd="ptInterest"]')); check("PT interest modal"); closeAll();
   A().openProfile("p41", { state: "normal" }); check("SE profile p41");
 });
 page("features/leads/index.html", "MXM", function () { A().openProfile("p42", { state: "normal" }); check("MXM view-only profile"); });

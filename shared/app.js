@@ -302,8 +302,8 @@
   Trial.label = function (type) { return type === "PT" ? "PT" : "membership"; };
   Trial.typeOf = function (pk) { return pk.category === "PT" ? "PT" : "Membership"; };
   Trial.list = function (p) { return (p && p.trials) || []; };
-  Trial.isRunning = function (t) { return App.daysFromToday(t.from) <= 0 && App.daysFromToday(t.to) >= 0 && !t.adjustedAt; };
-  Trial.isEnded = function (t) { return !!t.adjustedAt || App.daysFromToday(t.to) < 0; };
+  Trial.isRunning = function (t) { return App.daysFromToday(t.from) <= 0 && App.daysFromToday(t.to) >= 0 && !t.adjustedAt && !t.endedEarlyAt; };
+  Trial.isEnded = function (t) { return !!t.adjustedAt || !!t.endedEarlyAt || App.daysFromToday(t.to) < 0; };   // #140 F: all days "didn't come" = ended early
   Trial.running = function (p, type) { return Trial.list(p).filter(function (t) { return Trial.isRunning(t) && (!type || t.type === type); }); };
   Trial.anyRunning = function (p) { return Trial.running(p).length > 0; };
   Trial.lastEnded = function (p, type) {
@@ -741,7 +741,8 @@
   // Rounds are derived from PT trials + quotes in time order: a PT trial or a quote starts a new round when there is no
   // open round; a quote made during an open round (trial running) belongs to it.
   App.Assess = {
-    STATUS: { TrialRunning: ["badge-info", "Trial running"], QuoteSent: ["badge-warning", "Quote sent"], QuoteCancelled: ["badge-warning", "Quote cancelled"], Converted: ["badge-success", "Converted"], NoSale: ["", "No sale"] },
+    // #140 A: Trial booked -> Trial running (Day X of N) -> Form pending -> Assessed -> Quote sent -> Converted / No sale.
+    STATUS: { TrialBooked: ["badge-info", "Trial booked"], TrialRunning: ["badge-info", "Trial running"], FormPending: ["badge-warning", "Form pending"], Assessed: ["badge-info", "Assessed"], QuoteSent: ["badge-warning", "Quote sent"], QuoteCancelled: ["badge-warning", "Quote cancelled"], Converted: ["badge-success", "Converted"], NoSale: ["", "No sale"] },
     list: function (p) {
       var items = App.Trial.list(p).filter(function (t) { return t.type === "PT"; }).map(function (t) { return { k: "t", at: new Date(t.from).getTime(), x: t }; })
         .concat(App.Quote.list(p.id).map(function (q) { return { k: "q", at: new Date(q.createdAt).getTime(), x: q }; }))
@@ -752,7 +753,11 @@
       function status(r) {
         if (r.quotes.some(function (q) { return q.status === "Used"; })) return "Converted";
         if (r.quotes.some(function (q) { return q.status === "Open"; })) return "QuoteSent";
-        if (r.trial && !App.Trial.isEnded(r.trial)) return "TrialRunning";   // booked (future) or running
+        if ((p.assessNoSale || {})[r.n]) return "NoSale";   // #140 H: MXM closed it with a reason
+        if (r.trial && !App.Trial.isEnded(r.trial)) return App.daysFromToday(r.trial.from) > 0 ? "TrialBooked" : "TrialRunning";
+        // #140 A/H: trial over, no quote yet: Form pending / Assessed until "No sale when no quote after the trial" days (setting, 2).
+        if (r.trial && !r.quotes.length && !r.trial.endedEarlyAt && App.PT && App.PT.trialAttended(r.trial) && -App.daysFromToday(r.trial.to) < Number(App.setting("noQuoteAfterTrialDays") || 2))
+          return App.PT.formOf(p, r.n) ? "Assessed" : "FormPending";
         if (!r.trial && r.quotes.some(function (q) { return q.status === "Cancelled" && q.validTill >= App.todayIso(); })) return "QuoteCancelled";
         return "NoSale";
       }
@@ -774,28 +779,34 @@
       return out.map(function (r) {
         var st = status(r), q = r.quotes[r.quotes.length - 1] || null, used = r.quotes.filter(function (x) { return x.status === "Used"; })[0];
         var expired = r.quotes.filter(function (x) { return x.status === "Expired"; })[0];
-        var reason = st !== "NoSale" ? "" : !q ? "PT trial ended without a quote" : expired ? "quote expired" : "trial over, no quote open";
+        var man = (p.assessNoSale || {})[r.n];
+        var reason = st !== "NoSale" ? "" : man ? man.reason : r.trial && App.PT && !App.PT.trialAttended(r.trial) && App.Trial.isEnded(r.trial) && !q ? "Trial not attended"
+          : !q ? "trial over, no quote after " + Number(App.setting("noQuoteAfterTrialDays") || 2) + " days" : expired ? "quote expired" : "quote cancelled";
         var qEnd = q ? (q.expiredAt || (q.validTill + "T23:59:00")) : null, tEnd = r.trial ? r.trial.to : null;
-        var endAt = st === "Converted" ? used.usedAt || used.createdAt : st === "NoSale" ? (qEnd && tEnd ? (new Date(qEnd) > new Date(tEnd) && expired ? qEnd : tEnd) : qEnd || tEnd) : null;
-        return { n: r.n, label: "Assessment #" + r.n, trial: r.trial, quote: used || q, quotes: r.quotes, status: st, reason: reason, endAt: endAt,
+        var endAt = st === "Converted" ? used.usedAt || used.createdAt : st === "NoSale" ? (man ? man.at : qEnd && tEnd ? (new Date(qEnd) > new Date(tEnd) && expired ? qEnd : tEnd) : qEnd || tEnd) : null;
+        return { n: r.n, label: (r.n === 1 ? "Assessment #1" : "Re-assessment #" + r.n), kind: r.n === 1 ? "Assessment" : "Re-assessment", noSale: man || null, trial: r.trial, quote: used || q, quotes: r.quotes, status: st, reason: reason, endAt: endAt,
           startAt: r.trial ? r.trial.from : r.quotes[0].createdAt };
       });
     },
     // The number the NEXT round gets (Book PT trial / quote with no open round), or the open round's number.
+    labelOf: function (n) { return n === 1 ? "Assessment #1" : "Re-assessment #" + n; },   // #140 A
     nextNo: function (p) { var l = App.Assess.list(p), last = l[l.length - 1]; return !last ? 1 : App.Assess.isOpen(last) ? last.n : last.n + 1; },
-    isOpen: function (a) { return !!a && (a.status === "TrialRunning" || a.status === "QuoteSent" || a.status === "QuoteCancelled"); },
+    isOpen: function (a) { return !!a && ["TrialBooked", "TrialRunning", "FormPending", "Assessed", "QuoteSent", "QuoteCancelled"].indexOf(a.status) > -1; },
     open: function (p) { var l = App.Assess.list(p), last = l[l.length - 1]; return App.Assess.isOpen(last) ? last : null; },
     last: function (p) { var l = App.Assess.list(p); return l[l.length - 1] || null; },
-    badge: function (st) { var s = App.Assess.STATUS[st]; return '<span class="badge ' + s[0] + '">' + s[1] + "</span>"; },
+    badge: function (st, a) { var s = App.Assess.STATUS[st]; return '<span class="badge ' + s[0] + '">' + s[1] + (st === "TrialRunning" && a && a.trial && App.PT ? " · " + App.PT.dayText(a.trial) : "") + "</span>"; },
     // MXM work card of an active client (one each, in this order): pt / running / quote / reassess / never; "" = nothing to do.
     work: function (p) {
       var cs = App.clientStatus(p); if (!cs || (cs.key !== "active" && cs.key !== "renewal")) return "";
       if (p.pt && App.packageStatus(p.pt) && App.packageStatus(p.pt).key !== "expired") return "pt";
       var l = App.Assess.list(p), last = l[l.length - 1];
-      if (last && last.status === "TrialRunning") return "running";
+      if (last && ["TrialBooked", "TrialRunning", "FormPending", "Assessed"].indexOf(last.status) > -1) return "running";
       if (App.Quote.list(p.id).some(function (q) { return q.status === "Open"; })) return "quote";
+      // #140 H: re-assess due after PT ends only if the client did NOT renew PT (no current / next PT).
+      var lastPt = (p.pastPts || []).concat(p.pt ? [p.pt] : []).map(function (x) { return x.end; }).sort().pop();
+      if (lastPt && !p.nextPt && (!last || !last.endAt || last.endAt < lastPt)) return "reassess";
       if (!last) return "never";
-      return last.endAt && -App.daysFromToday(last.endAt) >= App.setting("reassessAfterDays") ? "reassess" : "";
+      return last.status === "NoSale" && last.endAt && -App.daysFromToday(last.endAt) >= App.setting("reassessAfterDays") ? "reassess" : "";
     },
     CARDS: [["never", "Never assessed", "no PT trial yet"], ["running", "Trial running", "assessment today / on"], ["quote", "Quote sent", "waiting for the sale"],
       ["reassess", "Re-assess due", "last assessment long ago"], ["pt", "PT active", "running PT"]]
@@ -863,7 +874,8 @@
     var pt = App.packageStatus(p.pt), ms = App.packageStatus(p.membership);
     return pt && pt.key !== "expired" && (!ms || ms.key === "expired");
   };
-  App.ptUsable = function (p) { return App.ptOnHold(p) || (p && p.pt && App.packageStatus(p.pt).key === "expired") ? 0 : App.ptUnlockedOf(p); };
+  // #140 K: usable now = unlocked − used (Done, and No-show / Late cancel when the policy says they use a session).
+  App.ptUsable = function (p) { return App.ptOnHold(p) || (p && p.pt && App.packageStatus(p.pt).key === "expired") ? 0 : Math.max(0, App.ptUnlockedOf(p) - (App.PT && DUMMY.ptSessions ? App.PT.used(p) : 0)); };
   App.ptHoldText = function (p) { return "PT on hold · membership expired · " + App.ptUnlockedOf(p) + " of " + p.pt.sessions + " unlocked"; };
   // #42 warning text (PT longer than the membership), used wherever PT is sold.
   App.ptLongerWarning = function (memEndIso) { return "After the membership ends on " + App.fmtDate(memEndIso) + ", PT sessions can't be used until the membership is renewed."; };
@@ -1168,6 +1180,8 @@
   Quote.access = function (p, uid) {
     if (!p || !uid) return false;
     var r = Quote.openRequest(p.id);
+    var pi = (DUMMY.ptInterests || []).filter(function (x) { return x.personId === p.id && x.status === "Open"; })[0];   // #140 B: an open PT interest opens the person for its MXM
+    if (pi && pi.toUserId === uid) return true;
     return !!(r && r.askedUserId === uid) || Quote.list(p.id).some(function (q) { return q.status === "Open" && q.createdByUserId === uid; });
   };
   Quote.viewOnly = function (p) { var me = App.demoUser(); return !!p && p.kind === "Lead" && !App.canSeeGrid(p) && !!me && Quote.access(p, me.id); };
@@ -1245,6 +1259,189 @@
     return n;
   };
   App.Assess.noSaleRun();
+  // (#140 PT engine lives in App.PT below.)
+  // =====================================================================================================================
+  // #140 Part 11 · PT engine: interest, availability + free slots, trial days, fitness forms, No sale, sessions, policy.
+  // =====================================================================================================================
+  var PT = {};
+  var DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  function isoOf(d) { return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
+  function addDays(iso, n) { var d = new Date(iso + "T00:00"); d.setDate(d.getDate() + n); return isoOf(d); }
+  PT.addDays = addDays; PT.DAYS = DAYS;
+  PT.at = function (date, time) { return new Date(date + "T" + (time || "00:00") + ":00"); };
+  PT.timeText = function (t) { var h = Number(t.slice(0, 2)), m = t.slice(3); return (h % 12 || 12) + ":" + m + " " + (h < 12 ? "am" : "pm"); };
+  PT.partOf = function (t) { var h = Number(t.slice(0, 2)); return h < 12 ? "Morning" : h < 16 ? "Afternoon" : "Evening"; };
+  // ---------- L. policy (versioned) ----------
+  PT.policy = function (v) { var l = DUMMY.ptPolicyVersions; return (v ? l.filter(function (x) { return x.v === v; })[0] : l[l.length - 1]) || l[l.length - 1]; };
+  PT.rules = function (v) { return PT.policy(v).values; };
+  PT.FIELDS = [["whoCanBook", "Who can book", ["Client and trainer", "Trainer only", "Client only"]], ["freeCancelHours", "Free cancel before", "hours"], ["graceMinutes", "Grace after start", "minutes"],
+    ["noShowUses", "No-show uses a session", "yesno"], ["noShowPays", "No-show pays the trainer", "yesno"], ["trainerMissPays", "Trainer miss pays the trainer", "yesno"],
+    ["disputeHours", "Client can say \"I was there\" within", "hours"], ["reminderHours", "Reminder before start", "hours"], ["pinLength", "Session PIN length", "digits"]];
+  PT.savePolicy = function (values, me) {
+    var cur = PT.rules(), ch = [];
+    PT.FIELDS.forEach(function (f) { if (String(cur[f[0]]) !== String(values[f[0]])) ch.push(f[1] + " " + PT.fmtVal(f, cur[f[0]]) + " → " + PT.fmtVal(f, values[f[0]])); });
+    ["whatsapp", "sms", "email"].forEach(function (c) { if (!!cur.channels[c] !== !!values.channels[c]) ch.push(c + " " + (values.channels[c] ? "on" : "off")); });
+    if (!ch.length) return null;
+    var v = { v: PT.policy().v + 1, at: new Date().toISOString(), byUserId: me, changes: ch.join(" · "), values: values };
+    DUMMY.ptPolicyVersions.push(v); return v;
+  };
+  PT.fmtVal = function (f, v) { return f[2] === "yesno" ? (v ? "Yes" : "No") : Array.isArray(f[2]) ? v : v + " " + f[2]; };
+  // ---------- B. PT interest ----------
+  PT.HOW = ["Client asked", "I spotted interest", "Renewal talk"]; PT.TIMES = ["Morning", "Afternoon", "Evening"];
+  PT.openInterest = function (pid) { return (DUMMY.ptInterests || []).filter(function (x) { return x.personId === pid && x.status === "Open"; })[0] || null; };
+  PT.interests = function (pid) { return (DUMMY.ptInterests || []).filter(function (x) { return x.personId === pid; }); };
+  PT.mxmFor = function (branchId) {   // who gets the interest: MXM of the branch, else users with pt.quote there (CM)
+    var m = DUMMY.users.filter(function (u) { return u.active !== false && u.roleKey === "MXM" && u.branchIds.indexOf(branchId) > -1; });
+    return m.length ? m : DUMMY.users.filter(function (u) { return u.active !== false && u.roleKey === "CLUB_MANAGER" && u.branchIds.indexOf(branchId) > -1; });
+  };
+  PT.canInterest = function (p) { return !!p && App.Quote.canRequest(p) && !PT.openInterest(p.id) && !App.Assess.open(p); };
+  PT.closeInterest = function (pid, text) { var i = PT.openInterest(pid); if (i) { i.status = "Done"; i.doneAt = new Date().toISOString(); i.doneText = text; } };
+  // ---------- D. availability ----------
+  PT.avail = function (uid) { var a = DUMMY.availability[uid]; if (!a) a = DUMMY.availability[uid] = { week: { Mon: [], Tue: [], Wed: [], Thu: [], Fri: [], Sat: [], Sun: [] }, leave: [] }; return a; };
+  PT.hasSlots = function (uid) { var w = PT.avail(uid).week; return Object.keys(w).some(function (k) { return w[k].length; }); };
+  PT.onLeave = function (uid, date) { return PT.avail(uid).leave.indexOf(date) > -1; };
+  // Booked = trial days + sessions that hold the slot (Requested / Booked), for this trainer and date.
+  PT.bookedAt = function (uid, date, except) {
+    var out = [];
+    DUMMY.people.forEach(function (p) { (p.trials || []).forEach(function (t) {
+      if (t.type !== "PT" || t.trainerUserId !== uid || t === except || App.Trial.isEnded(t)) return;
+      PT.trialDays(t).forEach(function (d) { if (d.date === date) out.push({ time: d.slot, what: "Trial · " + p.name, pid: p.id }); });
+    }); });
+    DUMMY.ptSessions.forEach(function (s) { if (s.trainerUserId === uid && s.date === date && (s.status === "Requested" || s.status === "Booked") && s !== except) out.push({ time: s.time, what: "PT · " + App.byId(DUMMY.people, s.personId).name, pid: s.personId }); });
+    return out;
+  };
+  PT.freeSlots = function (uid, date, except) {
+    if (PT.onLeave(uid, date)) return [];
+    var w = PT.avail(uid).week[DAYS[new Date(date + "T00:00").getDay()]] || [], taken = PT.bookedAt(uid, date, except).map(function (b) { return b.time; });
+    var now = new Date();
+    return w.filter(function (t) { return taken.indexOf(t) < 0 && PT.at(date, t) > now; });
+  };
+  // ---------- E/F. trial days ----------
+  PT.trialDays = function (t) {
+    if (t.days && t.days.length) return t.days;
+    var out = [], d = t.from.slice(0, 10), end = t.to.slice(0, 10), n = 0;   // older trials: one day per date, no slot
+    while (d <= end && n < 60) { out.push({ date: d, slot: t.slot || null }); d = addDays(d, 1); n++; }
+    return out;
+  };
+  PT.logsOf = function (t) { return (DUMMY.trialDays || []).filter(function (x) { return x.trialId === t.id; }); };
+  PT.logOf = function (t, date) { return PT.logsOf(t).filter(function (x) { return x.date === date; })[0] || null; };
+  PT.dayNo = function (t) { var ds = PT.trialDays(t), today = App.todayIso(), i = ds.map(function (d) { return d.date; }).indexOf(today); return i < 0 ? null : i + 1; };
+  PT.dayText = function (t) { var n = PT.dayNo(t); return n ? "Day " + n + " of " + PT.trialDays(t).length : ""; };
+  PT.trialAttended = function (t) { var l = PT.logsOf(t); return !l.length ? true : l.some(function (x) { return x.attended; }); };   // no logs yet = not known, treat as attended
+  PT.DONE = ["Cardio", "Strength", "Mobility", "Fitness test", "Diet talk"];
+  PT.NO_REASONS = ["Client didn't come", "Client moved it", "Trainer away", "Other"];
+  PT.logDay = function (t, date, v, by) {
+    var ex = PT.logOf(t, date); if (ex) DUMMY.trialDays.splice(DUMMY.trialDays.indexOf(ex), 1);
+    var log = Object.assign({ trialId: t.id, date: date, byUserId: by, at: new Date().toISOString() }, v);
+    DUMMY.trialDays.push(log);
+    var p = DUMMY.people.filter(function (x) { return (x.trials || []).indexOf(t) > -1; })[0];
+    if (!v.attended && v.reason === "Client moved it" && v.newDate) {   // moved: the day gets a new date / slot
+      var d = PT.trialDays(t).filter(function (x) { return x.date === date; })[0]; if (d) { d.movedFrom = date; d.date = v.newDate; d.slot = v.newSlot || d.slot; }
+      DUMMY.trialDays.splice(DUMMY.trialDays.indexOf(log), 1);
+      t.to = PT.trialDays(t).map(function (x) { return x.date; }).sort().pop() + "T23:00:00";
+    }
+    var days = PT.trialDays(t), logs = PT.logsOf(t);
+    if (days.every(function (d) { var l = PT.logOf(t, d.date); return l && !l.attended && l.reason === "Client didn't come"; })) t.endedEarlyAt = new Date().toISOString();   // all days "didn't come" -> trial ends
+    var txt = v.attended ? "Trial day " + (days.map(function (d) { return d.date; }).indexOf(date) + 1) + " · attended · " + (v.done || []).join(", ") + (v.remark ? " · " + v.remark : "")
+      : "Trial day · not attended · " + v.reason + (v.newDate ? " → " + App.fmtIsoDate(v.newDate) + (v.newSlot ? " " + PT.timeText(v.newSlot) : "") : "") + (v.remark ? " · " + v.remark : "");
+    if (p) { App.addTimeline(p.id, "milestone", txt, { by: by }); if (t.endedEarlyAt) App.addTimeline(p.id, "milestone", "PT trial ended · client didn't come on any day", { by: null }); }
+    return log;
+  };
+  // ---------- G. fitness form ----------
+  PT.GOALS = ["Weight loss", "Muscle gain", "Strength", "Stamina", "Flexibility", "Injury rehab", "Sports", "Other"];
+  PT.HEALTH = ["None", "Back pain", "Knee / joint", "BP", "Diabetes", "Thyroid", "Heart", "Other"];
+  PT.LEVELS = ["Beginner", "Intermediate", "Advanced"];
+  PT.BODY = [["bodyFat", "Body fat", "%"], ["waist", "Waist", "cm"], ["chest", "Chest", "cm"], ["hips", "Hips", "cm"], ["arms", "Arms", "cm"], ["thighs", "Thighs", "cm"]];
+  PT.formOf = function (p, n) { return (DUMMY.fitnessForms || []).filter(function (f) { return f.personId === p.id && f.assessN === n; })[0] || null; };
+  PT.prevForm = function (p, n) { return (DUMMY.fitnessForms || []).filter(function (f) { return f.personId === p.id && f.assessN < n; }).sort(function (a, b) { return b.assessN - a.assessN; })[0] || null; };
+  PT.bmi = function (h, w) { return h && w ? Math.round(w / Math.pow(h / 100, 2) * 10) / 10 : null; };
+  PT.canSeeHealth = function () { var me = App.demoUser(); return !!me && me.roleKey !== "SALES_EXECUTIVE" && me.roleKey !== "SALES_MANAGER"; };
+  // ---------- H. No sale by MXM ----------
+  PT.NOSALE = ["Price too high", "Doesn't want PT", "Timing", "Joined another gym", "Will take later", "Not responding", "Trial not attended", "Other"];
+  PT.noSale = function (p, n, reason, remark, by) {
+    p.assessNoSale = p.assessNoSale || {}; p.assessNoSale[n] = { reason: reason, remark: remark, byUserId: by, at: new Date().toISOString() };
+    p.assessClosed = p.assessClosed || {}; p.assessClosed[n] = p.assessNoSale[n].at;
+    App.Event.log(p.id, { type: "AssessmentClosed", from: "Open", to: "NoSale", reason: reason, remark: remark, text: (n === 1 ? "Assessment #1" : "Re-assessment #" + n) + " · No sale · " + reason + (remark ? " · " + remark : "") });
+  };
+  // ---------- K. sessions ----------
+  PT.STATUS = { Requested: ["badge-info", "Requested"], Booked: ["badge-success", "Booked"], Done: ["badge-success", "Done"], "No-show": ["badge-danger", "No-show"], "Late cancel": ["badge-danger", "Late cancel"],
+    Cancelled: ["", "Cancelled"], Expired: ["", "Expired"], "Trainer miss": ["badge-warning", "Trainer miss"] };
+  PT.badge = function (s) { var x = PT.STATUS[s.status]; return '<span class="badge ' + x[0] + '">' + x[1] + "</span>"; };
+  PT.sessionsOf = function (pid) { return DUMMY.ptSessions.filter(function (s) { return s.personId === pid; }).sort(function (a, b) { return (a.date + a.time) < (b.date + b.time) ? -1 : 1; }); };
+  PT.usesSession = function (s) { var r = PT.rules(s.policyV); return s.status === "Done" || ((s.status === "No-show" || s.status === "Late cancel") && r.noShowUses); };
+  PT.paysTrainer = function (s) { var r = PT.rules(s.policyV); return s.status === "Done" || ((s.status === "No-show" || s.status === "Late cancel") && r.noShowPays) || (s.status === "Trainer miss" && r.trainerMissPays); };
+  PT.used = function (p) { if (!p || !p.pt) return 0; var st = p.pt.start.slice(0, 10); return PT.sessionsOf(p.id).filter(function (s) { return s.date >= st && PT.usesSession(s); }).length; };
+  PT.doneNo = function (s) { var p = App.byId(DUMMY.people, s.personId); return PT.sessionsOf(s.personId).filter(function (x) { return PT.usesSession(x) && (x.date + x.time) <= (s.date + s.time); }).length + " of " + (p.pt ? p.pt.sessions : "—"); };
+  PT.newPin = function () { var n = PT.rules().pinLength, s = ""; for (var i = 0; i < n; i++) s += Math.floor(Math.random() * 10); return s; };
+  PT.clientNotice = function (pid, kind, text) { DUMMY.clientNotices.unshift({ id: "cn" + Date.now() + Math.floor(Math.random() * 1000), personId: pid, kind: kind, text: text, at: new Date().toISOString(), unread: true }); };
+  PT.trainerNotice = function (uid, text, p) { DUMMY.notifications.unshift({ id: "nt" + Date.now() + Math.floor(Math.random() * 1000), event: "ptSession", text: text, at: new Date().toISOString(), unread: true, toUserIds: [uid], personId: p && p.id }); };
+  PT.mxmNotice = function (p, text) { var to = PT.mxmFor(p.branchId).map(function (u) { return u.id; }); DUMMY.notifications.unshift({ id: "nt" + Date.now() + Math.floor(Math.random() * 1000), event: "ptSession", text: text, at: new Date().toISOString(), unread: true, toUserIds: to }); };
+  PT.request = function (pid, trainer, date, time, by) {   // by: "client" | "trainer" | "mxm" (backup: booked directly)
+    var p = App.byId(DUMMY.people, pid), s = { id: "ps" + Date.now() + Math.floor(Math.random() * 1000), personId: pid, trainerUserId: trainer, date: date, time: time, status: by === "mxm" ? "Booked" : "Requested",
+      requestedBy: by, policyV: PT.policy().v, pin: PT.newPin(), createdAt: new Date().toISOString(), acceptedAt: by === "mxm" ? new Date().toISOString() : null, doneAt: null, cancelledBy: null, cancelledAt: null, dispute: null,
+      bookedByUserId: by === "mxm" ? (App.demoUser() || {}).id : null };
+    DUMMY.ptSessions.push(s);
+    var tn = App.firstName(App.byId(DUMMY.users, trainer)), when = App.fmtIsoDate(date) + " " + PT.timeText(time);
+    if (by === "trainer") PT.clientNotice(pid, "request", tn + " asks: PT session " + when);
+    else if (by === "client") PT.trainerNotice(trainer, p.name + " asks: PT session " + when, p);
+    else { PT.clientNotice(pid, "booked", "PT session booked for you: " + when + " with " + tn); PT.trainerNotice(trainer, "PT session booked by MXM: " + p.name + " · " + when, p); }
+    return s;
+  };
+  PT.accept = function (s, who) {
+    s.status = "Booked"; s.acceptedAt = new Date().toISOString();
+    var p = App.byId(DUMMY.people, s.personId), when = App.fmtIsoDate(s.date) + " " + PT.timeText(s.time);
+    if (who === "client") PT.trainerNotice(s.trainerUserId, p.name + " accepted · " + when, p);   // "accepted" only in the bell
+    else PT.clientNotice(s.personId, "accepted", App.firstName(App.byId(DUMMY.users, s.trainerUserId)) + " accepted · " + when);
+  };
+  PT.decline = function (s, who) { s.status = "Cancelled"; s.cancelledBy = who; s.cancelledAt = new Date().toISOString(); s.declined = true; };
+  PT.isLate = function (s) { return (PT.at(s.date, s.time) - new Date()) / 3600000 < PT.rules(s.policyV).freeCancelHours; };
+  PT.cancel = function (s, who) {
+    var late = PT.isLate(s) && s.status === "Booked";
+    s.cancelledBy = who; s.cancelledAt = new Date().toISOString();
+    if (who === "client") s.status = late ? "Late cancel" : "Cancelled";
+    else { s.status = late ? "Trainer miss" : "Cancelled"; if (late) PT.mxmNotice(App.byId(DUMMY.people, s.personId), "Trainer miss · late cancel by " + App.firstName(App.byId(DUMMY.users, s.trainerUserId)) + " · " + App.byId(DUMMY.people, s.personId).name); }
+    return s.status;
+  };
+  // PIN at the session: Booked -> Done; still Requested but the client came -> accept + done.
+  PT.enterPin = function (s, pin) {
+    if (String(pin) !== String(s.pin)) return false;
+    s.status = "Done"; s.doneAt = new Date().toISOString(); if (!s.acceptedAt) s.acceptedAt = s.doneAt;
+    var p = App.byId(DUMMY.people, s.personId);
+    PT.clientNotice(s.personId, "done", "Session " + PT.doneNo(s) + " done");
+    App.addTimeline(p.id, "milestone", "PT session " + PT.doneNo(s) + " done · " + App.fmtIsoDate(s.date) + " " + PT.timeText(s.time), { by: s.trainerUserId });
+    return true;
+  };
+  PT.wasThere = function (s) { s.dispute = { kind: "wasThere", at: new Date().toISOString(), status: "Open" }; PT.mxmNotice(App.byId(DUMMY.people, s.personId), "Client says \"I was there\" · " + App.byId(DUMMY.people, s.personId).name + " · " + App.fmtIsoDate(s.date) + " " + PT.timeText(s.time)); };
+  PT.trainerDidntCome = function (s) { s.status = "Trainer miss"; s.dispute = { kind: "trainerMiss", at: new Date().toISOString(), status: "Open" }; PT.mxmNotice(App.byId(DUMMY.people, s.personId), "Trainer didn't come · " + App.byId(DUMMY.people, s.personId).name + " · " + App.fmtIsoDate(s.date) + " " + PT.timeText(s.time)); };
+  PT.canDispute = function (s) { return s.status === "No-show" && !s.dispute && (new Date() - PT.at(s.date, s.time)) / 3600000 <= PT.rules(s.policyV).disputeHours; };
+  PT.decide = function (s, ok, by) {   // MXM decides an "I was there": ok = Done (counts as attended), else stays No-show
+    s.dispute.status = ok ? "Accepted" : "Rejected"; s.dispute.byUserId = by; s.dispute.decidedAt = new Date().toISOString();
+    if (s.dispute.kind === "wasThere" && ok) s.status = "Done";
+    PT.clientNotice(s.personId, "decided", "Your session " + App.fmtIsoDate(s.date) + ": " + (ok ? "marked as attended" : "stays a no-show"));
+  };
+  PT.disputes = function () { return DUMMY.ptSessions.filter(function (s) { return s.dispute && s.dispute.status === "Open"; }); };
+  // Time rules (the real app: a job). Requested not accepted by start = Expired; Booked with no PIN after grace = No-show.
+  PT.sweep = function () {
+    var now = new Date();
+    DUMMY.ptSessions.forEach(function (s) {
+      var st = PT.at(s.date, s.time);
+      if (s.status === "Requested" && st <= now) s.status = "Expired";
+      else if (s.status === "Booked" && now - st > PT.rules(s.policyV).graceMinutes * 60000) s.status = "No-show";
+    });
+  };
+  // Trainer's own items for a day: trial days + sessions.
+  PT.trainerDay = function (uid, date) {
+    var out = [];
+    DUMMY.people.forEach(function (p) { (p.trials || []).forEach(function (t) {
+      if (t.type !== "PT" || t.trainerUserId !== uid) return;
+      PT.trialDays(t).forEach(function (d, i) { if (d.date === date && !(t.endedEarlyAt && !PT.logOf(t, date))) out.push({ k: "trial", time: d.slot || "—", p: p, t: t, dayNo: i + 1, of: PT.trialDays(t).length, log: PT.logOf(t, date) }); });
+    }); });
+    DUMMY.ptSessions.forEach(function (s) { if (s.trainerUserId === uid && s.date === date) out.push({ k: "session", time: s.time, p: App.byId(DUMMY.people, s.personId), s: s }); });
+    return out.sort(function (a, b) { return a.time < b.time ? -1 : 1; });
+  };
+  App.PT = PT;
+  if (DUMMY.ptSessions) PT.sweep();
+
 
   // ---------- Hand over work (#137 E): Deactivate = hand over first. Nobody is deactivated while they own leads, clients or open follow-ups. ----------
   var Handover = {};

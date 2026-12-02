@@ -1055,3 +1055,4 @@ tr.dragging { opacity: .5; }
 .row-actions.row-actions-2 { flex-direction: column; align-items: flex-start; gap: var(--space-1); }
 .row-actions-2 .ra-icons { display: flex; gap: var(--space-1); }
 .row-actions-2 .btn + .btn { margin-left: 0; }
+.sbar-dot.used { background: var(--color-text-muted); }

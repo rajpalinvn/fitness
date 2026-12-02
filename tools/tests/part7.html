@@ -20,6 +20,7 @@ function openP(id, tab) { A().openProfile(id, { state: "normal", tab: tab }); }
 function person(id) { return A().byId(D().people, id); }
 function editP(id) { openP(id, "details"); var b = q('#profileDrawer [data-pd="edit"]'); if (b) click(b); }
 function card() { return text("#profileDrawer [data-assess-card]"); }
+function chip(root, t) { return Array.prototype.find.call(root.querySelectorAll(".chip"), function (c) { return c.textContent.trim() === t; }); }
 function act() { var b = q("#profileDrawer [data-assess-act]"); return b ? b.dataset.assessAct : ""; }
 function iso(n) { var d = new Date(); d.setDate(d.getDate() + n); return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
 function tl(pid, rx) { return D().timeline.some(function (x) { return x.personId === pid && rx.test(x.text); }); }
@@ -38,12 +39,12 @@ part(function (done) {
       var a24 = A().Assess.list(person("p24"));
       ok("Zoya: #1 Converted (quote q4 billed)", a24.length === 1 && a24[0].status === "Converted" && a24[0].quote.id === "q4");
       var a7 = A().Assess.list(person("p7"));
-      ok("Vivaan: #1 No sale · PT trial ended without a quote", a7.length === 1 && a7[0].status === "NoSale" && a7[0].reason === "PT trial ended without a quote");
-      ok("one word: no 'Re-assessment' label", !A().Assess.list(person("p43")).some(function (a) { return /Re-assessment/.test(a.label); }));
+      ok("Vivaan: #1 No sale · trial over, no quote after 2 days (#140 H)", a7.length === 1 && a7[0].status === "NoSale" && a7[0].reason === "trial over, no quote after 2 days");
+      ok("#140 A: #1 = Assessment, #2+ = Re-assessment", A().Assess.list(person("p43")).every(function (a) { return a.n === 1 ? a.label === "Assessment #1" : a.label === "Re-assessment #" + a.n; }));
       ok("next round number", A().Assess.nextNo(person("p7")) === 2 && A().Assess.nextNo(person("p42")) === 1 && A().Assess.nextNo(person("p13")) === 1);
     });
     step("A: No sale job (page load = nightly) logs once, at the close time, by the system", function () {
-      ok("timeline 'Assessment #1 · No sale · quote expired' (Manish) + 'PT trial ended without a quote' (Vivaan)", tl("p43", /^Assessment #1 · No sale · quote expired$/) && tl("p7", /^Assessment #1 · No sale · PT trial ended without a quote$/));
+      ok("timeline 'Assessment #1 · No sale · quote expired' (Manish) + 'PT trial ended without a quote' (Vivaan)", tl("p43", /^Assessment #1 · No sale · quote expired$/) && tl("p7", /^Assessment #1 · No sale · trial over, no quote after 2 days$/));
       var n0 = A().Assess.noSaleRun();
       ok("runs again: nothing new (once per round)", n0 === 0);
       var x = { id: "qns", personId: "p13", packageId: "pk9", package: "PT 12 Sessions", trainerUserId: "u8", price: 12000, refPrice: 0, discount: 0, validTill: iso(-1), status: "Open", createdByUserId: "u4", createdAt: new Date(Date.now() - 864e5 * 3).toISOString() };
@@ -53,16 +54,15 @@ part(function (done) {
     });
     step("A: card states + ONE action", function () {
       role("MXM"); openP("p42", "timeline");
-      ok("Trial running card: title, pill, trial line, Create quote (MXM)", /PT assessment/.test(card()) && /Assessment #1/.test(text("[data-assess-head]")) && /Trial running/.test(text("[data-assess-head]")) && /Sanjay Pillai/.test(text('[data-step="trial"]')) && act() === "quoteNew" && qa("#profileDrawer [data-assess-act]").length === 1);
+      ok("Trial running card: title, pill, trial line, Create quote (MXM)", /PT assessment/.test(card()) && /Assessment #1/.test(text("[data-assess-head]")) && /Trial running/.test(text("[data-assess-head]")) && /Sanjay Pillai/.test(text('[data-step="trial"]')) && act() === "quoteNew" && !!q('#profileDrawer [data-assess-act="ptNoSale"]'));
       A().closeAll(); role("Sales Executive"); openP("p43", "timeline");
-      ok("Quote sent card: quote line (package, price, valid till), earlier round, Bill quote (owner SE)", /Quote sent/.test(text("[data-assess-head]")) && /Assessment #2/.test(text("[data-assess-head]")) && /Quarterly \+ 12 PT/.test(text('[data-step="quote"]')) && /valid till/.test(text('[data-step="quote"]')) && /No trial/.test(text('[data-step="trial"]')) && /Earlier: Assessment #1 · No sale/.test(text("[data-assess-past]")) && act() === "quoteBill");
+      ok("Quote sent card: quote line (package, price, valid till), earlier round, Bill quote (owner SE)", /Quote sent/.test(text("[data-assess-head]")) && /Re-assessment #2/.test(text("[data-assess-head]")) && /Quarterly \+ 12 PT/.test(text('[data-step="quote"]')) && /valid till/.test(text('[data-step="quote"]')) && /No trial/.test(text('[data-step="trial"]')) && /Earlier: Assessment #1 · No sale/.test(text("[data-assess-past]")) && act() === "quoteBill");
       A().closeAll(); role("MXM"); openP("p24", "timeline");
       ok("Converted card: Billed line with date + by Pooja, no action", /Converted/.test(text("[data-assess-head]")) && /Pooja Khanna/.test(text('[data-step="billed"]')) && !act());
       A().closeAll(); role("Club Manager"); openP("p7", "timeline");
-      ok("No sale card: Closed line + Book trial (starts #2)", /No sale/.test(text("[data-assess-head]")) && /PT trial ended without a quote/.test(text('[data-step="nosale"]')) && act() === "ptTrial" && /starts Assessment #2/.test(card()));
+      ok("No sale card: Closed line + Book trial (starts #2)", /No sale/.test(text("[data-assess-head]")) && /trial over, no quote after 2 days/.test(text('[data-step="nosale"]')) && act() === "ptTrial" && /starts Re-assessment #2/.test(card()));
       click(q('#profileDrawer [data-assess-act="ptTrial"]'));
-      click(q('#trialMode [data-tpkg="pk19"]'));
-      ok("Book trial (PT): 'This starts Assessment #2'", /This starts Assessment #2/.test(text("#trialMode [data-assess-next]")));
+      ok("Book PT trial (#140 E): 'This starts Re-assessment #2'", /This starts Re-assessment #2/.test(text("#ptTrialMode")));
       A().closeAll(); A().closeAll();
       ok("no bad text", !badText(), badText());
     });
@@ -101,13 +101,13 @@ part(function (done) {
 // ---------- C. Request PT quote on a client · 1. Buy PT (client) · lead billing ----------
 part(function (done) {
   load(CL, function () {
-    step("C: SE requests a PT quote on a client", function () {
+    step("C: SE sends PT interest on a client (#140 B)", function () {
       role("Sales Executive"); openP("p18", "timeline");
-      ok("Request PT quote on an active client", act() === "quoteReq");
-      click(q('#profileDrawer [data-assess-act="quoteReq"]'));
-      setVal("#qrAsk", "u4"); setVal("#qrNote", "Wants PT after work");
-      click(q("#quoteReqModal [data-save]"));
-      ok("request saved for the client", !!A().Quote.openRequest("p18"));
+      ok("PT interest on an active client", act() === "ptInterest");
+      click(q('#profileDrawer [data-assess-act="ptInterest"]'));
+      click(chip(q("#ptInterestModal"), "Client asked")); click(q('#ptInterestModal [data-chip="to"]')); click(chip(q("#ptInterestModal"), "Evening"));
+      setVal("#piRemark", "Wants PT after work"); click(q("#ptInterestModal [data-save]"));
+      ok("interest saved for the client", !!A().PT.openInterest("p18"));
       A().closeAll();
     });
     step("1: Buy PT bills the client's open quote, locked; partial payment -> Collect payment", function () {
@@ -203,7 +203,7 @@ part(function (done) {
       var h = text("#profileDrawer [data-fu-why]");
       ok("composer: not 'need an owner'; names Pooja (owner)", !/need an owner/.test(text("#profileDrawer [data-composer]")) && /Pooja/.test(h), h);
       var ln = text("#profileDrawer [data-trial-line]");
-      ok("NEXT STEP 'PT trial · ends today · Assessment #2' (no 'Not needed')", /PT trial · ends today · Assessment #2/.test(ln) && !/Not needed/.test(text("#profileDrawer")), ln);
+      ok("NEXT STEP 'PT trial · ends today · Assessment #2' (no 'Not needed')", /PT trial · ends today · Re-assessment #2/.test(ln) && !/Not needed/.test(text("#profileDrawer")), ln);
       A().closeAll();
       role("Sales Executive"); openP("p25", "timeline");
       ok("lead NEXT STEP: PT trial line names Assessment #1", /PT trial .*Assessment #1/.test(text("#profileDrawer")));

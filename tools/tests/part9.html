@@ -66,7 +66,7 @@ part(function (done) {
     ok("Corporate entry: FF ID + key fob + fob actions", /FF-19877/.test(text("[data-corp]")) && !!q('[data-pd="fobReplace"]'));
     openP("p24", "membership"); click(q('[data-pkg-k="pt"]'));
     ok("PT head: '1 active'", /PT\s*1 active/.test(text("[data-pkg-head]")), text("[data-pkg-head]"));
-    ok("session bar: '12 of 24 unlocked', Usable now + Locked (unpaid)", /12 of 24 unlocked/.test(text("[data-pt-bar]")) && /Usable now 12/.test(text("[data-pt-bar]")) && /Locked \(unpaid\) 12/.test(text("[data-pt-bar]")), text("[data-pt-bar]"));
+    ok("session bar: '12 of 24 unlocked', Usable now + Locked (unpaid)", /12 of 24 unlocked/.test(text("[data-pt-bar]")) && /Used 6/.test(text("[data-pt-bar]")) && /Usable now 6/.test(text("[data-pt-bar]")) && /Locked \(unpaid\) 12/.test(text("[data-pt-bar]")), text("[data-pt-bar]"));
     ok("PT payment separate from membership payment", /PT payment/i.test(text("[data-pay-sec]")) && !/Membership payment/i.test(text("[data-pkg-panel]")));
     openP("p50", "membership"); click(q('[data-pkg-k="premium"]'));
     ok("Premium PT: one package, membership line + PT line payments", /Premium PT\s*1 active/.test(text("[data-pkg-head]")) && qa("[data-pay-sec]").length === 2, text("[data-pkg-head]"));

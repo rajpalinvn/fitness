@@ -935,24 +935,25 @@
   }
   // #138 C: PT sessions as a bar. Usable now · On hold (unlocked, membership expired) · Locked (unpaid). "Used" joins when attendance comes.
   function sessionBar(p) {
-    var t = p.pt, un = App.ptUnlockedOf(p), use = App.ptUsable(p), hold = un - use, lock = t.sessions - un, used = 0;
+    // #140 K: Used = Done (+ No-show / Late cancel when the policy says so).
+    var t = p.pt, un = App.ptUnlockedOf(p), use = App.ptUsable(p), used = App.PT ? Math.min(un, App.PT.used(p)) : 0, lock = t.sessions - un, hold = Math.max(0, un - used - use);
     function seg(n, cls, label) { return n > 0 ? '<span class="sbar-seg ' + cls + '" style="flex:' + n + '" title="' + label + ": " + n + '"></span>' : ""; }
     return '<div class="sbar" data-pt-bar><div class="sbar-track" role="img" aria-label="' + un + " of " + t.sessions + " sessions unlocked, " + use + ' usable now">' +
         seg(used, "used", "Used") + seg(use, "usable", "Usable now") + seg(hold, "hold", "On hold") + seg(lock, "locked", "Locked (unpaid)") + "</div>" +
       '<div class="sbar-text"><strong data-pt-bar-text>' + un + " of " + t.sessions + " unlocked</strong>" +
-        '<span class="sbar-key"><i class="sbar-dot usable"></i>Usable now ' + use + "</span>" + (hold ? '<span class="sbar-key"><i class="sbar-dot hold"></i>On hold ' + hold + "</span>" : "") +
+        '<span class="sbar-key"><i class="sbar-dot used"></i>Used ' + used + "</span>" + '<span class="sbar-key"><i class="sbar-dot usable"></i>Usable now ' + use + "</span>" + (hold ? '<span class="sbar-key"><i class="sbar-dot hold"></i>On hold ' + hold + "</span>" : "") +
         '<span class="sbar-key"><i class="sbar-dot locked"></i>Locked (unpaid) ' + lock + "</span></div></div>";
   }
   function pkgPt(p, list) {
     var cur = p.pt && !(p.membership && p.membership.premium && p.pt.premium);
     if (!cur && !p.nextPt && !list.some(function (x) { return x.cat === "pt"; })) return '<div class="state">No PT package yet.</div>';
-    return (cur ? sessionBar(p) + ptSection(p) : '<p class="muted">No PT running.</p>') + nextPtSection(p) + pastList(p, list, "pt");
+    return (cur ? sessionBar(p) + ptSection(p) + (App.PTUI ? App.PTUI.sessionsHtml(p) : "") : '<p class="muted">No PT running.</p>') + nextPtSection(p) + pastList(p, list, "pt");
   }
   function pkgPremium(p, list) {
     var m = p.membership;
     if (!(m && m.premium)) return '<div class="state">No Premium PT package.</div>' + pastList(p, list, "premium");
     return '<p class="hint">One package: the membership is included. Payments stay per line.</p>' + memberDetail(p, "Membership line · payment") +
-      (p.pt && p.pt.premium ? sessionBar(p) + ptSection(p) : "") + pastList(p, list, "premium");
+      (p.pt && p.pt.premium ? sessionBar(p) + ptSection(p) + (App.PTUI ? App.PTUI.sessionsHtml(p) : "") : "") + pastList(p, list, "premium");
   }
   function pkgMembership(p, list) {
     if (p.membership.premium) return '<p class="muted">The running membership is part of the Premium PT package. See Premium PT.</p>' + nextMem(p) + pastList(p, list, "membership");
@@ -1149,7 +1150,7 @@
       case "quoteNew": App.QuoteUI.create(p.id); break;
       case "quoteCancel": App.QuoteUI.cancel(t.dataset.q); break;
       case "sellHere": App.Lead.crossFollowUp(p.id, { sellHere: true }); break;
-      case "trial": App.Trial.open(p.id); break;
+      case "trial": if (App.Trial.canBook(p).ptOnly && App.PTUI) App.PTUI.bookTrial(p.id); else App.Trial.open(p.id); break;   // #140 E: PT trials book in the PT flow
       case "addFf": App.addFfId(p.id); break;
       case "goFob": S.tab = "membership"; render(); fobAction("assign"); break;
       case "issue": App.issueItem(p.id, t.dataset.item); break;
@@ -1158,7 +1159,13 @@
       case "edit": if (App.canEditDetails(p)) { S.editing = true; render(); } break;
       case "renew": App.Renew.open(p.id); break;
       case "quoteBill": App.QuoteUI.bill(p.id); break;   // #136: lead -> Convert (quote locked), client -> Buy PT
-      case "ptTrial": App.Trial.open(p.id); break;        // #136: after No sale, a PT trial starts the next assessment
+      case "ptTrial": App.PTUI.bookTrial(p.id); break;        // #140 E
+      case "ptInterest": App.PTUI.interest(p.id); break;      // #140 B
+      case "ptDecline": App.PTUI.decline(t.dataset.id); break;
+      case "ptForm": App.PTUI.form(p.id, (App.Assess.open(p) || App.Assess.last(p)).n); break;
+      case "ptNoSale": App.PTUI.noSale(p.id); break;
+      case "ptBackup": App.PTUI.backup(p.id); break;
+      case "ptDecide": App.PTUI.decide(t.dataset.sid); break;        // #136: after No sale, a PT trial starts the next assessment
       case "cancelEdit": S.editing = false; render(); break;
       case "saveEdit": saveDetails(p); break;
       case "openDup": App.openProfile(t.dataset.id, { state: "normal" }); break;

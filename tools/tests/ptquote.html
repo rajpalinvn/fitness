@@ -78,20 +78,23 @@ queue.push(function (nx) { start(LEADS, "Sales Executive", function () {
     ok("Book trial for SE: membership trials only", !!q('[data-tpkg="pk1"]') && !q('[data-tpkg="pk19"]') && !A().Trial.canBookPT(person("p1")));
     var b = q("#trialMode [data-dm-back]"); if (b) click(b); A().closeProfile();
   });
-  step("Request PT quote (#111)", function () {
+  step("PT interest (#140 B, replaces Request PT quote)", function () {
     A().openProfile("p1", { state: "normal" });
-    ok("SE sees 'Request PT quote', not 'Create PT quote'", !!q('[data-pd="quoteReq"]') && !q('[data-pd="quoteNew"]'));
+    ok("SE sees 'PT interest', not 'Create PT quote'", !!q('[data-pd="ptInterest"]') && !q('[data-pd="quoteNew"]') && !q('[data-pd="quoteReq"]'));
     ok("Sec 31 ask list: Sunita (CM) + Vikram (RM, Branch scope); CEO (All) never", A().Quote.askable(person("p1")).map(function (u) { return u.id; }).sort().join() === "u3,u4");
     A().closeProfile();
     A().Perm.save([{ short: "SE", key: "leads.view", value: "All" }]);   // to reach a Golf Course lead (only Meera can quote there)
-    A().openProfile("p11", { state: "normal" }); click(q('#profileDrawer [data-pd="quoteReq"]'));
-    ok("only one (Meera, MXM) -> preselected", q("#qrAsk").value === "u9" && q("#qrAsk").options.length === 2);
-    click(q('#quoteReqModal [data-save]'));
-    ok("note required", /Add a note/.test(text("#quoteReqModal")));
-    type("#qrNote", "Wants PT for back pain"); click(q('#quoteReqModal [data-save]'));
-    var r = A().Quote.openRequest("p11");
-    ok("request saved, event QuoteRequested, Meera notified", r && r.askedUserId === "u9" && A().Event.of("p11", "QuoteRequested").length === 1 && D().notifications.some(function (n) { return n.event === "quoteRequested" && n.toUserIds.indexOf("u9") > -1; }));
-    ok("only ONE open request: the button is gone", !q('[data-pd="quoteReq"]') && /requested from Meera Joshi/.test(text("[data-quote-req]")));
+    D().quoteRequests.forEach(function (r) { if (r.personId === "p28") r.status = "Closed"; });
+    A().openProfile("p28", { state: "normal" });
+    click(q('#profileDrawer [data-pd="ptInterest"]'));
+    ok("only one MXM (Meera) -> preselected", !!q('#ptInterestModal [data-chip="to"][data-v="u9"].selected') && qa('#ptInterestModal [data-chip="to"]').length === 1);
+    click(q('#ptInterestModal [data-save]'));
+    ok("how / time / remark required", /Choose how it came up/.test(text("#ptInterestModal")) && /Choose a time/.test(text("#ptInterestModal")) && /Add a remark/.test(text("#ptInterestModal")));
+    click(q('#ptInterestModal [data-chip="how"][data-v="Client asked"]')); click(q('#ptInterestModal [data-chip="time"][data-v="Morning"]'));
+    type("#piRemark", "Wants PT for back pain"); click(q('#ptInterestModal [data-save]'));
+    var r = A().PT.openInterest("p28");
+    ok("interest saved, event PtInterest, Meera notified", r && r.toUserId === "u9" && A().Event.of("p28", "PtInterest").length === 1 && D().notifications.some(function (n) { return n.event === "quoteRequested" && n.toUserIds.indexOf("u9") > -1; }));
+    ok("only ONE open interest: the button is gone, the card shows it", !q('[data-pd="ptInterest"]') && /PT interest from Priya to Meera/.test(text("[data-pt-interest]")));
     A().closeProfile();
   });
   nx();
@@ -108,7 +111,7 @@ queue.push(function (nx) { start(LEADS, "MXM", function () {
     click(q('[data-pd="quoteNew"]'));
     setSel("#qPkg", "pk17");
     ok("discount = the CREATOR's limit: MXM has none -> field disabled", q("#qDisc").disabled && /no discount for your role/.test(text("[data-q-limit]")));
-    click(q('#quoteModal [data-save]')); ok("trainer required", /Choose the trainer/.test(text("#quoteModal")));
+    ok("trainer defaults to the trial trainer (#140 H)", q("#qTrainer").value === "u13");
     ok("trainers: Golf Course only (Sanjay)", Array.prototype.map.call(q("#qTrainer").options, function (o) { return o.value; }).join() === ",u13");
     setSel("#qTrainer", "u13"); type("#qNote", "Mornings");
     click(q('#quoteModal [data-save]'));
