@@ -1056,3 +1056,44 @@ tr.dragging { opacity: .5; }
 .row-actions-2 .ra-icons { display: flex; gap: var(--space-1); }
 .row-actions-2 .btn + .btn { margin-left: 0; }
 .sbar-dot.used { background: var(--color-text-muted); }
+
+/* #140 C: MXM PT sections span the full width; PT interest grouped Today / Yesterday / Pending */
+.today-sec[data-area="m"] { grid-column: 1 / -1; }
+.today-grp { list-style: none; font-size: var(--font-size-xs); font-weight: var(--font-weight-bold); color: var(--color-text-muted); text-transform: uppercase; letter-spacing: .04em; padding: var(--space-2) var(--space-3) 0; }
+
+/* #140 I/J: trainer + client web apps, mobile-first (390px up; centred column on wider screens). */
+.mapp { min-height: 100vh; display: flex; flex-direction: column; background: var(--color-bg); max-width: 560px; margin: 0 auto; border-left: 1px solid var(--color-border); border-right: 1px solid var(--color-border); }
+.mapp-top { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: var(--space-2); padding: var(--space-3) var(--space-4); background: var(--color-surface); border-bottom: 1px solid var(--color-border); }
+.mapp-logo { width: 32px; height: 32px; border-radius: var(--radius-md); background: var(--color-primary); color: var(--color-on-primary, var(--color-surface)); display: grid; place-items: center; font-weight: var(--font-weight-bold); font-size: var(--font-size-sm); }
+.mapp-title { flex: 1; display: flex; flex-direction: column; line-height: 1.2; }
+.mapp-bell { position: relative; display: inline-flex; padding: var(--space-1); }
+.mapp-bell .nav-badge { position: absolute; top: -4px; right: -6px; }
+.mapp-body { flex: 1; padding: var(--space-4) var(--space-4) 88px; display: flex; flex-direction: column; gap: var(--space-3); }
+.mapp-tabs { position: sticky; bottom: 0; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; background: var(--color-surface); border-top: 1px solid var(--color-border); }
+.mapp-tab { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: var(--space-2) var(--space-1); background: none; border: 0; font: inherit; font-size: var(--font-size-xs); color: var(--color-text-muted); cursor: pointer; min-height: 56px; }
+.mapp-tab.active { color: var(--color-primary); font-weight: var(--font-weight-bold); }
+.mcard { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-lg); padding: var(--space-3); display: flex; flex-direction: column; gap: var(--space-2); }
+.mcard-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); flex-wrap: wrap; }
+.mcard h3 { margin: 0; font-size: var(--font-size-md); }
+.mh2 { font-size: var(--font-size-sm); text-transform: uppercase; letter-spacing: .04em; color: var(--color-text-muted); margin: var(--space-2) 0 0; }
+.mapp .btn { min-height: 40px; }
+.mbtns { display: flex; gap: var(--space-2); flex-wrap: wrap; }
+.mbtns .btn { flex: 1; justify-content: center; }
+.mpin { font-size: 40px; letter-spacing: .3em; font-weight: var(--font-weight-bold); text-align: center; font-family: var(--font-mono, monospace); color: var(--color-text); padding: var(--space-2) 0; }
+.mpin-in { font-size: var(--font-size-lg); letter-spacing: .3em; text-align: center; max-width: 160px; }
+.mpop { border: 2px solid var(--color-primary); }
+.mweek { display: flex; flex-direction: column; gap: var(--space-2); }
+.mweek .chips { flex-wrap: wrap; }
+.mlogin { display: flex; flex-direction: column; gap: var(--space-3); padding-top: var(--space-4); }
+@media (max-width: 600px) {
+  .modal { width: calc(100vw - 16px); max-width: none; max-height: 92vh; }
+  .form-grid-3, .form-grid { grid-template-columns: 1fr 1fr; }
+}
+.form-grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }
+.mini-field { display: flex; flex-direction: column; gap: 2px; font-size: var(--font-size-sm); }
+.plain-list { margin: var(--space-2) 0; padding-left: var(--space-4); }
+.table-compact th, .table-compact td { padding: var(--space-2); }
+.input-unit { display: flex; align-items: center; gap: var(--space-2); }
+
+[data-policy] .set-row { display: flex; justify-content: space-between; align-items: center; gap: var(--space-4); padding: var(--space-3) 0; border-bottom: 1px solid var(--color-border); }
+[data-policy] .set-row:last-child { border-bottom: 0; }

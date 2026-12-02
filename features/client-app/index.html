@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Client app · Fitness Labs</title>
+  <link rel="stylesheet" href="../../shared/tokens.css">
+  <link rel="stylesheet" href="../../shared/styles.css">
+  <script src="../../shared/data.js"></script>
+  <script src="../../shared/app.js"></script>
+  <script src="../../shared/shell.js"></script>
+  <script src="../../shared/followup.js"></script>
+  <script src="../../shared/profile.js"></script>
+  <script src="../../shared/convert.js"></script>
+  <script src="../../shared/trial.js"></script>
+  <script src="../../shared/pt-ui.js"></script>
+</head>
+<body class="mapp-page">
+<!-- #140 J: client web UI · mobile-first (web now, apps later). Own mobile shell (App.mobileShell), not the staff sidebar. -->
+<div class="debug-bar" id="debugBar" hidden>
+  <strong>Test states:</strong>
+  <button class="btn btn-sm" data-state="normal">Normal</button>
+  <button class="btn btn-sm" data-state="empty">Empty</button>
+  <button class="btn btn-sm" data-state="loading">Loading</button>
+  <button class="btn btn-sm" data-state="error">Error</button>
+</div>
+<div id="mapp"></div>
+<script src="client.js"></script>
+</body>
+</html>

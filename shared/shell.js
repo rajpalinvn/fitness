@@ -572,3 +572,22 @@
     }).observe(document.body, { childList: true, subtree: true });
   });
 })();
+
+// #140 I/J: mobile-first app shell for the trainer and client web apps (apps later). Staff pages keep data-shell.
+//   App.mobileShell({ el, app: "Trainer", user: "Sanjay Pillai", tabs: [{ k, t, ic }], active, onTab(k), onLogout(), bell: n })
+//   -> { body } (the scroll area). The login screen uses the same header without tabs.
+App.mobileShell = function (o) {
+  var esc = App.esc;
+  o.el.className = "mapp";
+  o.el.innerHTML = '<header class="mapp-top"><span class="mapp-logo">FL</span><div class="mapp-title"><strong>' + esc(o.title || "") + '</strong><span class="cell-sub">Fitness Labs · ' + esc(o.app) + "</span></div>" +
+    (o.user ? (o.bell != null ? '<span class="mapp-bell" title="Notifications" aria-label="' + o.bell + ' new">' + App.icon("bell") + (o.bell ? '<span class="nav-badge">' + o.bell + "</span>" : "") + "</span>" : "") +
+      '<button class="btn btn-ghost btn-sm" data-mlogout aria-label="Log out ' + esc(o.user) + '">' + App.icon("logout") + "</button>" : "") + "</header>" +
+    '<main class="mapp-body" data-mbody></main>' +
+    (o.tabs ? '<nav class="mapp-tabs" aria-label="' + esc(o.app) + '">' + o.tabs.map(function (t) {
+      return '<button class="mapp-tab' + (t.k === o.active ? " active" : "") + '" data-mtab="' + t.k + '"' + (t.k === o.active ? ' aria-current="page"' : "") + ">" + App.icon(t.ic) + "<span>" + esc(t.t) + "</span></button>"; }).join("") + "</nav>" : "");
+  o.el.onclick = function (e) {
+    var t = e.target.closest("[data-mtab]"); if (t && o.onTab) { o.onTab(t.dataset.mtab); return; }
+    if (e.target.closest("[data-mlogout]") && o.onLogout) o.onLogout();
+  };
+  return { body: o.el.querySelector("[data-mbody]") };
+};

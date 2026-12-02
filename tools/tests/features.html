@@ -58,7 +58,7 @@ load(LEADS, function () {
           step("settings page", function () {
             ok("settings is a real page (sidebar link active)", !!q('.nav-item.active[data-tip="Settings"]'));
             ok("5 display rows", qa(".pref-row").length === 5);
-            ok("10 live admin cards (incl. General settings, Branches & staff, Follow-ups #137) + 3 coming soon", qa("a.soon-card").length === 10 && !!q('a.soon-card[href="followups.html"]') && !!q('a.soon-card[href="branches.html"]') && qa(".soon-card").length === 13 && !!q('a.soon-card[href="values.html"]') && /Coming soon/.test(txt("#soon")));
+            ok("11 live admin cards (incl. General settings, Branches & staff, Follow-ups #137, PT sessions #140) + 3 coming soon", qa("a.soon-card").length === 11 && !!q('a.soon-card[href="pt-sessions.html"]') && !!q('a.soon-card[href="followups.html"]') && !!q('a.soon-card[href="branches.html"]') && qa(".soon-card").length === 13 && !!q('a.soon-card[href="values.html"]') && /Coming soon/.test(txt("#soon")));
             ok("defaults applied as attributes", Dc().documentElement.getAttribute("data-drawer") === "70" && Dc().documentElement.getAttribute("data-density") === "comfortable");
             var sp = tok("--space-4"), fs = tok("--font-size-md");
             click(q('[data-pref="density"][data-val="compact"]'));

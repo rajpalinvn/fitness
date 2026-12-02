@@ -1258,8 +1258,7 @@
     });
     return n;
   };
-  App.Assess.noSaleRun();
-  // (#140 PT engine lives in App.PT below.)
+  // (#140: App.Assess.noSaleRun() runs after the PT engine below, so Form pending / Assessed are known.)
   // =====================================================================================================================
   // #140 Part 11 · PT engine: interest, availability + free slots, trial days, fitness forms, No sale, sessions, policy.
   // =====================================================================================================================
@@ -1441,6 +1440,7 @@
   };
   App.PT = PT;
   if (DUMMY.ptSessions) PT.sweep();
+  App.Assess.noSaleRun();
 
 
   // ---------- Hand over work (#137 E): Deactivate = hand over first. Nobody is deactivated while they own leads, clients or open follow-ups. ----------

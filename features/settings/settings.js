@@ -23,6 +23,7 @@
     ["card", "Payment methods", "Cash, UPI, Bank transfer (NEFT / IMPS / Net banking), Card. Add or disable methods.", "sales.html?tab=methods"],
     ["settings", "General settings", "Settings values: free-trial limits, inactivity release, quote validity and more. Opens if you can change at least one.", "values.html"],
     ["clock", "Follow-ups", "Follow-up types and outcomes for the whole company. Add, rename, reorder, switch off.", "followups.html"],
+    ["calendar", "PT sessions", "One policy for all branches: who books, free cancel, grace, no-show, trainer pay, PIN. Every save is a new version.", "pt-sessions.html"],
     ["building", "Branches & staff", "Branches by region (city, state, PIN, GSTIN) and each staff member's role and branches.", "branches.html"],
     ["shield", "Roles & permissions", "Fixed roles × actions grid, settings values, trainer types, audit log. CEO only.", "roles.html"]
   ];

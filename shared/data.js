@@ -582,7 +582,7 @@
   function TD(n0, count, slot) { var out = []; for (var i = 0; i < count; i++) out.push({ date: dd(n0 + i), slot: slot }); return out; }
   function PTT(id, n0, count, trainer, slot, pkg, extra) {
     var paid = pkg === "pk20";
-    return Object.assign({ id: id, type: "PT", kind: paid ? "paid" : "free", packageId: pkg, package: paid ? "PT Trial · 3 Sessions" : "PT Trial Session", from: day(n0, 0, 1), to: day(n0 + count - 1, 23, 0),
+    return Object.assign({ id: id, type: "PT", kind: paid ? "paid" : "free", packageId: pkg, package: paid ? "PT Trial · 3 Sessions" : "PT Trial Session", from: day(n0, 6), to: day(n0 + count - 1, 21),
       price: paid ? 1500 : 0, paid: paid ? 1500 : 0, branchId: "b3", bookedByUserId: "u9", bookedAt: day(n0 - 1), comment: "PT assessment", trainerUserId: trainer, approverUserId: null,
       approval: "Not needed", endedFollowUpId: null, slot: slot, days: TD(n0, count, slot) }, extra || {});
   }
@@ -1067,6 +1067,8 @@
       S("ps14", "p50", "u13", -2, "07:00", "Done", { doneAt: day(-2, 7, 55), pin: "1288" }),
       S("ps15", "p50", "u13", s4.o, s4.t, "Booked", { pin: "6402", acceptedAt: day(0, 8), bookedByUserId: "u9", requestedBy: "mxm" })   // MXM backup booking
     ];
+    // Key fobs of the Part 11 clients are in stock records as Assigned.
+    ["p60", "p61", "p62", "p63", "p66", "p68", "p69", "p64", "p65"].forEach(function (id) { var p = P(id); if (p && p.keyFob) D.keyFobs.push({ no: p.keyFob, branchId: p.branchId, status: "Assigned", personId: p.id, deposit: null, history: [] }); });
     D.clientNotices = [
       { id: "cn1", personId: "p24", kind: "reminder", text: "Reminder: PT with Sanjay in 2 hours", at: day(0, 16), unread: true },
       { id: "cn2", personId: "p24", kind: "done", text: "Session 3 of 24 done", at: day(-10, 18, 46), unread: false }

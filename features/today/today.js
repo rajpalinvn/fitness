@@ -82,6 +82,84 @@
       .map(function (p) { return { p: p, items: App.profilePending(p) }; });
   }
 
+  // ---------- #140 C: MXM sections (pt.quote users) ----------
+  function ptPeople() { return D.people.filter(function (p) { return inTopBranch(p) && App.scopeAllows("pt.quote", p, { strictOwn: true }); }); }
+  function ptInterest() {
+    var u = me(); if (!quoteRole() || !u) return [];
+    var mineOrBranch = D.ptInterests.filter(function (i) { var p = App.byId(D.people, i.personId); return i.status === "Open" && p && inTopBranch(p) && (i.toUserId === u.id || App.scopeAllows("pt.quote", p, { strictOwn: true })); });
+    return mineOrBranch.sort(function (a, b) { return new Date(b.at) - new Date(a.at); }).map(function (i) {
+      var d = -App.daysFromToday(i.at); return { i: i, p: App.byId(D.people, i.personId), grp: d <= 0 ? "Today" : d === 1 ? "Yesterday" : "Pending" }; });
+  }
+  function roundsWith(st) { return quoteRole() ? ptPeople().map(function (p) { var a = App.Assess.open(p); return a && st.indexOf(a.status) > -1 ? { p: p, a: a } : null; }).filter(Boolean) : []; }
+  function assessToDo() { return quoteRole() ? ptPeople().filter(function (p) { return p.kind === "Client" && App.Assess.work(p) === "reassess" && !App.PT.openInterest(p.id); }) : []; }
+  function trialsToday() {
+    if (!quoteRole()) return [];
+    var out = [], today = App.todayIso();
+    ptPeople().forEach(function (p) { (p.trials || []).forEach(function (t) {
+      if (t.type !== "PT" || App.Trial.isEnded(t) && !App.PT.logOf(t, today)) return;
+      App.PT.trialDays(t).forEach(function (d, i) { if (d.date === today) out.push({ p: p, t: t, d: d, n: i + 1, of: App.PT.trialDays(t).length, log: App.PT.logOf(t, today) }); });
+    }); });
+    return out.sort(function (a, b) { return (a.d.slot || "") < (b.d.slot || "") ? -1 : 1; });
+  }
+  function quotesExpiring() {
+    if (!quoteRole()) return [];
+    return D.ptQuotes.filter(function (q) { var p = App.byId(D.people, q.personId); return q.status === "Open" && p && inTopBranch(p) && App.scopeAllows("pt.quote", p, { strictOwn: true }) && App.daysFromToday(q.validTill + "T12:00:00") <= 2; })
+      .sort(function (a, b) { return a.validTill < b.validTill ? -1 : 1; }).map(function (q) { return { q: q, p: App.byId(D.people, q.personId) }; });
+  }
+  function sessionIssues() { return quoteRole() ? App.PT.disputes().map(function (s) { return { s: s, p: App.byId(D.people, s.personId) }; }).filter(function (x) { return inTopBranch(x.p) && App.scopeAllows("pt.quote", x.p, { strictOwn: true }); }) : []; }
+  var PT_SECTIONS = [
+    { k: "ptint", area: "m", t: "PT interest", ic: "user", tone: "amber", get: ptInterest, words: "from Sales · book a trial or decline", show: quoteRole,
+      empty: "No PT interest waiting", allToast: "All open PT interest for your branch is listed here",
+      row: function (x, i, list) {
+        var head = i === 0 || list[i - 1].grp !== x.grp ? '<li class="today-grp" data-grp="' + x.grp + '">' + x.grp + "</li>" : "";
+        return head + row({ open: x.p.id, title: esc(x.p.name) + ' <span class="muted">· ' + (x.p.kind === "Client" ? "Client" : "Lead") + "</span>",
+          sub: esc(x.i.how) + " · prefers " + esc(x.i.time) + " · from " + esc(App.userTag(x.i.byUserId)) + '<div class="cell-sub">“' + esc(x.i.remark) + "”</div>",
+          status: '<span class="badge ' + (x.grp === "Pending" ? "badge-warning" : "badge-info") + '" data-age>' + (x.grp === "Pending" ? "Waiting " + esc(App.PTUI.ageText(x.i.at)) : x.grp) + "</span>",
+          action: btn("pttrial", "Book PT trial", { p: x.p.id }) });
+      } },
+    { k: "ptassess", area: "m", t: "Assessments to do", ic: "calendar", tone: "amber", get: assessToDo, words: "re-assess due", show: quoteRole,
+      empty: "No re-assessments due", all: "../clients/index.html",
+      row: function (p) {
+        var last = App.Assess.last(p);
+        return row({ open: p.id, title: esc(p.name), sub: (last ? esc(last.label) + " · " + esc(App.Assess.STATUS[last.status][1]) + (last.endAt ? " · " + esc(App.fmtIsoDate(last.endAt.slice(0, 10))) : "") : "PT ended, not renewed") + " · " + esc(App.branchName(p.branchId)),
+          status: '<span class="badge badge-warning">Re-assess due</span>', action: btn("pttrial", "Book PT trial", { p: p.id }) });
+      } },
+    { k: "pttrials", area: "m", t: "Trials today", ic: "clock", tone: "amber", get: trialsToday, words: "PT trial days today", show: quoteRole,
+      empty: "No PT trial today",
+      row: function (x) {
+        return row({ open: x.p.id, title: esc(x.p.name) + ' <span class="muted">· ' + esc(x.d.slot ? App.PT.timeText(x.d.slot) : "any time") + "</span>",
+          sub: "Day " + x.n + " of " + x.of + " · trainer " + esc(App.userTag(x.t.trainerUserId)) + " · " + esc(x.t.package),
+          status: x.log ? (x.log.attended ? '<span class="badge badge-success">Attended</span>' : '<span class="badge badge-danger">Not attended</span>') : '<span class="badge badge-info">Not logged yet</span>', action: "" });
+      } },
+    { k: "ptforms", area: "m", t: "Forms pending", ic: "note", tone: "amber", get: function () { return roundsWith(["FormPending"]); }, words: "trial over, fitness form missing", show: quoteRole,
+      empty: "No forms pending",
+      row: function (x) {
+        return row({ open: x.p.id, title: esc(x.p.name), sub: esc(x.a.label) + " · trial with " + esc(App.userTag(x.a.trial.trainerUserId)) + " ended " + esc(App.fmtIsoDate(x.a.trial.to.slice(0, 10))),
+          status: '<span class="badge badge-warning">Form pending</span>', action: btn("ptform", "Fill form", { p: x.p.id }) });
+      } },
+    { k: "ptready", area: "m", t: "Ready to quote", ic: "note", tone: "amber", get: function () { return roundsWith(["Assessed"]); }, words: "form done, no quote yet", show: quoteRole,
+      empty: "Nothing ready to quote",
+      row: function (x) {
+        var f = App.PT.formOf(x.p, x.a.n);
+        return row({ open: x.p.id, title: esc(x.p.name), sub: esc(x.a.label) + " · " + esc(f.goals.join(", ")) + (f.suggestPackageId ? " · suggests " + esc(App.byId(D.packages, f.suggestPackageId).name) : ""),
+          status: '<span class="badge badge-info">Assessed</span>', action: btn("quote", "Create quote", { p: x.p.id }) });
+      } },
+    { k: "ptexp", area: "m", t: "Quotes expiring", ic: "clock", tone: "red", get: quotesExpiring, words: "valid for 2 days or less · no extension", show: quoteRole,
+      empty: "No quote expiring soon",
+      row: function (x) {
+        var left = App.daysFromToday(x.q.validTill + "T12:00:00");
+        return row({ open: x.p.id, title: esc(x.p.name), sub: esc(x.q.package) + " · " + App.fmtMoney(App.Quote.money(x.q).final) + " · owner " + esc(x.p.ownerUserId ? App.userTag(x.p.ownerUserId) : "Unassigned"),
+          status: '<span class="badge badge-danger" data-valid-till>' + (left <= 0 ? "Expires today" : left === 1 ? "Expires tomorrow" : "Expires in " + left + " days") + "</span>", action: "" });
+      } },
+    { k: "ptissues", area: "m", t: "PT session issues", ic: "alert", tone: "red", get: sessionIssues, words: "\"I was there\" / trainer didn't come", show: quoteRole,
+      empty: "No session issues",
+      row: function (x) {
+        return row({ open: x.p.id, tab: "membership", title: esc(x.p.name) + ' <span class="muted">· ' + esc(App.fmtIsoDate(x.s.date)) + " " + esc(App.PT.timeText(x.s.time)) + "</span>",
+          sub: "Trainer " + esc(App.userTag(x.s.trainerUserId)) + " · " + (x.s.dispute.kind === "wasThere" ? "client says \"I was there\"" : "client says the trainer didn't come"),
+          status: App.PT.badge(x.s), action: btn("ptdecide", "Decide", { s: x.s.id }) });
+      } }
+  ];
+
   // ---------- rows ----------
   function row(opts) {
     return '<li class="today-row' + (opts.open ? " clickable" : "") + '"' + (opts.open ? ' data-open="' + opts.open + '"' + (opts.tab ? ' data-tab="' + opts.tab + '"' : "") : "") + ">" +
@@ -217,6 +295,7 @@
           action: allowed ? btn(act, first.a, { p: x.p.id, item: first.itemId || "" }) : "" });
       } }
   ];
+  SECTIONS = PT_SECTIONS.concat(SECTIONS);   // #140 C: an MXM's day starts with PT work
   // Same grouping as the profile: "Corporate entry: FF ID & key fob" first, then free items.
   function pendBadges(items) {
     function b(i) { return '<span class="badge badge-warning">' + esc(i.t) + "</span>"; }
@@ -224,7 +303,7 @@
     return (corp.length ? '<span class="corp-label">' + esc(App.CORP_LABEL) + "</span>" + corp.map(b).join("") : "") + rest.map(b).join("");
   }
   function ruleOn() { var u = me(), r = u && App.Perm.roleByName(u.role); return !!(r && (App.Notify.rules().dupRef || {})[r.short]); }
-  function visible() { return SECTIONS.filter(function (s) { return (s.show ? s.show() : true) && (leadsRole() || s.k === "tasks" || s.k === "quotes" || s.k === "flagged"); }); }
+  function visible() { return SECTIONS.filter(function (s) { return (s.show ? s.show() : true) && (leadsRole() || s.k === "tasks" || s.k === "quotes" || s.k === "flagged" || s.area === "m"); }); }
 
   // ---------- render ----------
   function greeting() {
@@ -257,9 +336,9 @@
         '<span class="cell-sub">' + (n ? esc(s.words) : icon("check", "ico-xs") + " All clear") + "</span></button>";
     }).join("");
     // No leads role: name the work this user does have here (PT quote requests); the old line only when nothing else shows.
-    var extra = secs.filter(function (s) { return s.k === "quotes" || s.k === "flagged"; });
+    var extra = secs.filter(function (s) { return s.k === "quotes" || s.k === "flagged" || s.area === "m"; });
     var note = leadsRole() ? "" : '<div class="callout" data-role-note>' + icon("info") + "<span>" +
-      (extra.length ? "Your work here: " + extra.map(function (s) { return s.t; }).join(", ") + " and your tasks." : "Leads and follow-ups aren't part of your role. Your tasks are below.") + "</span></div>";
+      (extra.length ? "Your work here: " + extra.filter(function (s, i) { return i < 3; }).map(function (s) { return s.t; }).join(", ") + (extra.length > 3 ? " and more" : "") + ", and your tasks." : "Leads and follow-ups aren't part of your role. Your tasks are below.") + "</span></div>";
     if (!total) {
       box.innerHTML = note + '<div class="card today-clear">' + icon("check") + "<h2>All caught up</h2><p class=\"muted\">Nothing needs you right now. New leads and follow-ups will show up here.</p></div>";
       return;
@@ -271,7 +350,7 @@
           '<span class="tab-count">' + n + "</span>" +
           (n ? (s.all ? '<a class="link-btn today-all" href="' + s.all + '">View all (' + n + ")</a>" : '<button class="link-btn today-all" data-toast="' + esc(s.allToast) + '" data-toast-kind="">View all (' + n + ")</button>") : "") +
         "</header>" +
-        (n ? '<ul class="today-list">' + list.slice(0, MAX).map(s.row).join("") + "</ul>" + (n > MAX ? '<p class="cell-sub today-more">+' + (n - MAX) + " more</p>" : "")
+        (n ? '<ul class="today-list">' + list.slice(0, MAX).map(function (x, i, l) { return s.row(x, i, l); }).join("") + "</ul>" + (n > MAX ? '<p class="cell-sub today-more">+' + (n - MAX) + " more</p>" : "")
           : '<div class="today-empty">' + icon("check") + "<span>" + esc(s.empty) + "</span></div>") +
         "</section>";
     }).join("") + "</div>";
@@ -289,6 +368,9 @@
       if (d.act === "take") App.Lead.take(d.p);
       if (d.act === "pick") App.Lead.pickPerson(d.p);
       if (d.act === "quote") App.QuoteUI.create(d.p);
+      if (d.act === "pttrial") App.PTUI.bookTrial(d.p);
+      if (d.act === "ptform") { var pp = App.byId(D.people, d.p); App.PTUI.form(d.p, App.Assess.open(pp).n); }
+      if (d.act === "ptdecide") App.PTUI.decide(d.s);
       if (d.act === "ff") App.addFfId(d.p);
       if (d.act === "renew") App.Renew.open(d.p);
       if (d.act === "fob") App.assignFob(d.p);
