@@ -391,6 +391,7 @@ Four final Premium PT packages: 3 Months · 36 Sessions (₹65,000, reference �
 ## Part 8 (#137)
 - **Follow-ups** card → `followups.html` (see features/followups/README.md): company-wide types and outcomes. Grid row `admin.followUps` (CEO).
 - **Staff › Deactivate = Hand over work.** Status column (Active / Deactivated + date + reason). Deactivate opens a drawer: per branch One person / Split equally (active SEs ticked; the CM can be added), preview table (person · leads · hot · clients · follow-ups), reason (required), red "Hand over and deactivate". No work: plain Deactivate with a reason. Deactivated staff leave all pickers.
+- **Staff list Role column (#138)**: short tag (SE, CM, RM …) with the full role name as a tooltip; the Name column shows the plain name.
 
 | Field | Type | Required | Unique | Default | Notes |
 |---|---|---|---|---|---|

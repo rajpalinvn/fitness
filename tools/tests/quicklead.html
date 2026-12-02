@@ -177,8 +177,8 @@ load(LEADS, function () {
     });
     step("Profile: Corporate entry section on Membership", function () {
       W().App.setRole("CEO"); W().App.setBranch("all");
-      W().App.openProfile("p12", { state: "normal", tab: "membership" });
-      ok("one section: Corporate entry: FF ID & key fob", /Corporate entry: FF ID & key fob/i.test(text("[data-corp]")) && /FF ID pending/.test(text("[data-corp]")) && /Key fob pending/.test(text("[data-corp]")), text("[data-corp]") + " / " + text(".pd-tabs .tab.active"));
+      W().App.openProfile("p12", { state: "normal", tab: "membership", pkg: "corp" });
+      ok("one section: Corporate entry: FF ID & key fob", /Corporate entry: FF ID & key fob/i.test(text("[data-pkg-head]")) && /FF ID pending/.test(text("[data-corp]")) && /Key fob pending/.test(text("[data-corp]")), text("[data-corp]") + " / " + text(".pd-tabs .tab.active"));
       ok("NEXT STEP groups the two", /Corporate entry: FF ID & key fob/.test(text(".next-step")));
       key("Escape");
     });

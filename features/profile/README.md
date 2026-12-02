@@ -77,7 +77,24 @@ Saving adds "<name> updated <fields>" to the timeline.
 | Document type | select | Yes | No | ID proof | ID proof, Waiver/consent form, Medical form, Photo, Other (decision #28). |
 | File | file (placeholder) | Yes | No | — | Mockup adds "<type> (placeholder).pdf". |
 
-### Membership tab (clients)
+### Packages tab (clients, #138; was "Membership")
+Sub-tabs with counts: **All · Membership · PT · Premium PT · Corporate entry (FF ID & key fob)**. Under the sub-tabs a header shows the status count, e.g. "Membership 1 active · 2 past", "PT 1 active", "Corporate entry … 1 pending".
+- **All**: the "Payments · Membership … · PT …" line, then one card per package: running first, then next, then past. Each card: type, status badge (Active / Renewal due / Expired / Next / Ended), package, dates, payment status ("Paid in full" or "₹X due by …").
+- **Membership**: NEXT-STEP style status box, the details below, Membership payment, Next membership, Past cards, Renew button.
+- **PT**: session bar (Usable now green · On hold amber · Locked (unpaid) grey; "Used" segment reserved for when attendance comes) with "12 of 24 unlocked", then the PT payment section, Next PT, Past cards. "No PT package yet." when none.
+- **Premium PT**: one package = membership line + PT line, each with its own payment section. "No Premium PT package." when none.
+- **Corporate entry**: FF ID + key fob (Return / Lost / Replace / Assign from stock) + fob stock.
+- Payments stay per package: membership and PT are never merged.
+- Client card (left, #138 B): "FF ID FF-19877 · Key fob KF-S31-0012 Assigned" under the mobile line ("Pending" badge when missing on a Paid membership; trial: "No key fob on trial").
+
+| Field | Type | Required | Unique | Default | Notes |
+|---|---|---|---|---|---|
+| Sub-tab | enum | — | — | All | all / membership / pt / premium / corp. Resets to All when another person opens. |
+| Package card `when` | derived | — | — | — | running (today between start and end) / next (starts later) / past (ended). |
+| Past packages | list | — | — | — | `pastMemberships`, `pastPts` (seed: Vivaan p7 has 2 past memberships + 1 past PT). |
+| Sessions bar | derived | — | — | — | Unlocked = paid share of sessions; Usable now = unlocked unless on hold; Locked = sessions − unlocked; Used = 0 until attendance (Later). |
+
+### Membership details (inside Packages › Membership)
 | Field | Type | Required | Unique | Default | Notes |
 |---|---|---|---|---|---|
 | Package, Sale type, Start, End, Price, Discount + reason, Final price, Sales rep (`salesRepUserId`), Client no | read-only | — | — | — | Dates show the year. Price never editable (decision #14). End = start + days − 1 (start day included, #41). |

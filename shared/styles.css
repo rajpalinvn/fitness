@@ -991,3 +991,57 @@ tr.dragging { opacity: .5; }
 .toolbar { display: flex; flex-wrap: wrap; gap: var(--space-4); align-items: flex-end; margin-bottom: var(--space-3); }
 .row-actions { white-space: nowrap; }
 .row-actions .btn + .btn { margin-left: var(--space-1); }
+
+/* #138 A: Clients list fits 1280 and 1024 without horizontal scroll (cells wrap, compact actions). */
+.table.table-fit { min-width: 0; }
+.table.table-fit th, .table.table-fit td { white-space: normal; vertical-align: top; }
+.table.table-fit .sticky-1 { width: 150px; min-width: 0; }
+.table.table-fit .sticky-2 { left: auto; position: static; }
+.table.table-fit .col-next { min-width: 0; width: 110px; }
+.table.table-fit .col-next .when { white-space: nowrap; }
+.days-left.is-soon { color: var(--color-warning); font-weight: var(--font-weight-medium); }
+.days-left.is-late { color: var(--color-danger); font-weight: var(--font-weight-medium); }
+.pend-stack { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-1); }
+.pend-more { cursor: help; }
+.table.table-fit .row-actions { flex-wrap: nowrap; justify-content: flex-end; }
+.table.table-fit td:last-child { width: 1%; white-space: nowrap; padding-right: var(--space-3); }
+@media (max-width: 1100px) {
+  .table.table-fit .row-main-label { display: none; }
+  .table.table-fit .row-main { padding-left: var(--space-2); padding-right: var(--space-2); }
+  .table.table-fit .row-main .ico { margin: 0; }
+}
+.table.table-fit .sticky-2 { border-right: 0; }
+.table.table-fit th, .table.table-fit td { padding-left: var(--space-2); padding-right: var(--space-2); }
+.table.table-fit td { overflow-wrap: break-word; }
+.table.table-fit .pend-stack .badge { white-space: nowrap; }
+.table.table-fit .sticky-1 .cell-sub { white-space: nowrap; }
+.table.table-fit .badge { border-radius: var(--radius-md); }
+
+/* #138 B: FF ID + key fob on the client card */
+.pd-corp { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-1) var(--space-3); font-size: var(--font-size-sm); margin: var(--space-1) 0; }
+/* #138 C: Packages tab */
+.pkg-tabs { display: flex; flex-wrap: wrap; gap: var(--space-1); margin-bottom: var(--space-3); }
+.pkg-tab { border: 1px solid var(--color-border); background: var(--color-surface); color: var(--color-text); border-radius: var(--radius-pill);
+  padding: var(--space-1) var(--space-3); font: inherit; font-size: var(--font-size-sm); cursor: pointer; }
+.pkg-tab.active { background: var(--color-primary-soft); border-color: var(--color-primary); color: var(--color-primary); font-weight: var(--font-weight-medium); }
+.pkg-head { font-size: var(--font-size-md); margin: 0 0 var(--space-3); }
+.pkg-head .muted { font-weight: var(--font-weight-normal); }
+.pkg-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: var(--space-2); }
+.pkg-card { border: 1px solid var(--color-border); border-radius: var(--radius-md); padding: var(--space-3); background: var(--color-surface); display: flex; flex-direction: column; gap: var(--space-1); }
+.pkg-card.pkg-running { border-left: 3px solid var(--color-success); }
+.pkg-card.pkg-next { border-left: 3px solid var(--color-primary); }
+.pkg-card.pkg-past { background: var(--color-surface-alt); }
+.pkg-card-top { display: flex; justify-content: space-between; align-items: center; gap: var(--space-2); }
+.pkg-card-pay { font-size: var(--font-size-sm); margin-top: var(--space-1); }
+.sbar { margin: var(--space-2) 0; }
+.sbar-track { display: flex; height: 10px; border-radius: var(--radius-pill); overflow: hidden; background: var(--color-surface-alt); border: 1px solid var(--color-border); }
+.sbar-seg.used { background: var(--color-text-muted); }
+.sbar-seg.usable { background: var(--color-success); }
+.sbar-seg.hold { background: var(--color-warning); }
+.sbar-seg.locked { background: var(--color-border); }
+.sbar-text { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); align-items: center; font-size: var(--font-size-sm); margin-top: var(--space-1); }
+.sbar-key { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--color-text-muted); }
+.sbar-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.sbar-dot.usable { background: var(--color-success); }
+.sbar-dot.hold { background: var(--color-warning); }
+.sbar-dot.locked { background: var(--color-border); border: 1px solid var(--color-text-muted); }

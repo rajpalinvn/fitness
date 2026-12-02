@@ -38,7 +38,7 @@ load(TODAY, function () {
         ok("Renewal due 2+ (3 and 12 days left)", cnt("renewal") >= 2 && !!rowOf("p19") && !!rowOf("p20"));
         ok("Expired card counts 1 (5d); Ex-client 2 (45d, 60d); paid-trial leads are not clients", cnt("expired") === 1 && cnt("ex") === 2 && !rowOf("p6") && !rowOf("p23"), cnt("expired"));
         ok("default view hides Expired", !rowOf("p21") && !rowOf("p22"));
-        ok("ends-on column: '12 Nov 2026' + which package renews", /\d{1,2} [A-Z][a-z]{2} \d{4}/.test(text('#rows tr[data-id="p19"] .col-next')) && /Membership renewal due · 3 days/.test(text('#rows tr[data-id="p19"] .col-next')));
+        ok("ends-on column: date + '3 days left' only, no badge (#138); renewal badge in Membership column", /\d{1,2} [A-Z][a-z]{2} \d{4}/.test(text('#rows tr[data-id="p19"] .col-next')) && /3 days left/.test(text('#rows tr[data-id="p19"] .col-next')) && !q('#rows tr[data-id="p19"] .col-next .badge') && /Membership renewal due · 3 days/.test(text('#rows tr[data-id="p19"]')));
         ok("PT column: 5 of 12 unlocked", /PT 12 Sessions/.test(text('#rows tr[data-id="p18"]')) && /5 of 12 unlocked/.test(text('#rows tr[data-id="p18"]')));
         ok("balance column with date", /₹6,600\s*by \d{1,2} [A-Z][a-z]{2} \d{4}/.test(text('#rows tr[data-id="p7"]')));
         ok("branch column shown for All branches", !q("#clientTable").classList.contains("hide-branch"));
@@ -49,12 +49,12 @@ load(TODAY, function () {
       });
       step("cards filter", function () {
         click(q('[data-card="expired"]'));
-        ok("Expired card shows the 1 expired client (p21)", ids().length === 1 && /Expired 5 days ago/.test(text('#rows tr[data-id="p21"]')) && !/Trial ended/.test(text("#rows")));
+        ok("Expired card shows the 1 expired client (p21)", ids().length === 1 && /expired 5 days ago/.test(text('#rows tr[data-id="p21"]')) && !/Trial ended/.test(text("#rows")));
         click(q('[data-card="expired"]')); ok("click again clears", !q('[data-card].selected') && !rowOf("p22"));
       });
       step("row actions (max 3, switch)", function () {
         ok("max 3 actions per row", Array.prototype.every.call(qa("#rows tr"), function (r) { return r.querySelectorAll(".row-actions button").length <= 3; }));
-        ok("balance -> Collect payment", /Collect payment/.test(text('#rows tr[data-id="p7"] .row-actions')) && !/Follow-up/.test(text('#rows tr[data-id="p7"] .row-actions')));
+        ok("balance -> Collect payment", /Collect/.test(text('#rows tr[data-id="p7"] .row-actions')) && !/Follow-up/.test(text('#rows tr[data-id="p7"] .row-actions')));
         ok("no balance + renewal due -> Renew (#129); otherwise + Follow-up", /Renew/.test(text('#rows tr[data-id="p19"] .row-actions')) && !/Collect payment/.test(text('#rows tr[data-id="p19"] .row-actions')) &&
           Array.prototype.some.call(qa("#rows .row-actions"), function (r) { return /Follow-up/.test(r.innerText); }));
         click(q('#rows tr[data-id="p24"] [data-act="pay"]'));
@@ -83,7 +83,7 @@ load(TODAY, function () {
       });
       step("branch + roles", function () {
         W().App.setBranch("b2");
-        ok("branch column hidden for one branch", q("#clientTable").classList.contains("hide-branch") && ids().every(function (id) { return W().App.byId(D().people, id).branchId === "b2"; }));
+        ok("one branch: only that branch's rows; branch is the 2nd line under Sales rep (#138)", /Sec 65/.test(text('#rows [data-rep]')) && ids().every(function (id) { return W().App.byId(D().people, id).branchId === "b2"; }));
         W().App.setRole("Sales Executive"); W().App.setBranch("b1");
         ok("SE: Needs attention = Today pending (Sec 31)", cnt("attention") === todayPending.se, cnt("attention") + " vs " + todayPending.se);
         ok("SE sees own branch only", ids().every(function (id) { return W().App.byId(D().people, id).branchId === "b1"; }));

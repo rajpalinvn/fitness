@@ -955,3 +955,14 @@
     others = Assigned to me. (I) Profile badges max 3 (Client + ONE status + source; Lead + stage or trial + one flag or
     temperature); money in whole rupees ("Per session ₹917"); Membership tab shows membership and PT payments apart; the red
     button keeps its colour on hover. (J) Seed stories so every role (SE, MXM, CM, RM, CEO, System) acts in a timeline.
+
+### 138 · Client list fits the screen; Packages tab (2026-12-02)
+(A) Clients list has no horizontal scroll at 1280 or 1024: "Ends on" = date + days left only (no badge; the status badge is
+only in the Membership column); Pending = max 2 stacked badges then "+N" (tooltip lists the rest); Sales rep + branch in one
+column (branch as 2nd line, no Branch column); actions = Call + WhatsApp icons + one main button (Collect / Renew / Follow-up),
+icon-only with a tooltip below 1100px. (B) Client card shows FF ID and key fob (with status) under the mobile line.
+(C) Profile tab "Membership" renamed "Packages" with sub-tabs All · Membership · PT · Premium PT · Corporate entry; each header
+shows a status count ("Membership 1 active · 2 past"); All = one card per package (running, next, past) with its payment status;
+PT sessions as a bar Usable now / On hold / Locked (unpaid) with "12 of 24 unlocked" and room for "Used" when attendance comes;
+payments stay per package. (D) Staff list role column = short tag (SE, CM …) with the full role name as a tooltip; on a no-owner
+lead the Owner row says "No owner · see the box above" instead of repeating "Unassigned · Released".

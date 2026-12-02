@@ -65,7 +65,7 @@
       '<div class="table-wrap"><table class="table table-admin"><thead><tr><th>Name</th><th>Role</th><th>Branches</th><th>Status</th><th></th></tr></thead><tbody id="rows">' +
       list.map(function (u) {
         var mode = App.roleBranchMode(u.roleKey), on = u.active !== false;
-        return '<tr data-id="' + u.id + '"' + (on ? "" : ' class="row-off"') + '><td><span class="avatar avatar-sm">' + esc(App.initials(u.name)) + "</span> " + esc(App.userLabel(u)) + "</td><td>" + esc(u.role) +
+        return '<tr data-id="' + u.id + '"' + (on ? "" : ' class="row-off"') + '><td><span class="avatar avatar-sm">' + esc(App.initials(u.name)) + "</span> " + esc(u.name) + '</td><td><span class="badge role-tag" data-role-tag title="' + esc(u.role) + '">' + esc(App.roleShort(u)) + "</span>" +
           '<div class="cell-sub">' + (mode === "multi" ? "Multi-branch" : mode === "all" ? "All branches" : "One branch") + "</div></td>" +
           "<td>" + esc(mode === "all" ? "All branches" : A.branchNames(u.branchIds)) + "</td>" +
           "<td>" + (on ? '<span class="badge badge-success">Active</span>' : '<span class="badge">Deactivated</span><div class="cell-sub">' + esc(App.fmtDate(u.deactivatedAt)) + (u.deactivateReason ? " · " + esc(u.deactivateReason) : "") + "</div>") + "</td>" +

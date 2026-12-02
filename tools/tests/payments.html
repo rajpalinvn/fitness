@@ -54,18 +54,18 @@ load(SALES, function () {
       step("Duplicate reference dummy (p22) flagged for Finance / CEO", function () {
         var r = person("p22").membership.payment.receipts[1].rows[0];
         ok("p22 second receipt reuses p19's UPI ref, with reason + flag", r.ref === "UPI-40012001" && r.dup && r.dup.flagged && r.dup.usedOn === "S31-000101" && !!r.dup.reason);
-        W().App.openProfile("p22", { state: "normal" }); click(q('[data-tab-k="membership"]'));
+        W().App.openProfile("p22", { state: "normal" }); click(q('[data-tab-k="membership"]')); click(q('[data-pkg-k="membership"]'));
         ok("profile shows the flag badge", /Duplicate reference · flagged for Finance \/ CEO/.test(text("[data-pay-sec]")), text("[data-pay-sec]"));
         W().App.closeProfile();
       });
       step("Profile payments: split, partial, PT sessions", function () {
-        W().App.openProfile("p13", { state: "normal", tab: "membership" });
+        W().App.openProfile("p13", { state: "normal", tab: "membership", pkg: "membership" });
         ok("split cash + UPI on one receipt", /Cash ₹3,000 \+ UPI ₹6,200 \(UPI-77120345\)/.test(text("[data-pay-sec]")) && /Paid in full/.test(text("[data-pay-sec]")));
-        W().App.openProfile("p12", { state: "normal", tab: "membership" });
+        W().App.openProfile("p12", { state: "normal", tab: "membership", pkg: "membership" });
         ok("full payment cash", /S31-000121/.test(text("[data-pay-sec]")) && /Paid in full/.test(text("[data-pay-sec]")));
-        W().App.openProfile("p7", { state: "normal", tab: "membership" });
+        W().App.openProfile("p7", { state: "normal", tab: "membership", pkg: "membership" });
         ok("partial membership: Payment due in NEXT STEP + section", /Payment due · ₹6,600/.test(text(".next-step")) && /₹6,600/.test(text("[data-pay-sec]")));
-        W().App.openProfile("p18", { state: "normal", tab: "membership" });
+        W().App.openProfile("p18", { state: "normal", tab: "membership", pkg: "pt" });
         ok("PT: Sessions unlocked 5 of 12 (₹5,500 of ₹12,000)", /Sessions unlocked 5 of 12/.test(text("[data-pt-unlocked]")) && /Per session\s*₹1,000/.test(text(".pd-scroll")));
         ok("PT balance is a pending item", /Payment due · PT ₹6,500/.test(text(".next-step")));
         click(Array.prototype.filter.call(qa('[data-pd="pay"][data-item="pt"]'), function (b) { return b.closest("[data-pay-sec]"); })[0]);
@@ -85,7 +85,7 @@ load(SALES, function () {
           D().notifications[0].event === "dupRef" && D().notifications[0].toUserIds.indexOf("u2") > -1 && D().notifications[0].toUserIds.indexOf("u12") < 0);
         // undo for the next checks (balance flow below expects the 6 / 12 state from ₹1,000)
         person("p18").pt.payment.receipts.pop(); person("p18").pt.payment.paid -= 1000;
-        W().App.openProfile("p18", { state: "normal" }); click(q('[data-tab-k="membership"]'));
+        W().App.openProfile("p18", { state: "normal" }); click(q('[data-tab-k="membership"]')); click(q('[data-pkg-k="pt"]'));
         click(Array.prototype.filter.call(qa('[data-pd="pay"][data-item="pt"]'), function (b) { return b.closest("[data-pay-sec]"); })[0]);
         q("#cpAmt").value = "1000"; pickSel("cpMethod", "Cash");
         ok("Collect payment: Cash reference = receipt no., read-only", q("#cpR0").readOnly && /^S31-/.test(q("#cpR0").value));

@@ -77,9 +77,10 @@
     if (!drawer) build();
     if (opts.list) S.list = opts.list;
     if (S.list.indexOf(id) < 0) S.list = [id];
-    if (S.id !== id) { S.tab = "timeline"; S.filter = "all"; S.role = ""; S.mode = "note"; S.editing = false; }
+    if (S.id !== id) { S.pkg = "all"; S.tab = "timeline"; S.filter = "all"; S.role = ""; S.mode = "note"; S.editing = false; }
     S.id = id; S.state = opts.state || "loading";
     if (opts.tab) S.tab = opts.tab;
+    if (opts.pkg) S.pkg = opts.pkg;
     render();
     if (!drawer.classList.contains("open")) App.openDrawer("profileDrawer");
     setHash(P());
@@ -197,6 +198,7 @@
         '<h2 class="pd-name">' + esc(p.name) + "</h2>" +
         '<div class="pd-mobile">' + esc(p.cc + " " + p.mobile) +
           '<button class="btn btn-ghost icon-btn btn-xs" data-pd="copy" aria-label="Copy mobile number" title="Copy">' + icon("copy", "ico-sm") + "</button></div>" +
+        (client ? corpLine(p) : "") +
         '<div class="cell-sub">' + esc(App.branchName(p.branchId)) + " · " + (client ? "Client since " + esc(App.fmtDate(p.joinedAt)) : "Created " + esc(App.fmtDay(p.createdAt))) + "</div></div>" +
       // #137 I: at most 3 badges. Client = Client + ONE status + source. Lead = Lead + stage (or the running trial) + one more
       // (a flag such as Re-opened / Transferred in / Trial ended, else the temperature). Source and temperature also sit in the facts below.
@@ -236,9 +238,21 @@
   }
   // Owner row (#99, #100): Change / Assign need leads.assign on this person; Take needs leads.take (unassigned only).
   function canAssign(p) { return App.scopeAllows("leads.assign", p, { strictOwn: true }); }
+  // #138 B: client card shows FF ID and key fob (with its status) under the mobile line.
+  function fobStatus(p) {
+    var m = p.membership, f = p.keyFob && D.keyFobs.filter(function (k) { return k.no === p.keyFob; })[0];
+    if (f) return { text: f.status, cls: f.status === "Assigned" ? "badge-success" : "badge-warning" };
+    if (m && m.saleType !== "Paid") return { text: "No key fob on trial", cls: "" };
+    return { text: "Pending", cls: "badge-warning" };
+  }
+  function corpLine(p) {
+    var fs = fobStatus(p), paid = p.membership && p.membership.saleType === "Paid";
+    return '<div class="pd-corp" data-card-corp><span><span class="muted">FF ID</span> ' + (p.ffId ? '<strong class="mono">' + esc(p.ffId) + "</strong>" : '<span class="badge ' + (paid ? "badge-warning" : "") + '">' + (paid ? "Pending" : "Not set yet") + "</span>") + "</span>" +
+      '<span><span class="muted">Key fob</span> ' + (p.keyFob ? '<strong class="mono">' + esc(p.keyFob) + "</strong> " : "") + '<span class="badge ' + fs.cls + '" data-card-fob>' + esc(fs.text) + "</span></span></div>";
+  }
   function ownerRow(p, owner) {
     if (owner) return esc(App.userLabel(p.ownerUserId)) + (canAssign(p) ? ' <button class="link-btn" data-pd="assign">Change</button>' : "");
-    if (noOwner(p)) return '<span class="muted">No owner</span>';
+    if (noOwner(p)) return '<span class="muted">No owner · see the box above</span>';   // #138 D: the amber box already says why
     return '<span class="badge badge-warning">Unassigned' + (p.unassignedReason ? " · " + esc(p.unassignedReason) : "") + "</span>" +
       (App.Lead.canTake(p) ? ' <button class="btn btn-sm btn-primary" data-pd="take">Take this lead</button>' : "") +
       (canAssign(p) ? ' <button class="btn btn-sm" data-pd="assign">Assign</button>' : "");
@@ -502,7 +516,7 @@
   function tabsFor(p) {
     var t = [{ k: "timeline", t: "Timeline" }, { k: "tasks", t: "Tasks", n: tasksOf(p).filter(function (x) { return x.status === "Open"; }).length },
       { k: "details", t: "Details" }, { k: "docs", t: "Docs", n: docsOf(p).length }];
-    if (isClient(p)) t.push({ k: "membership", t: "Membership" });
+    if (isClient(p)) t.push({ k: "membership", t: "Packages" });   // #138 C: key stays "membership" (deep links)
     return t;
   }
   function right(p, ro) {
@@ -842,10 +856,115 @@
   }
 
   // ---------- Membership (clients) ----------
+  // ---------- Packages (#138 C): sub-tabs All · Membership · PT · Premium PT · Corporate entry ----------
+  // One package = one line (membership or PT); a Premium PT sale is one package with a membership line + a PT line.
+  // when: running (today inside start–end) · next (starts later) · past (ended). Payments stay per line.
+  function pkgList(p) {
+    var out = [];
+    function add(line, cat, when, kind) { if (line) out.push({ line: line, cat: cat, when: when, kind: kind }); }
+    function wh(l) { var st = App.packageStatus(l); return App.daysFromToday(l.start) > 0 ? "next" : st.key === "expired" ? "past" : "running"; }
+    var prem = p.membership && p.membership.premium;
+    if (p.membership) add(p.membership, prem ? "premium" : "membership", wh(p.membership), "membership");
+    if (p.pt && !(prem && p.pt.premium)) add(p.pt, "pt", wh(p.pt), "pt");
+    add(p.nextMembership, p.nextMembership && p.nextMembership.premium ? "premium" : "membership", "next", "membership");
+    add(p.nextPt, "pt", "next", "nextPt");
+    (p.pastMemberships || []).forEach(function (l) { add(l, l.premium ? "premium" : "membership", "past", "membership"); });
+    (p.pastPts || []).forEach(function (l) { add(l, "pt", "past", "pt"); });
+    var o = { running: 0, next: 1, past: 2 };
+    return out.sort(function (a, b) { return o[a.when] - o[b.when] || (a.cat === "pt") - (b.cat === "pt"); });
+  }
+  var PKG_TABS = [["all", "All"], ["membership", "Membership"], ["pt", "PT"], ["premium", "Premium PT"], ["corp", "Corporate entry"]];
+  var WHEN_TXT = { running: "active", next: "next", past: "past" };
+  function pkgCount(list, k) {
+    var c = { running: 0, next: 0, past: 0 };
+    list.forEach(function (x) { if (k === "all" || x.cat === k) c[x.when]++; });
+    var parts = ["running", "next", "past"].filter(function (w) { return c[w]; }).map(function (w) { return c[w] + " " + WHEN_TXT[w]; });
+    return parts.length ? parts.join(" · ") : "none yet";
+  }
+  function corpCount(p) {
+    var paid = p.membership && p.membership.saleType === "Paid";
+    if (!paid) return "not needed on a trial";
+    var n = (p.ffId ? 0 : 1) + (p.keyFob ? 0 : 1);
+    return n ? n + " pending" : "all set";
+  }
   function membershipPanel(p) {
-    var m = p.membership, ms = App.membershipStatus(m);
-    if (!m) return '<div class="state">No membership yet.</div>';
-    var paid = m.saleType === "Paid", fob = p.keyFob && App.byId(D.keyFobs.map(function (k) { return Object.assign({ id: k.no }, k); }), p.keyFob);
+    if (!p.membership) return '<div class="state">No packages yet.</div>';
+    var list = pkgList(p), k = S.pkg || "all";
+    if (!PKG_TABS.some(function (t) { return t[0] === k; })) k = "all";
+    var nav = '<div class="pkg-tabs" role="tablist" aria-label="Packages">' + PKG_TABS.map(function (t) {
+      var n = t[0] === "corp" ? 0 : list.filter(function (x) { return t[0] === "all" || x.cat === t[0]; }).length;
+      return '<button class="pkg-tab' + (t[0] === k ? " active" : "") + '" role="tab" aria-selected="' + (t[0] === k) + '" data-pkg-k="' + t[0] + '">' + esc(t[1]) +
+        (t[0] !== "corp" ? ' <span class="tab-count">' + n + "</span>" : "") + "</button>";
+    }).join("") + "</div>";
+    var title = k === "corp" ? esc(App.CORP_LABEL) + ' <span class="muted">' + esc(corpCount(p)) + "</span>"
+      : esc(k === "all" ? "All packages" : PKG_TABS.filter(function (t) { return t[0] === k; })[0][1]) + ' <span class="muted">' + esc(pkgCount(list, k)) + "</span>";
+    var head = '<h4 class="pkg-head" data-pkg-head>' + title + "</h4>";
+    var body = k === "all" ? pkgAll(p, list) : k === "membership" ? pkgMembership(p, list) : k === "pt" ? pkgPt(p, list) : k === "premium" ? pkgPremium(p, list) : corpSection(p);
+    return nav + head + '<div data-pkg-panel="' + k + '">' + body + "</div>";
+  }
+  function payBadge(line) {
+    var pay = line.payment; if (!pay) return '<span class="badge">No payment yet</span>';
+    var bal = App.payBalance(pay);
+    return bal ? '<span class="badge badge-warning">' + App.fmtMoney(bal) + " due" + (pay.dueDate ? " by " + esc(App.fmtIsoDate(pay.dueDate)) : "") + "</span>" : '<span class="badge badge-success">Paid in full</span>';
+  }
+  function whenBadge(x) {
+    if (x.when === "next") return '<span class="badge badge-info">Next</span>';
+    if (x.when === "past") return '<span class="badge">Ended</span>';
+    var st = App.packageStatus(x.line);
+    return '<span class="badge ' + (st.cls === "amber" ? "badge-warning" : st.cls === "red" ? "badge-danger" : "badge-success") + '">' + esc(st.text) + "</span>";
+  }
+  var CAT_TXT = { membership: "Membership", pt: "PT", premium: "Premium PT" };
+  function pkgCard(p, x) {
+    var l = x.line, pt = x.cat === "pt";
+    var dates = x.kind === "nextPt" ? "Starts when the current PT finishes" : App.fmtDate(l.start) + " – " + App.fmtDate(l.end);
+    return '<div class="pkg-card pkg-' + x.when + '" data-pkg-card="' + x.cat + "-" + x.when + '"><div class="pkg-card-top"><span class="cell-sub">' + CAT_TXT[x.cat] + "</span>" + whenBadge(x) + "</div>" +
+      '<div class="cell-title">' + esc(l.package) + "</div><div class=\"cell-sub\">" + esc(dates) + "</div>" +
+      (pt && x.when === "running" && x.kind === "pt" ? sessionBar(p) : "") +
+      '<div class="pkg-card-pay"><span class="muted">Payment</span> ' + payBadge(l) + (x.cat === "premium" && p.pt && p.pt.premium && x.when === "running" ? ' <span class="muted">· PT line</span> ' + payBadge(p.pt) : "") + "</div></div>";
+  }
+  function pkgAll(p, list) {
+    return payOverview(p) + '<div class="pkg-grid">' + list.map(function (x) { return pkgCard(p, x); }).join("") + "</div>" + renewRow(p);
+  }
+  function pastList(p, list, cat) {
+    var past = list.filter(function (x) { return x.cat === cat && x.when === "past"; });
+    return past.length ? '<h4 class="sec-title mt-3">Past</h4><div class="pkg-grid" data-pkg-past>' + past.map(function (x) { return pkgCard(p, x); }).join("") + "</div>" : "";
+  }
+  function renewRow(p) {
+    return App.Renew.can(p) ? '<div class="stack mt-3"><button class="btn btn-primary" data-pd="renew">' + icon("refresh") + esc(App.Renew.label(p)) + '</button><span class="hint">Starts ' + esc(App.fmtIsoDate(App.Renew.startIso(p))) + ". FF ID and key fob stay the same.</span></div>" : "";
+  }
+  // #138 C: PT sessions as a bar. Usable now · On hold (unlocked, membership expired) · Locked (unpaid). "Used" joins when attendance comes.
+  function sessionBar(p) {
+    var t = p.pt, un = App.ptUnlockedOf(p), use = App.ptUsable(p), hold = un - use, lock = t.sessions - un, used = 0;
+    function seg(n, cls, label) { return n > 0 ? '<span class="sbar-seg ' + cls + '" style="flex:' + n + '" title="' + label + ": " + n + '"></span>' : ""; }
+    return '<div class="sbar" data-pt-bar><div class="sbar-track" role="img" aria-label="' + un + " of " + t.sessions + " sessions unlocked, " + use + ' usable now">' +
+        seg(used, "used", "Used") + seg(use, "usable", "Usable now") + seg(hold, "hold", "On hold") + seg(lock, "locked", "Locked (unpaid)") + "</div>" +
+      '<div class="sbar-text"><strong data-pt-bar-text>' + un + " of " + t.sessions + " unlocked</strong>" +
+        '<span class="sbar-key"><i class="sbar-dot usable"></i>Usable now ' + use + "</span>" + (hold ? '<span class="sbar-key"><i class="sbar-dot hold"></i>On hold ' + hold + "</span>" : "") +
+        '<span class="sbar-key"><i class="sbar-dot locked"></i>Locked (unpaid) ' + lock + "</span></div></div>";
+  }
+  function pkgPt(p, list) {
+    var cur = p.pt && !(p.membership && p.membership.premium && p.pt.premium);
+    if (!cur && !p.nextPt && !list.some(function (x) { return x.cat === "pt"; })) return '<div class="state">No PT package yet.</div>';
+    return (cur ? sessionBar(p) + ptSection(p) : '<p class="muted">No PT running.</p>') + nextPtSection(p) + pastList(p, list, "pt");
+  }
+  function pkgPremium(p, list) {
+    var m = p.membership;
+    if (!(m && m.premium)) return '<div class="state">No Premium PT package.</div>' + pastList(p, list, "premium");
+    return '<p class="hint">One package: the membership is included. Payments stay per line.</p>' + memberDetail(p, "Membership line · payment") +
+      (p.pt && p.pt.premium ? sessionBar(p) + ptSection(p) : "") + pastList(p, list, "premium");
+  }
+  function pkgMembership(p, list) {
+    if (p.membership.premium) return '<p class="muted">The running membership is part of the Premium PT package. See Premium PT.</p>' + nextMem(p) + pastList(p, list, "membership");
+    return memberDetail(p, "Membership payment") + nextMem(p) + pastList(p, list, "membership") + renewRow(p);
+  }
+  function nextMem(p) {
+    return (p.nextMembership ? '<section class="corp-sec" data-next-mem><h4 class="sec-title">Next membership (renewed in advance)</h4><dl class="kv kv-wide">' +
+        kv("Package", p.nextMembership.package) + kv("Starts", App.fmtDate(p.nextMembership.start)) + kv("Ends", App.fmtDate(p.nextMembership.end)) +
+        kv("Sales rep", App.userName(p.nextMembership.salesRepUserId)) + kv("Final price", App.fmtMoney(p.nextMembership.finalPrice)) + "</dl></section>" : "") +
+      (p.nextMembership && p.nextMembership.branchId && p.nextMembership.branchId !== p.homeBranchId ? '<p class="hint" data-home-move>Home branch moves to ' + esc(App.branchName(p.nextMembership.branchId)) + " on " + esc(App.fmtDate(p.nextMembership.start)) + " (with the owner).</p>" : "");
+  }
+  function corpSection(p) {
+    var m = p.membership, paid = m.saleType === "Paid", fob = p.keyFob && App.byId(D.keyFobs.map(function (k) { return Object.assign({ id: k.no }, k); }), p.keyFob);
     var stock = D.keyFobs.filter(function (k) { return k.branchId === p.homeBranchId && k.status === "In stock"; });
     var fobHtml;
     if (!paid) fobHtml = '<span class="muted">No key fob · trial memberships don\'t get one</span>';
@@ -853,6 +972,14 @@
       '<div class="stack fob-actions"><button class="btn btn-sm" data-pd="fobReturn">Return</button><button class="btn btn-sm" data-pd="fobLost">Lost</button>' +
       '<button class="btn btn-sm" data-pd="fobReplace">' + icon("swap") + "Replace</button></div>";
     else fobHtml = '<span class="badge badge-warning">Key fob pending</span> <button class="btn btn-sm" data-pd="fobAssign"' + (stock.length ? "" : " disabled") + ">Assign from stock</button>";
+    return '<section class="corp-sec" data-corp><dl class="kv kv-wide">' +
+        "<dt>FF ID</dt><dd>" + (p.ffId ? esc(p.ffId) : paid ? '<span class="badge badge-warning">FF ID pending</span>' + (App.access.pendingActions(p, "addFf") ? ' <button class="link-btn" data-pd="addFf">Add FF ID</button>' : "") : "Not set yet") + "</dd>" +
+        "<dt>Key fob</dt><dd>" + fobHtml + "</dd>" +
+        (paid ? kv("Fob stock", App.branchName(p.homeBranchId) + ": " + stock.length + " in stock") : "") + "</dl></section>" +
+      '<p class="hint">FF ID and key fob come from the corporate software. They stay the same on renewal.</p>';
+  }
+  function memberDetail(p, payTitle) {
+    var m = p.membership, ms = App.membershipStatus(m);
     return '<div class="next-step ' + ms.cls + ' mb-3"><strong>' + esc(ms.text) + "</strong> · " +
         (ms.left < 0 ? "ended " + esc(App.fmtDate(m.end)) : ms.left + (ms.left === 1 ? " day" : " days") + " left") + "</div>" +
       '<dl class="kv kv-wide">' + kv("Package", m.package) + "<dt>Sale type</dt><dd><span class=\"badge badge-info\">" + esc(m.saleType) + "</span></dd>" +
@@ -864,20 +991,8 @@
           var b = f.status === "Issued" ? "badge-success" : f.status === "Pending issue" ? "badge-warning" : "";
           return '<div>' + esc(f.name) + " × " + f.qty + ' <span class="badge ' + b + '">' + esc(f.status) + "</span></div>";
         }).join("") + "</dd>" : "") + "</dl>" +
-      // One combined section for the two IDs from the corporate software (FF ID + key fob).
-      '<section class="corp-sec" data-corp><h4 class="sec-title">' + esc(App.CORP_LABEL) + '</h4><dl class="kv kv-wide">' +
-        "<dt>FF ID</dt><dd>" + (p.ffId ? esc(p.ffId) : paid ? '<span class="badge badge-warning">FF ID pending</span>' + (App.access.pendingActions(p, "addFf") ? ' <button class="link-btn" data-pd="addFf">Add FF ID</button>' : "") : "Not set yet") + "</dd>" +
-        "<dt>Key fob</dt><dd>" + fobHtml + "</dd>" +
-        (paid ? kv("Fob stock", App.branchName(p.homeBranchId) + ": " + stock.length + " in stock") : "") + "</dl></section>" +
-      payOverview(p) +
-      paySection(p.pt ? "Membership payment" : "Payments", m, p) +
-      (p.pt ? ptSection(p) : "") + nextPtSection(p) +
-      (p.nextMembership ? '<section class="corp-sec" data-next-mem><h4 class="sec-title">Next membership (renewed in advance)</h4><dl class="kv kv-wide">' +
-        kv("Package", p.nextMembership.package) + kv("Starts", App.fmtDate(p.nextMembership.start)) + kv("Ends", App.fmtDate(p.nextMembership.end)) +
-        kv("Sales rep", App.userName(p.nextMembership.salesRepUserId)) + kv("Final price", App.fmtMoney(p.nextMembership.finalPrice)) + "</dl></section>" : "") +
-      (p.nextMembership && p.nextMembership.branchId && p.nextMembership.branchId !== p.homeBranchId ? '<p class="hint" data-home-move>Home branch moves to ' + esc(App.branchName(p.nextMembership.branchId)) + " on " + esc(App.fmtDate(p.nextMembership.start)) + " (with the owner).</p>" : "") +
-      '<p class="hint" data-transfer-later>Moving a running membership or PT to another branch comes later as the Add-on "Transfer".</p>' +
-      (App.Renew.can(p) ? '<div class="stack mt-3"><button class="btn btn-primary" data-pd="renew">' + icon("refresh") + esc(App.Renew.label(p)) + '</button><span class="hint">Starts ' + esc(App.fmtIsoDate(App.Renew.startIso(p))) + ". FF ID and key fob stay the same.</span></div>" : "");
+      paySection(payTitle, m, p) +
+      '<p class="hint" data-transfer-later>Moving a running membership or PT to another branch comes later as the Add-on "Transfer".</p>';
   }
   // #137 I: membership and PT payments are shown apart; the top line never says "Paid in full" while the PT line is due.
   function payOverview(p) {
@@ -1001,8 +1116,9 @@
 
   // ---------- events ----------
   function onClick(e) {
-    var t = e.target.closest("[data-pd],[data-tab-k],[data-tl-filter],[data-tl-role],[data-mode]"); if (!t || t.disabled) return;
+    var t = e.target.closest("[data-pd],[data-tab-k],[data-pkg-k],[data-tl-filter],[data-tl-role],[data-mode]"); if (!t || t.disabled) return;
     var p = P();
+    if (t.dataset.pkgK) { S.pkg = t.dataset.pkgK; render(); var np = drawer.querySelector('[data-pkg-k="' + S.pkg + '"]'); if (np) np.focus(); return; }
     if (t.dataset.tabK) { S.tab = t.dataset.tabK; S.editing = false; render(); var nt = drawer.querySelector('[data-tab-k="' + S.tab + '"]'); if (nt) nt.focus(); return; }
     if (t.dataset.tlFilter) { S.filter = t.dataset.tlFilter; render(); return; }
     if (t.dataset.tlRole !== undefined) { S.role = t.dataset.tlRole; render(); return; }

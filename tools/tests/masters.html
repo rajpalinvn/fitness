@@ -246,16 +246,17 @@ load(PK, function () {
                 ok("fob deposit recorded", f.deposit && f.deposit.amount === 1200 && /deposit ₹1,200 collected/.test(f.history[f.history.length - 1].text));
                 ok("towel stock down by one", D().itemStock.filter(function (x) { return x.itemId === "it4" && x.branchId === "b1"; })[0].qty === 39);
                 click(q('#sellMode [data-cv="done"]'));
+                click(q('[data-pkg-k="membership"]'));
                 ok("membership tab shows free items", /Pending issue/.test(text(".pd-scroll")) && /Issued/.test(text(".pd-scroll")));
               });
               step("replace fob: lost = new deposit, damaged = moved", function () {
-                W().App.openProfile("p7", { state: "normal", tab: "membership" }); click(q('[data-pd="fobReplace"]'));
+                W().App.openProfile("p7", { state: "normal", tab: "membership", pkg: "corp" }); click(q('[data-pd="fobReplace"]'));
                 ok("replace modal explains deposit rule", /forfeited/.test(text("#fobModal")) && /moves to the new fob/.test(text("#fobModal")));
                 click(q("#fobModal [data-save]"));
                 var old = D().keyFobs.filter(function (k) { return k.no === "KF-S31-0012"; })[0], nf = D().keyFobs.filter(function (k) { return k.personId === "p7"; })[0];
                 ok("old lost fob deposit forfeited", old.status === "Lost" && old.deposit.forfeited === true);
                 ok("new fob has a NEW deposit", nf && nf.deposit && nf.deposit !== old.deposit && /new sale line/.test(nf.history[nf.history.length - 1].text));
-                D().keyFobs.push({ no: "KF-S31-0099", branchId: "b1", status: "In stock", personId: null, deposit: null, history: [] }); W().App.openProfile("p7", { state: "normal", tab: "membership" });
+                D().keyFobs.push({ no: "KF-S31-0099", branchId: "b1", status: "In stock", personId: null, deposit: null, history: [] }); W().App.openProfile("p7", { state: "normal", tab: "membership", pkg: "corp" });
                 click(q('[data-pd="fobReplace"]')); click(q('#fobModal [data-why="Returned"]')); var d0 = nf.deposit; click(q("#fobModal [data-save]"));
                 var nf2 = D().keyFobs.filter(function (k) { return k.personId === "p7"; })[0];
                 ok("damaged/returned: deposit moves", nf2.deposit === d0 && nf.deposit === null && /deposit moved/.test(nf2.history[nf2.history.length - 1].text));

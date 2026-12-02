@@ -246,9 +246,9 @@ part(function (done) {
     });
     step("I: badges max 3, whole rupees, payments apart", function () {
       openP("p7"); ok("client badges <= 3, no Client + Active + Membership active", qa(".pd-badges .badge").length <= 3);
-      openP("p24", "membership");
+      A().openProfile("p24", { state: "normal", tab: "membership", pkg: "pt" });
       ok("per session in whole rupees (no ₹916.667)", !/\.\d{2,}/.test(text("#profileDrawer [data-pay-sec]")) && /Per session\s*₹917/.test(text("#profileDrawer")), text("#profileDrawer").match(/Per session[^\n]*\n?[^\n]*/));
-      ok("membership + PT payments apart, never 'Paid in full' overall while PT is due", /Membership\s*paid in full\s*·\s*PT\s*₹11,000 due/.test(text("[data-pay-overview]")) && /Membership payment/i.test(text("#profileDrawer")) && /PT payment/i.test(text("#profileDrawer")), text("[data-pay-overview]"));
+      ok("membership + PT payments apart, never 'Paid in full' overall while PT is due", /PT payment/i.test(text("#profileDrawer")) && (click(q('[data-pkg-k="all"]')), /Membership\s*paid in full\s*·\s*PT\s*₹11,000 due/.test(text("[data-pay-overview]"))), text("[data-pay-overview]"));
       var dg = Dc().createElement("button"); dg.className = "btn btn-danger"; Dc().body.appendChild(dg);
       ok("danger button keeps its colour (rule present for :hover)", Array.prototype.some.call(Dc().styleSheets, function (s) { try { return Array.prototype.some.call(s.cssRules, function (r) { return /\.btn-danger:hover/.test(r.selectorText || ""); }); } catch (e) { return false; } }));
       dg.remove();

@@ -99,7 +99,7 @@ part(function (done) {
     click(q('#sellMode [data-cv="next"]')); click(q('#sellMode [data-cv="finish"]'));
     ok("sold: home branch + owner unchanged until the start day", p.homeBranchId === home && p.ownerUserId === owner && p.nextMembership.branchId === "b2" && p.nextMembership.moveOwnerTo === "u2");
     A().closeAll(); A().closeAll();
-    openP("p19", "membership"); ok("Membership tab: 'Home branch moves to Sec 65 on …' + Transfer comes later", /Home branch moves to Sec 65/.test(text("#profileDrawer")) && /Add-on "Transfer"/.test(text("#profileDrawer")));
+    A().openProfile("p19", { state: "normal", tab: "membership", pkg: "membership" }); ok("Membership tab: 'Home branch moves to Sec 65 on …' + Transfer comes later", /Home branch moves to Sec 65/.test(text("#profileDrawer")) && /Add-on "Transfer"/.test(text("#profileDrawer")));
     A().closeAll();
     p.nextMembership.start = new Date(Date.now() - 864e5).toISOString(); A().rollMemberships();
     ok("start day: membership runs, home branch + owner moved (events)", p.homeBranchId === "b2" && p.branchId === "b2" && p.ownerUserId === "u2" && A().Event.of("p19", "HomeBranchChanged").length === 1);

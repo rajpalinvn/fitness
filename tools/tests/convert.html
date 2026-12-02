@@ -173,6 +173,7 @@ load(LEADS, function () {
       ok("Done returns to the profile (mode closed, drawer open)", !M() && q("#profileDrawer").classList.contains("open") && !q("#profileDrawer").classList.contains("mode-wide"));
       ok("drawer shows Client + Active on Membership tab", /Client/.test(text(".pd-left")) && /Active/.test(text(".pd-left")) && q(".pd-tabs .tab.active").dataset.tabK === "membership");
       ok("NEXT STEP lists Payment due (no FF ID pending)", !/FF ID pending/.test(text(".next-step")) && /Payment due · ₹6,600/.test(text(".next-step")));
+      click(q('[data-pkg-k="membership"]'));
       ok("Membership tab: Payments section", /Balance due/.test(text("[data-pay-sec]")) && /S31-000124/.test(text("[data-pay-sec]")) && /UPI ₹6,200 \(UPI-99887766\)/.test(text("[data-pay-sec]")));
       ok("closed follow-up struck in timeline", (click(q('[data-tab-k="timeline"]')), /System closed \d+ follow-ups?\s+because client converted/.test(text(".pd-scroll"))));
     });
@@ -211,7 +212,7 @@ load(LEADS, function () {
       ok("one receipt, both lines paid in full", p.membership.payment.paid === 8000 && p.pt.payment.paid === 19800 && W().App.payBalance(p.pt.payment) === 0 && p.pt.payment.receipts[0].no === p.membership.payment.receipts[0].no);
       click(q('#sellMode [data-cv="done"]'));
       ok("profile: Key fob pending only; PT section 12 of 12", /Key fob pending/.test(text(".next-step")) && !/FF ID pending/.test(text(".next-step")));
-      click(q('[data-tab-k="membership"]')); ok("Membership tab shows the PT (included) section", /PT \(included\)/i.test(text(".pd-scroll")) && /Sessions unlocked 12 of 12/.test(text(".pd-scroll")));
+      click(q('[data-tab-k="membership"]')); click(q('[data-pkg-k="premium"]')); ok("Membership tab shows the PT (included) section", /PT \(included\)/i.test(text(".pd-scroll")) && /Sessions unlocked 12 of 12/.test(text(".pd-scroll")));
     });
 
     step("Ishaan / Ananya: trials are not in Convert", function () {

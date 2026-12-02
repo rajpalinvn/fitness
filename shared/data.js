@@ -270,7 +270,7 @@
     { id: "p7", kind: "Client", name: "Vivaan Joshi", cc: "+91", mobile: "90000 01240", email: "vivaan.joshi@example.com",
       gender: "Male", birthDate: "1990-02-08", ffId: "FF-19877", source: "Referral", temperature: "Hot", stage: "Converted",
       inquiryType: "Walk-in", campaign: null, ownerUserId: "u6", branchId: "b1", remarks: null, externalId: null,
-      createdAt: day(-120), lastActivityAt: day(-7), clientNo: "CL-1001", homeBranchId: "b1", joinedAt: day(-100),
+      createdAt: day(-480), lastActivityAt: day(-7), clientNo: "CL-1001", homeBranchId: "b1", joinedAt: day(-465),
       keyFob: "KF-S31-0012", photo: null,
       membership: { packageId: "pk7", package: "Annual Membership", saleType: "Paid", start: day(-100), end: day(264), price: 24000, discount: 2400, discountReason: "Referral offer", finalPrice: 21600, salesRepUserId: "u6" },
       note: "EDGE: paid member with key fob" },
@@ -538,6 +538,15 @@
   // #130 assessments: Vivaan (Sec 31) had Assessment #1 95 days ago, no sale -> "Re-assess due" (setting 90 days).
   P("p7").trials = (P("p7").trials || []).concat([{ id: "tr20", type: "PT", kind: "free", packageId: "pk19", package: "PT Trial Session", from: day(-95), to: day(-95), price: 0, paid: 0,
     branchId: "b1", bookedByUserId: "u4", bookedAt: day(-96), comment: "PT assessment · strength", trainerUserId: "u8", approverUserId: null, approval: "Not needed", endedFollowUpId: null }]);
+  // #138 C: package history for the Packages tab (Vivaan: 1 active + 2 past memberships + 1 past PT).
+  P("p7").pastMemberships = [
+    { packageId: "pk6", package: "Half-Yearly Membership", saleType: "Paid", start: day(-465), end: day(-283), price: 14000, discount: 0, finalPrice: 14000, salesRepUserId: "u6",
+      payment: pay(14000, null, [rc("S31-000031", day(-465), "u6", [["UPI", 14000, "UPI-31000031"]])]) },
+    { packageId: "pk5", package: "Quarterly Membership", saleType: "Paid", start: day(-190), end: day(-101), price: 8000, discount: 0, finalPrice: 8000, salesRepUserId: "u6",
+      payment: pay(8000, null, [rc("S31-000064", day(-190), "u6", [["Cash", 8000, null]])]) }];
+  P("p7").pastPts = [
+    { packageId: "pk9", package: "PT 12 Sessions", price: 12000, discount: 0, finalPrice: 12000, sessions: 12, start: day(-300), end: day(-210), trainerUserId: "u8",
+      payment: pay(12000, null, [rc("S31-000047", day(-300), "u6", [["UPI", 12000, "UPI-31000047"]])]) }];
   P("p24").pt = { packageId: "pk10", package: "PT 24 Sessions", price: 22000, discount: 0, finalPrice: 22000, sessions: 24, start: day(-40), end: day(140),
     salesRepUserId: "u13", trainerUserId: "u13", soldByUserId: "u11", quoteId: "q4", payment: pay(22000, dd(10), [rc("GC-000028", day(-40), "u11", [["UPI", 11000, "UPI-40012003"]])]) };
   // #136: Zoya's Assessment #1 (PT trial with Sanjay, booked by Meera) -> quote q4 -> billed = Converted.

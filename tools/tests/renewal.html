@@ -66,7 +66,7 @@ load(CL, function () {
       ok("NEXT STEP = most urgent package: 'Membership renews in 12 days'", /Membership renews in 12 days/.test(text(".next-step")));
       A().openProfile("p40", { state: "normal" });
       ok("Nikhil: 'PT on hold' badge, NEXT STEP 'Renew membership to continue PT'", /PT on hold/.test(text('[data-pkg-status="PT"]')) && /Renew membership to continue PT/.test(text(".next-step")) && /12 of 12 unlocked/.test(text(".next-step")));
-      click(q('[data-tab-k="membership"]'));
+      click(q('[data-tab-k="membership"]')); click(q('[data-pkg-k="pt"]'));
       ok("Membership tab: unlocked 12 of 12, usable now 0", /Sessions unlocked 12 of 12/.test(text("[data-pt-unlocked]")) && /^0/.test(text("[data-pt-usable]").trim()));
       ok("no bad text", !badText(), badText());
       A().closeProfile();

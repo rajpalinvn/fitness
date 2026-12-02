@@ -1,0 +1,122 @@
+<!doctype html>
+<html><head><meta charset="utf-8"></head><body><pre id="out">running</pre>
+<iframe id="f" style="width:1280px;height:900px"></iframe>
+<script>
+// Part 9 (#138): Clients list fits (no horizontal scroll) · client card FF ID + key fob · Packages tab with sub-tabs · Staff role tag · no-owner Owner row.
+var ROOT = "../../", CL = ROOT + "features/clients/index.html", STAFF = ROOT + "features/settings/branches.html?tab=staff";
+var ROOT = "../../", CL = ROOT + "features/clients/index.html", FUS = ROOT + "features/settings/followups.html",
+  STAFF = ROOT + "features/settings/branches.html?tab=staff", FUPAGE = ROOT + "features/followups/index.html", SET = ROOT + "features/settings/index.html";
+var out = [], fr = document.getElementById("f");
+function ok(name, cond, extra) { out.push((cond ? "PASS " : "FAIL ") + name + (extra != null && !cond ? "  [" + extra + "]" : "")); }
+function load(url, cb) { fr.onload = function () { fr.onload = null; setTimeout(cb, 900); }; fr.src = url; }
+function W() { return fr.contentWindow; } function Dc() { return W().document; } function A() { return W().App; } function D() { return W().DUMMY; }
+function q(s) { return Dc().querySelector(s); } function qa(s) { return Dc().querySelectorAll(s); }
+function click(el) { if (!el) throw new Error("missing element"); el.dispatchEvent(new (W().MouseEvent)("click", { bubbles: true })); }
+function text(s) { var e = q(s); return e ? e.innerText : ""; }
+function setVal(s, v) { var e = typeof s === "string" ? q(s) : s; if (!e) throw new Error("missing " + s); e.value = v; e.dispatchEvent(new (W().Event)("input", { bubbles: true })); e.dispatchEvent(new (W().Event)("change", { bubbles: true })); }
+function step(name, fn) { try { fn(); } catch (e) { ok(name + " (threw)", false, e.message); } }
+function badText() { return /\bnull\b|\bundefined\b|Jan 0001|\[object Object\]|NaN|Invalid Date/.exec(Dc().body.innerText); }
+function role(r) { A().setRole(r); }
+function openP(id, tab) { A().openProfile(id, { state: "normal", tab: tab }); }
+function person(id) { return A().byId(D().people, id); }
+function fu(id) { return A().byId(D().followUps, id); }
+function chip(root, t) { return Array.prototype.find.call(root.querySelectorAll(".chip"), function (c) { return c.textContent.trim() === t; }); }
+function modalOpen(id) { var m = Dc().getElementById(id); return !!m && m.classList.contains("open"); }
+function iso(n) { var d = new Date(); d.setDate(d.getDate() + n); return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
+function tl(pid, rx) { return D().timeline.some(function (x) { return x.personId === pid && rx.test(x.text); }); }
+var parts = [];
+function part(fn) { parts.push(fn); }
+function runParts(i) { if (i >= parts.length) { document.getElementById("out").textContent = out.join("\n"); return; } parts[i](function () { runParts(i + 1); }); }
+
+// ---------- A. Clients list ----------
+part(function (done) {
+  load(CL, function () {
+    step("A: list fits, cells", function () {
+      var wrap = q(".table-wrap");
+      ok("1280: no horizontal scroll", wrap.scrollWidth <= wrap.clientWidth + 1, wrap.scrollWidth + " > " + wrap.clientWidth + " · " + Array.prototype.map.call(q("#rows tr").children, function (c) { return c.offsetWidth; }).join());
+      ok("no Branch column; 'Sales rep · branch' header", !q("#clientTable .col-branch") && /Sales rep · branch/.test(text("#clientTable thead")));
+      ok("Ends on: no badge, date + days left", !q("#rows .col-next .badge") && /days? left|ago|today/.test(text("#rows .col-next")));
+      ok("Membership column carries the status badge", Array.prototype.every.call(qa("#rows tr[data-id]"), function (r) { return r.children[2].querySelector(".badge"); }));
+      ok("Pending: max 2 chips per row", Array.prototype.every.call(qa("#rows [data-pending]"), function (c) { return c.querySelectorAll(".badge:not(.pend-more)").length <= 2; }));
+      ok("rep cell has the branch as the 2nd line", /\(SE\)\s*\n?\s*Sec/.test(text('#rows tr[data-id="p7"] [data-rep]')), text('#rows tr[data-id="p7"] [data-rep]'));
+      ok("actions: Call + WhatsApp icons + one main button (max 3)", Array.prototype.every.call(qa("#rows .row-actions"), function (r) { return r.querySelectorAll(".btn").length === 3 && r.querySelectorAll(".row-main").length === 1; }));
+      ok("main button keeps a tooltip", Array.prototype.every.call(qa("#rows .row-main"), function (b) { return !!b.title; }));
+      var p = person("p7"); var extra = [{ k: "goFob", t: "Key fob pending" }, { k: "issue", t: "Pending issue" }, { k: "addFf", t: "FF ID pending" }];
+      var keep = A().profilePending; A().profilePending = function (x) { return x.id === "p7" ? extra : keep(x); };
+      Dc().dispatchEvent(new (W().CustomEvent)("mock:data"));
+      ok("+N chip with the rest in its tooltip", text('#rows tr[data-id="p7"] [data-pend-more]') === "+1" && /FF ID pending/.test(q('#rows tr[data-id="p7"] [data-pend-more]').title));
+      A().profilePending = keep; Dc().dispatchEvent(new (W().CustomEvent)("mock:data"));
+      ok("no bad text", !badText(), badText());
+    });
+    fr.style.width = "1024px";
+    setTimeout(function () {
+      step("A: 1024", function () {
+        var wrap = q(".table-wrap");
+        ok("1024: no horizontal scroll", wrap.scrollWidth <= wrap.clientWidth + 1, wrap.scrollWidth + " > " + wrap.clientWidth);
+        var b = q("#rows .row-main"), lab = b.querySelector(".row-main-label");
+        ok("1024: main button is an icon (label hidden, tooltip kept)", W().getComputedStyle(lab).display === "none" && !!b.title);
+        var cell = q("#rows tr td:last-child"), r = cell.getBoundingClientRect(), wr = wrap.getBoundingClientRect();
+        ok("1024: nothing cut at the right edge", r.right <= wr.right + 1);
+      });
+      fr.style.width = "1280px";
+      done();
+    }, 500);
+  });
+});
+
+// ---------- B/C. Client card + Packages ----------
+part(function (done) {
+  step("B: client card FF ID + key fob", function () {
+    openP("p7");
+    ok("FF ID + key fob with status under the mobile line", /FF ID\s*FF-19877/.test(text("[data-card-corp]")) && /Key fob\s*KF-S31-0012\s*Assigned/.test(text("[data-card-corp]")), text("[data-card-corp]"));
+    openP("p1"); ok("lead card has no FF ID / key fob line", !q("[data-card-corp]"));
+  });
+  step("C: Packages tab + sub-tabs", function () {
+    openP("p7", "membership");
+    ok("tab renamed to Packages", /Packages/.test(text(".pd-tabs")) && !/Membership/.test(text(".pd-tabs")));
+    ok("sub-tabs All · Membership · PT · Premium PT · Corporate entry", Array.prototype.map.call(qa("[data-pkg-k]"), function (b) { return b.dataset.pkgK; }).join() === "all,membership,pt,premium,corp");
+    ok("All: running first, then past; each with payment status", qa("[data-pkg-card]")[0].dataset.pkgCard === "membership-running" && qa("[data-pkg-card]").length === 4 &&
+      Array.prototype.every.call(qa("[data-pkg-card]"), function (c) { return /Payment/.test(c.innerText) && c.querySelector(".pkg-card-pay .badge"); }));
+    click(q('[data-pkg-k="membership"]'));
+    ok("Membership head: '1 active · 2 past'", /Membership\s*1 active · 2 past/.test(text("[data-pkg-head]")), text("[data-pkg-head]"));
+    ok("membership payment section on its own", !!q("[data-pay-sec]") && /Membership payment/i.test(text("[data-pay-sec]")));
+    click(q('[data-pkg-k="pt"]'));
+    ok("PT head: '1 past' (Vivaan has no PT running)", /PT\s*1 past/.test(text("[data-pkg-head]")), text("[data-pkg-head]"));
+    click(q('[data-pkg-k="corp"]'));
+    ok("Corporate entry: FF ID + key fob + fob actions", /FF-19877/.test(text("[data-corp]")) && !!q('[data-pd="fobReplace"]'));
+    openP("p24", "membership"); click(q('[data-pkg-k="pt"]'));
+    ok("PT head: '1 active'", /PT\s*1 active/.test(text("[data-pkg-head]")), text("[data-pkg-head]"));
+    ok("session bar: '12 of 24 unlocked', Usable now + Locked (unpaid)", /12 of 24 unlocked/.test(text("[data-pt-bar]")) && /Usable now 12/.test(text("[data-pt-bar]")) && /Locked \(unpaid\) 12/.test(text("[data-pt-bar]")), text("[data-pt-bar]"));
+    ok("PT payment separate from membership payment", /PT payment/i.test(text("[data-pay-sec]")) && !/Membership payment/i.test(text("[data-pkg-panel]")));
+    openP("p50", "membership"); click(q('[data-pkg-k="premium"]'));
+    ok("Premium PT: one package, membership line + PT line payments", /Premium PT\s*1 active/.test(text("[data-pkg-head]")) && qa("[data-pay-sec]").length === 2, text("[data-pkg-head]"));
+    ok("no bad text", !badText(), badText());
+    A().closeProfile();
+  });
+  done();
+});
+
+// ---------- D. Staff role tag + no-owner Owner row ----------
+part(function (done) {
+  step("D: no-owner lead Owner row", function () {
+    openP("p36", "details");
+    ok("Owner row doesn't repeat 'Unassigned · Released'", !/Unassigned · Released/.test(text(".pd-kv")) && /No owner/.test(text(".pd-kv")), text(".pd-kv").slice(0, 200));
+    A().closeProfile();
+  });
+  load(STAFF, function () {
+    step("D: staff role column", function () {
+      var tags = qa("[data-role-tag]");
+      ok("role column = short tag with the full name in a tooltip", tags.length > 5 && Array.prototype.every.call(tags, function (t) { return t.textContent.length <= 4 && t.title.length >= t.textContent.length && !!t.title; }) &&
+        Array.prototype.some.call(tags, function (t) { return t.textContent === "SE" && t.title === "Sales Executive"; }), Array.prototype.map.call(tags, function (t) { return t.textContent + "/" + t.title; }).join());
+    });
+    done();
+  });
+});
+
+load(CL, function () {
+  ["mock.perms", "mock.branch", "mock.settings", "mock.fuConfig"].forEach(function (k) { W().sessionStorage.removeItem(k); });
+  W().sessionStorage.setItem("mock.role", "CEO"); W().sessionStorage.setItem("mock.branch", "all");
+  runParts(0);
+});
+</script>
+</body></html>
