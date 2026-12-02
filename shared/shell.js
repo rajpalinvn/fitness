@@ -553,3 +553,22 @@
   setInterval(App.Bell.refresh, App.Bell.REFRESH_MS);
   window.addEventListener("focus", App.Bell.refresh);
 })();
+
+// #139: every dropdown uses the same custom look. Any native <select> added to the page is enhanced automatically
+// (pages may still call App.enhanceSelect themselves; it is idempotent). Opt out only with data-native (none today).
+(function () {
+  var pending = false;
+  function sweep() {
+    pending = false;
+    Array.prototype.forEach.call(document.querySelectorAll("select:not([data-native])"), function (s) { if (!s._dd && s.parentNode) App.enhanceSelect(s); });
+  }
+  function soon() { if (!pending) { pending = true; setTimeout(sweep, 0); } }
+  document.addEventListener("DOMContentLoaded", function () {
+    soon();
+    new MutationObserver(function (list) {
+      for (var i = 0; i < list.length; i++) for (var j = 0; j < list[i].addedNodes.length; j++) {
+        var n = list[i].addedNodes[j]; if (n.nodeType === 1 && (n.tagName === "SELECT" || n.querySelector("select"))) { soon(); return; }
+      }
+    }).observe(document.body, { childList: true, subtree: true });
+  });
+})();

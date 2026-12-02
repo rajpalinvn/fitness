@@ -73,7 +73,7 @@ part(function (done) {
   });
   step("C: Packages tab + sub-tabs", function () {
     openP("p7", "membership");
-    ok("tab renamed to Packages", /Packages/.test(text(".pd-tabs")) && !/Membership/.test(text(".pd-tabs")));
+    ok("tab label Plans (#139)", /Plans/.test(text(".pd-tabs")) && !/Membership/.test(text(".pd-tabs")));
     ok("sub-tabs All · Membership · PT · Premium PT · Corporate entry", Array.prototype.map.call(qa("[data-pkg-k]"), function (b) { return b.dataset.pkgK; }).join() === "all,membership,pt,premium,corp");
     ok("All: running first, then past; each with payment status", qa("[data-pkg-card]")[0].dataset.pkgCard === "membership-running" && qa("[data-pkg-card]").length === 4 &&
       Array.prototype.every.call(qa("[data-pkg-card]"), function (c) { return /Payment/.test(c.innerText) && c.querySelector(".pkg-card-pay .badge"); }));

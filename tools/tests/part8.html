@@ -129,8 +129,8 @@ part(function (done) {
       A().Followup.openOutcome("f12"); click(q('#fuOutcomeModal [data-talk="yes"]'));
       ok("a Call does not", !chip(q("#fuOutcomeModal"), "Will pay on date"));
       click(chip(q("#fuOutcomeModal"), "Not interested"));
-      ok("client Not interested -> Next (optional)", !!q("#fuOutcomeModal [data-next]") && /optional/.test(text("#fuOutcomeModal [data-next] label")));
-      setVal("#fuONote", "Happy with the gym, no PT"); setVal("#fuNDate", ""); click(q("#fuOutcomeModal [data-save]"));
+      ok("client Not interested -> Next: 'Set a next follow-up' unticked (#139)", !!q("#fuSetNext") && !q("#fuSetNext").checked && !q("#fuOutcomeModal [data-next]") && !q("[data-nonext]"));
+      setVal("#fuONote", "Happy with the gym, no PT"); click(q("#fuOutcomeModal [data-save]"));
       ok("client saved without a next", fu("f12").status === "Done" && !fu("f12").nextId && !modalOpen("fuOutcomeModal"));
     });
     step("C: Cancel needs a reason; Close by a manager on someone else's", function () {

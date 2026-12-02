@@ -966,3 +966,11 @@ shows a status count ("Membership 1 active · 2 past"); All = one card per packa
 PT sessions as a bar Usable now / On hold / Locked (unpaid) with "12 of 24 unlocked" and room for "Used" when attendance comes;
 payments stay per package. (D) Staff list role column = short tag (SE, CM …) with the full role name as a tooltip; on a no-owner
 lead the Owner row says "No owner · see the box above" instead of repeating "Unassigned · Released".
+
+### 139 · Plans label, "Set a next follow-up" checkbox, custom dropdowns everywhere (2026-12-02)
+(1) Client profile tab label "Plans" (key stays `membership`); sub-tab "Corporate". (2) Log outcome, Next / Reschedule
+outcomes: checkbox "Set a next follow-up". Owner of an open lead: ticked by default; unticking needs a reason chip (Client will
+call back / Waiting for client / Other + text) and shows "This lead will show in Today 'No follow-up set' and is released after
+7 days with no follow-up." Non-owner assignee and clients: unticked by default, no reason asked. Owner who already holds their
+own open follow-up: the step is skipped. Saved as `noNextReason`; timeline "… · no next follow-up · reason: …". (3) Every
+`<select>` is enhanced to the custom dropdown automatically (shell.js observer); `data-native` opts out (unused).

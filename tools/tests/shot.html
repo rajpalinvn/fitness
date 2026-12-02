@@ -21,7 +21,8 @@ f.onload = function () { setTimeout(function () {
   // #136: Tanvi's Assessment #1 timeline after Meera sends the quote (trial started -> quote sent)
   else if (tab === "qflow") setTimeout(function () { W.App.QuoteUI.create(id); var s = d.querySelector("#qPkg"); s.value = "pk23"; s.dispatchEvent(new Event("change", { bubbles: true })); var t = d.querySelector("#qTrainer"); t.value = "u13"; t.dispatchEvent(new Event("change", { bubbles: true })); d.querySelector("#quoteModal [data-save]").click(); }, 100);
   // #137: Log outcome modal on the person's first open follow-up (step 2 = Yes picked + first chip)
-  else if (tab === "outcome" || tab === "outcome2") setTimeout(function () { var fu = W.DUMMY.followUps.filter(function (x) { return x.personId === id && x.status === "Open"; })[0]; W.App.Followup.openOutcome(fu.id);
+  else if (tab === "outcome" || tab === "outcome2" || tab === "outcome3") setTimeout(function () { var fu = W.DUMMY.followUps.filter(function (x) { return x.personId === id && x.status === "Open"; })[0]; W.App.Followup.openOutcome(fu.id);
+    if (tab === "outcome3") { d.querySelector('[data-talk="yes"]').click(); d.querySelector('#fuOutcomeModal [data-chip="outcome"][data-v="fo2"]').click(); d.querySelector("#fuSetNext").click(); var w = d.querySelector('#fuOutcomeModal [data-chip="nonext"][data-v="Waiting for client"]'); if (w) w.click(); }
     if (tab === "outcome2") { var y = d.querySelector('[data-talk="yes"]'); if (y) y.click(); var c = d.querySelector('#fuOutcomeModal [data-chip="outcome"][data-v="fo2"]'); if (c) c.click(); var n = d.querySelector("#fuONote"); if (n) n.value = "Busy at work, call next week"; } }, 100);
   else if (tab === "quicklead") setTimeout(function () { W.App.closeProfile(); W.App.QuickLead.open({ mobile: "90000 01234" }); d.querySelector('[data-ql="more"]').click(); }, 100);
   else if (tab) setTimeout(function () { d.querySelector('[data-tab-k="' + tab + '"]').click(); }, 100);

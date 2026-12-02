@@ -146,3 +146,10 @@ Overdue never closes anything. "Move date" does not exist: a new date only comes
 - Follow-ups page: loading, empty ("No open follow-ups" + hint to try Everyone), error + Retry (`?debug`).
 
 **Status:** Ready for review.
+
+## #139 · "Set a next follow-up" (Log outcome)
+| Field | Type | Required | Unique | Default | Notes |
+|---|---|---|---|---|---|
+| Set a next follow-up | checkbox | — | — | Ticked for the lead owner; unticked for a non-owner assignee and on clients | Only on Next / Reschedule outcomes. Hidden when the owner already holds their own open follow-up. Ticked = date required. |
+| Why no next follow-up? | chips | Yes, when the owner unticks | — | — | Client will call back / Waiting for client / Other (+ text, required). Warning: Today "No follow-up set" + released after 7 days. Saved as `noNextReason`. |
+

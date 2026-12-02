@@ -77,7 +77,7 @@ Saving adds "<name> updated <fields>" to the timeline.
 | Document type | select | Yes | No | ID proof | ID proof, Waiver/consent form, Medical form, Photo, Other (decision #28). |
 | File | file (placeholder) | Yes | No | — | Mockup adds "<type> (placeholder).pdf". |
 
-### Packages tab (clients, #138; was "Membership")
+### Plans tab (clients; label "Plans" #139, was "Packages" #138 / "Membership"; sub-tab "Corporate")
 Sub-tabs with counts: **All · Membership · PT · Premium PT · Corporate entry (FF ID & key fob)**. Under the sub-tabs a header shows the status count, e.g. "Membership 1 active · 2 past", "PT 1 active", "Corporate entry … 1 pending".
 - **All**: the "Payments · Membership … · PT …" line, then one card per package: running first, then next, then past. Each card: type, status badge (Active / Renewal due / Expired / Next / Ended), package, dates, payment status ("Paid in full" or "₹X due by …").
 - **Membership**: NEXT-STEP style status box, the details below, Membership payment, Next membership, Past cards, Renew button.

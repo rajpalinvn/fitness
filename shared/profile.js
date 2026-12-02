@@ -516,7 +516,7 @@
   function tabsFor(p) {
     var t = [{ k: "timeline", t: "Timeline" }, { k: "tasks", t: "Tasks", n: tasksOf(p).filter(function (x) { return x.status === "Open"; }).length },
       { k: "details", t: "Details" }, { k: "docs", t: "Docs", n: docsOf(p).length }];
-    if (isClient(p)) t.push({ k: "membership", t: "Packages" });   // #138 C: key stays "membership" (deep links)
+    if (isClient(p)) t.push({ k: "membership", t: "Plans" });   // #139 (was "Packages", #138 C): key stays "membership" (deep links)
     return t;
   }
   function right(p, ro) {
@@ -615,7 +615,8 @@
       return '<div class="tl2-head">' + who(e.by) + " " + esc(d.verb) + (d.verb === "couldn't call" ? "" : '<span class="tl-sep"> · </span><span class="badge ' + tone + '">' + esc(d.outcome) + "</span>") + "</div>" +
         '<div class="tl2-sub">' + esc(f.type) + " · " + esc(fuNoLine(f)) + "</div>" +
         (f.outcomeNote ? (d.reasonText ? '<div class="tl2-sub" data-reason>Reason: ' + esc(f.outcomeNote) + "</div>" : '<div class="tl-quote">' + esc(f.outcomeNote) + "</div>") : "") +
-        (d.next ? '<div class="tl2-next" data-next-kind="' + d.next.kind + '">' + icon(d.next.kind === "reschedule" ? "refresh" : "chevron-right", "ico-sm") + esc(d.next.text) + "</div>" : "");
+        (d.next ? '<div class="tl2-next" data-next-kind="' + d.next.kind + '">' + icon(d.next.kind === "reschedule" ? "refresh" : "chevron-right", "ico-sm") + esc(d.next.text) + "</div>" : "") +
+        (d.noNext ? '<div class="tl2-next" data-next-kind="none">' + icon("info", "ico-sm") + esc(d.noNext) + "</div>" : "");
     }
     if (e.change) {
       var c = e.change, u = App.byId(D.users, e.by);
@@ -873,7 +874,7 @@
     var o = { running: 0, next: 1, past: 2 };
     return out.sort(function (a, b) { return o[a.when] - o[b.when] || (a.cat === "pt") - (b.cat === "pt"); });
   }
-  var PKG_TABS = [["all", "All"], ["membership", "Membership"], ["pt", "PT"], ["premium", "Premium PT"], ["corp", "Corporate entry"]];
+  var PKG_TABS = [["all", "All"], ["membership", "Membership"], ["pt", "PT"], ["premium", "Premium PT"], ["corp", "Corporate"]];
   var WHEN_TXT = { running: "active", next: "next", past: "past" };
   function pkgCount(list, k) {
     var c = { running: 0, next: 0, past: 0 };
