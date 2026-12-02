@@ -121,9 +121,9 @@
   // ---------- rows ----------
   function endsCell(p) {
     var st = status(p), left = st.left, end = App.lastPackageEnd(p);
-    // #138 A: date + days left only; the status badge lives only in the Membership column.
-    var d = left < 0 ? (st.key === "ex" ? "ended " : "expired ") + (-left === 1 ? "1 day" : -left + " days") + " ago" : left === 0 ? "ends today" : left + (left === 1 ? " day" : " days") + " left";
-    return '<div class="when">' + esc(App.fmtDate(end)) + '</div><div class="cell-sub days-left' + (left < 0 ? " is-late" : left <= 15 ? " is-soon" : "") + '" data-days-left>' + esc(d) + "</div>" +
+    return '<div class="when">' + esc(App.fmtDate(end)) + "</div>" + (st.key === "ex" ? '<span class="badge">Ex-client · ended ' + (-left) + " days ago</span>" :
+      (st.key === "renewal" ? st.due.map(function (x) { return '<span class="badge badge-warning" data-renew="' + x.what + '">' + esc(x.label) + "</span>"; }).join(" ") :
+      '<span class="badge ' + st.badge + '">' + (left < 0 ? "Expired " + (-left === 1 ? "1 day" : -left + " days") + " ago" : left === 0 ? "Ends today" : left + (left === 1 ? " day" : " days") + " left") + "</span>")) +
       (p.pt && p.pt.end && p.membership && p.membership.end && p.pt.end !== p.membership.end ? '<div class="cell-sub">Membership ' + esc(App.fmtDate(p.membership.end)) + " · PT " + esc(App.fmtDate(p.pt.end)) + "</div>" : "");
   }
   function ptCell(p) {
@@ -141,13 +141,11 @@
   }
   function pendCell(p) {
     var items = App.profilePending(p); if (!items.length) return '<span class="muted">—</span>';
-    var labels = items.map(function (i) { return i.k === "pay" ? "Payment due" + (i.itemId === "pt" ? " · PT" : "") : i.t; });
-    var rest = labels.slice(2);   // #138 A: stacked, max 2, then "+N" (tooltip lists the rest)
-    return '<div class="pend-stack" data-pending>' + labels.slice(0, 2).map(function (l) { return '<span class="badge badge-warning">' + esc(l) + "</span>"; }).join("") +
-      (rest.length ? '<span class="badge pend-more" data-pend-more title="' + esc(rest.join(" · ")) + '" aria-label="' + rest.length + " more: " + esc(rest.join(", ")) + '">+' + rest.length + "</span>" : "") + "</div>";
-  }
-  function mainBtn(act, p, cls, ico, label, extra) {
-    return '<button class="btn btn-sm row-main ' + cls + '" data-act="' + act + '" data-id="' + p.id + '"' + extra + ' title="' + label + '" aria-label="' + label + " · " + esc(p.name) + '">' + App.icon(ico) + '<span class="row-main-label">' + label + "</span></button>";
+    // #140 N: all chips, one under another (no +N).
+    return '<div class="pend-stack" data-pending>' + items.map(function (i) {
+      var label = i.k === "pay" ? "Payment due" + (i.itemId === "pt" ? " · PT" : "") : i.t;
+      return '<span class="badge badge-warning">' + esc(label) + "</span>";
+    }).join("") + "</div>";
   }
   function row(p) {
     var st = status(p), b = balances(p);
@@ -155,25 +153,26 @@
       '<td class="sticky-1"><div class="stack"><span class="cell-title">' + esc(p.name) + "</span>" + (p.synced ? '<span class="badge badge-info" title="Synced from Meta">Meta</span>' : "") + "</div>" +
         '<div class="cell-sub">' + esc(p.cc + " " + p.mobile) + " · " + esc(p.clientNo) + "</div></td>" +
       '<td class="sticky-2 col-next">' + endsCell(p) + "</td>" +
-      "<td>" + esc(p.membership.package) + '<div class="stack">' + (st.key === "renewal" ? st.due.map(function (x) { return '<span class="badge badge-warning" data-renew="' + x.what + '">' + esc(x.label) + "</span>"; }).join("")
-        : '<span class="badge ' + st.badge + '">' + esc(st.text) + "</span>") + "</div></td>" +
+      "<td>" + esc(p.membership.package) + '<div><span class="badge ' + st.badge + '">' + esc(st.text) + "</span></div></td>" +
       "<td>" + ptCell(p) + "</td><td>" + balCell(p) + "</td><td>" + pendCell(p) + "</td>" +
-      '<td data-rep>' + esc(App.userName(p.membership.salesRepUserId)) + '<div class="cell-sub">' + esc(App.branchName(p.branchId)) + "</div></td>" +
-      '<td><div class="row-actions">' +
-        '<button class="btn btn-sm icon-btn" data-act="call" data-id="' + p.id + '" title="Call" aria-label="Call ' + esc(p.name) + '">' + App.icon("phone") + "</button>" +
-        '<button class="btn btn-sm icon-btn" data-act="wa" data-id="' + p.id + '" title="WhatsApp" aria-label="WhatsApp ' + esc(p.name) + '">' + App.icon("message") + "</button>" +
-        // #138 A: one main button; at 1024 it becomes an icon with a tooltip (label hidden by CSS, title kept).
-        (b.length ? mainBtn("pay", p, "btn-primary", "card", "Collect", ' data-what="' + b[0].what + '"')
-          : (st.key === "renewal" || st.key === "expired") && App.Renew.can(p) ? mainBtn("renew", p, "btn-primary", "refresh", "Renew", "")   // #129
-          : mainBtn("follow", p, "", "plus", "Follow-up", "")) +
+      "<td>" + esc(App.userName(p.membership.salesRepUserId)) + "</td>" +
+      '<td class="col-branch">' + esc(App.branchName(p.branchId)) + "</td>" +
+      // #140 N: Call + WhatsApp icons on one row, the main button under them.
+      '<td><div class="row-actions row-actions-2">' +
+        '<div class="ra-icons"><button class="btn btn-sm icon-btn" data-act="call" data-id="' + p.id + '" title="Call" aria-label="Call ' + esc(p.name) + '">' + App.icon("phone") + "</button>" +
+        '<button class="btn btn-sm icon-btn" data-act="wa" data-id="' + p.id + '" title="WhatsApp" aria-label="WhatsApp ' + esc(p.name) + '">' + App.icon("message") + "</button></div>" +
+        (b.length ? '<button class="btn btn-sm btn-primary" data-act="pay" data-id="' + p.id + '" data-what="' + b[0].what + '">Collect payment</button>'
+          : (st.key === "renewal" || st.key === "expired") && App.Renew.can(p) ? '<button class="btn btn-sm btn-primary" data-act="renew" data-id="' + p.id + '">' + App.icon("refresh") + "Renew</button>"   // #129
+          : '<button class="btn btn-sm" data-act="follow" data-id="' + p.id + '">' + App.icon("plus") + "Follow-up</button>") +
       "</div></td></tr>";
   }
 
   function render() {
     $("errorBanner").hidden = S.mode !== "error";
+    $("clientTable").classList.toggle("hide-branch", S.branch !== "all");
     var box = $("stateBox"), tbody = $("rows"); box.innerHTML = "";
     if (S.mode === "loading") {
-      tbody.innerHTML = [1, 2, 3, 4, 5].map(function () { return '<tr class="loading-row"><td colspan="8"><div class="skeleton"></div></td></tr>'; }).join("");
+      tbody.innerHTML = [1, 2, 3, 4, 5].map(function () { return '<tr class="loading-row"><td colspan="9"><div class="skeleton"></div></td></tr>'; }).join("");
       $("pipeline").innerHTML = ""; $("ptWork").hidden = true; $("clientCount").textContent = "Loading…"; return;
     }
     if (S.mode === "error") { tbody.innerHTML = ""; $("pipeline").innerHTML = ""; $("clientCount").textContent = ""; return; }

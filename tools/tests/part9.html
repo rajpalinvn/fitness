@@ -28,39 +28,19 @@ var parts = [];
 function part(fn) { parts.push(fn); }
 function runParts(i) { if (i >= parts.length) { document.getElementById("out").textContent = out.join("\n"); return; } parts[i](function () { runParts(i + 1); }); }
 
-// ---------- A. Clients list ----------
+// ---------- A. Clients list: replaced by #140 N (previous columns back, text wraps) ----------
 part(function (done) {
   load(CL, function () {
-    step("A: list fits, cells", function () {
-      var wrap = q(".table-wrap");
-      ok("1280: no horizontal scroll", wrap.scrollWidth <= wrap.clientWidth + 1, wrap.scrollWidth + " > " + wrap.clientWidth + " · " + Array.prototype.map.call(q("#rows tr").children, function (c) { return c.offsetWidth; }).join());
-      ok("no Branch column; 'Sales rep · branch' header", !q("#clientTable .col-branch") && /Sales rep · branch/.test(text("#clientTable thead")));
-      ok("Ends on: no badge, date + days left", !q("#rows .col-next .badge") && /days? left|ago|today/.test(text("#rows .col-next")));
-      ok("Membership column carries the status badge", Array.prototype.every.call(qa("#rows tr[data-id]"), function (r) { return r.children[2].querySelector(".badge"); }));
-      ok("Pending: max 2 chips per row", Array.prototype.every.call(qa("#rows [data-pending]"), function (c) { return c.querySelectorAll(".badge:not(.pend-more)").length <= 2; }));
-      ok("rep cell has the branch as the 2nd line", /\(SE\)\s*\n?\s*Sec/.test(text('#rows tr[data-id="p7"] [data-rep]')), text('#rows tr[data-id="p7"] [data-rep]'));
-      ok("actions: Call + WhatsApp icons + one main button (max 3)", Array.prototype.every.call(qa("#rows .row-actions"), function (r) { return r.querySelectorAll(".btn").length === 3 && r.querySelectorAll(".row-main").length === 1; }));
-      ok("main button keeps a tooltip", Array.prototype.every.call(qa("#rows .row-main"), function (b) { return !!b.title; }));
-      var p = person("p7"); var extra = [{ k: "goFob", t: "Key fob pending" }, { k: "issue", t: "Pending issue" }, { k: "addFf", t: "FF ID pending" }];
-      var keep = A().profilePending; A().profilePending = function (x) { return x.id === "p7" ? extra : keep(x); };
-      Dc().dispatchEvent(new (W().CustomEvent)("mock:data"));
-      ok("+N chip with the rest in its tooltip", text('#rows tr[data-id="p7"] [data-pend-more]') === "+1" && /FF ID pending/.test(q('#rows tr[data-id="p7"] [data-pend-more]').title));
-      A().profilePending = keep; Dc().dispatchEvent(new (W().CustomEvent)("mock:data"));
+    step("N (#140): previous columns, wrapping", function () {
+      ok("columns back: Name & mobile, Ends on, Membership, PT, Balance due, Pending, Sales rep, Branch, Actions",
+        Array.prototype.map.call(qa("#clientTable thead th"), function (t) { return t.innerText.trim(); }).join("|").replace(/&/g, "&") === "Name & mobile|Ends on|Membership|PT|Balance due|Pending|Sales rep|Branch|Actions",
+        Array.prototype.map.call(qa("#clientTable thead th"), function (t) { return t.innerText.trim(); }).join("|"));
+      ok("pending: all chips stacked, no +N", !q("[data-pend-more]") && Array.prototype.every.call(qa("#rows [data-pending]"), function (c) { return W().getComputedStyle(c).flexDirection === "column"; }));
+      ok("actions: icons on one row, main button under", Array.prototype.every.call(qa("#rows .row-actions-2"), function (r) { return r.querySelectorAll(".ra-icons .btn").length === 2 && r.children.length === 2; }));
+      ok("badges wrap at whole words", Array.prototype.every.call(qa("#rows .badge"), function (b) { var cs = W().getComputedStyle(b); return cs.whiteSpace === "normal" && cs.wordBreak === "normal"; }));
       ok("no bad text", !badText(), badText());
     });
-    fr.style.width = "1024px";
-    setTimeout(function () {
-      step("A: 1024", function () {
-        var wrap = q(".table-wrap");
-        ok("1024: no horizontal scroll", wrap.scrollWidth <= wrap.clientWidth + 1, wrap.scrollWidth + " > " + wrap.clientWidth);
-        var b = q("#rows .row-main"), lab = b.querySelector(".row-main-label");
-        ok("1024: main button is an icon (label hidden, tooltip kept)", W().getComputedStyle(lab).display === "none" && !!b.title);
-        var cell = q("#rows tr td:last-child"), r = cell.getBoundingClientRect(), wr = wrap.getBoundingClientRect();
-        ok("1024: nothing cut at the right edge", r.right <= wr.right + 1);
-      });
-      fr.style.width = "1280px";
-      done();
-    }, 500);
+    done();
   });
 });
 

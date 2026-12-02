@@ -204,7 +204,7 @@
           if (!S.setNext && req) html += '<div class="field" data-nonext><label>Why no next follow-up? <span class="req">*</span></label>' +
             chips("nonext", NO_NEXT, S.why) + (S.why === "Other" ? '<input class="input mt-2" id="fuNoNextText" placeholder="Write the reason" value="' + esc(S.whyText) + '">' : "") +
             '<span class="error" data-nnerr hidden>Choose a reason.</span>' +
-            '<div class="callout callout-warn mt-2" data-nonext-warn>' + App.icon("alert") + "<span>This lead will show in Today 'No follow-up set' and is released after 7 days with no follow-up.</span></div></div>";
+            '<div class="callout callout-warn mt-2" data-nonext-warn>' + App.icon("alert") + "<span>This lead will show in Today 'Overdue or not set' and is released after 7 days with no follow-up.</span></div></div>";
         }
         var showWhen = !skipNext && S.setNext;
         if (eff === "Reschedule" && showWhen) html += '<div class="field" data-resched><label>Reschedule the ' + esc(f.type) + ' to <span class="req">*</span></label>' + whenFields("fuR", S.date || isoDate(plusDays(1))) +

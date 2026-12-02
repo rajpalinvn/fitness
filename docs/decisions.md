@@ -974,3 +974,9 @@ call back / Waiting for client / Other + text) and shows "This lead will show in
 7 days with no follow-up." Non-owner assignee and clients: unticked by default, no reason asked. Owner who already holds their
 own open follow-up: the step is skipped. Saved as `noNextReason`; timeline "… · no next follow-up · reason: …". (3) Every
 `<select>` is enhanced to the custom dropdown automatically (shell.js observer); `data-native` opts out (unused).
+
+### 140 · Part 11 (2026-12-02)
+(M) The "no next follow-up" warning names the real Today section: "Overdue or not set". (N) Clients list: the columns before
+#138 A come back (Name & mobile, Ends on, Membership, PT, Balance due, Pending, Sales rep, Branch, Actions); width shrinks only by
+wrapping at whole words; Pending = all chips stacked (no +N); Actions = Call + WhatsApp icons on one row, the main button under
+them. Some horizontal scroll may remain. Supersedes #138 A.

@@ -46,13 +46,16 @@ There are two levels of status:
 | Column | Shows |
 |---|---|
 | Name & mobile (pinned) | Name, a Meta badge if synced, mobile · client no. |
-| Ends on (sentence case #124, most prominent) | Last package end ("12 Nov 2026", #86) + plain days text only (#138): "N days left" (amber at 15 or fewer) / "ends today" / "expired N days ago" (red) / "ended N days ago" (Ex-client). No badge here: the status badge lives only in the Membership column. When membership and PT end on different days, a second line shows "Membership 6 Dec 2026 · PT 4 Feb 2027". |
-| Membership | Package name + the ONE status badge (Active / per-package renewal badges / Expired / Ex-client). Premium PT clients show "<package> · Membership (included)". |
+| Ends on (pinned, sentence case #124, most prominent) | Last package end ("12 Nov 2026", #86) plus a badge: "N days left" / "Ends today" / the per-package renewal badges / "Expired N days ago" / "Ex-client · ended N days ago". When membership and PT end on different days, a second line shows "Membership 6 Dec 2026 · PT 4 Feb 2027". |
+| Membership | Package name. Premium PT clients show "<package> · Membership (included)". |
 | PT | "PT 12 Sessions" + "5 of 12 unlocked · 5 usable now" (#83). On hold: "PT on hold · membership expired · 12 of 12 unlocked". No PT: "—". |
 | Balance due | "₹6,600 by 17 Nov 2026" (with "· PT" for a PT balance), or "—". |
-| Pending | Badges stacked one under another, max 2, then "+N" (tooltip lists the rest) (#138): FF ID pending, Key fob pending, Pending issue · item, Payment due. |
-| Sales rep · branch | "Priya Sharma (SE)" with the branch as the 2nd line (#138; no separate Branch column). Sales rep of the membership line (#36). |
-| Actions | Call and WhatsApp icon buttons + ONE main button: Collect (balance due) / Renew (renewal due or expired) / Follow-up. Below 1100px wide the main button is an icon with a tooltip. No horizontal scroll at 1280 or 1024 (#138). |
+| Pending | All pending badges, one under another (no +N, #140): FF ID pending, Key fob pending, Pending issue · item, Payment due. |
+| Sales rep | Sales rep of the membership line (#36). |
+| Branch | Shown only when "All branches" is selected. |
+| Actions | Call + WhatsApp icons on one row, the main button (Collect payment / Renew / + Follow-up) under them (#140). |
+
+Width (#140 N, replaces #138 A): the columns stay as they were; the table only gets narrower by wrapping text at whole words (badges and long texts about 2 lines). Some horizontal scroll may remain at 1024.
 
 ### Who sees what (grid row `clients.view`, decision #96)
 - Scope comes from Settings → Roles & permissions. Defaults:

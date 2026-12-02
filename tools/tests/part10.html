@@ -43,7 +43,7 @@ part(function (done) {
       click(q("#fuSetNext")); q("#fuSetNext") && (q("#fuSetNext").checked = false);
       var cb = q("#fuSetNext"); if (cb.checked) { cb.checked = false; click(cb); }
       ok("unticked: reason chips + warning, no date", !!q("[data-nonext]") && /Client will call back/.test(text("[data-nonext]")) && /Waiting for client/.test(text("[data-nonext]")) && /Other/.test(text("[data-nonext]")) &&
-        /No follow-up set/.test(text("[data-nonext-warn]")) && /released after 7 days/.test(text("[data-nonext-warn]")) && !q("#fuOutcomeModal [data-next]"));
+        /Overdue or not set/.test(text("[data-nonext-warn]")) && /released after 7 days/.test(text("[data-nonext-warn]")) && !q("#fuOutcomeModal [data-next]"));
       setVal("#fuONote", "Will think about it"); click(q("#fuOutcomeModal [data-save]"));
       ok("reason required", !q("[data-nnerr]").hidden && fu("f1").status === "Open");
       click(chip(q("#fuOutcomeModal"), "Other"));
