@@ -79,7 +79,7 @@ load(LEADS, function () {
       ok("timeline 'Assessment #1 started · PT trial with Deepak' (#136); no approval notification", D().timeline.some(function (x) { return x.personId === "p26" && /^Assessment #1 started · PT trial with Deepak · PT Trial Session/.test(x.text); }) && !D().notifications.some(function (n) { return n.trialId === t.id; }));
       ok("done screen: no Approval pending", !/Approval pending/.test(mtext()));
       click(q('#trialMode [data-tr="done"]'));
-      ok("profile: PT trial badge, no approval badge; NEXT STEP trial line", /PT trial/.test(text(".pd-badges")) && !/Approval pending/.test(text(".pd-badges")) && /Free PT trial · ends/.test(text(".next-step")));
+      ok("profile: PT trial badge, no approval badge; NEXT STEP trial line", /Trial · PT/.test(text(".pd-badges")) && !/Approval pending/.test(text(".pd-badges")) && /Free PT trial · ends/.test(text(".next-step")));
       ok("no bad text", !badText(), badText());
     });
     step("paid trial: full amount, no discount, no items; 2nd-trial warning", function () {
@@ -112,7 +112,7 @@ load(LEADS, function () {
       key("Escape");
     });
     step("no approver available (Golf Course)", function () {
-      openP("p27"); ok("Mohit: badge No approver available", /No approver available/.test(text(".pd-badges")));
+      openP("p27"); ok("Mohit: No approver available on the trial line (badges max 3, #137 I)", /No approver available/.test(text(".pd-left")) && /Trial · Membership/.test(text(".pd-badges")));
       var p = person("p12"); // Rohit is a client at Sec 31; use a Golf Course lead instead
       openP("p11"); click(q('[data-pd="trial"]')); click(card("pk1")); next(); next();
       ok("approval step: no dropdown, booking not blocked", !q("#trApprover") && /No approver available at Golf Course/.test(mtext()));

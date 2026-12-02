@@ -939,3 +939,55 @@ a.soon-card:hover { border-color: var(--color-primary); }
 .assess-k { position: absolute; left: 0; top: 2px; color: var(--color-text-muted); font-size: var(--font-size-xs); text-transform: uppercase; letter-spacing: .04em; }
 .assess-line { display: flex; align-items: center; gap: var(--space-1); font-weight: var(--font-weight-medium); margin: 0 0 var(--space-2); }
 .mb-1 { margin-bottom: var(--space-1); }
+
+/* ---------- #137 timeline: one box per entry, a line that stops at each icon ---------- */
+.tl-roles { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); margin: var(--space-2) 0 var(--space-3); font-size: var(--font-size-sm); }
+.tl-roles .muted { margin-right: var(--space-1); }
+.chip-sm { padding: 2px var(--space-2); font-size: var(--font-size-xs); }
+.chip-sm[disabled] { opacity: .45; cursor: default; }
+.role-tag { display: inline-block; padding: 0 6px; border-radius: var(--radius-sm); background: var(--color-neutral-soft); color: var(--color-text-muted);
+  font-size: var(--font-size-xs); font-weight: var(--font-weight-medium); letter-spacing: .02em; vertical-align: 1px; }
+.tl2 { list-style: none; margin: 0; padding: 0; }
+.tl2-item, .tl2-day { display: grid; grid-template-columns: 64px 32px minmax(0, 1fr); column-gap: var(--space-2); }
+.tl2-time { font-size: var(--font-size-xs); color: var(--color-text-muted); text-align: right; padding-top: 12px; white-space: nowrap; }
+.tl2-rail { position: relative; display: flex; justify-content: center; align-items: flex-start; }
+.tl2-rail::before, .tl2-rail::after { content: ""; position: absolute; left: 50%; width: 2px; margin-left: -1px; background: var(--color-border); }
+.tl2-item .tl2-rail::before { top: 0; height: 4px; }            /* above the icon, stops 2px before it */
+.tl2-item .tl2-rail::after { top: 38px; bottom: 0; }            /* below the icon, starts 2px after it */
+.tl2-day .tl2-rail::before { top: 0; bottom: 0; }
+.tl2-day .tl2-rail::after { display: none; }
+.tl2 > :first-child .tl2-rail::before { display: none; }
+.tl2 > :last-child .tl2-rail::after { display: none; }
+.tl2-day .tl-group-label { padding: var(--space-3) 0 var(--space-1); }
+.tl2-ico { position: relative; z-index: 1; margin-top: 6px; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; flex: none; }
+.c-blue { background: var(--color-info-soft); color: var(--color-info); }
+.c-violet { background: var(--color-violet-soft); color: var(--color-violet); }
+.c-green { background: var(--color-success-soft); color: var(--color-success); }
+.c-amber { background: var(--color-warning-soft); color: var(--color-warning); }
+.c-grey { background: var(--color-neutral-soft); color: var(--color-neutral); }
+.c-red { background: var(--color-danger-soft); color: var(--color-danger); }
+.tl2-box { border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-surface); padding: var(--space-2) var(--space-3); margin-bottom: var(--space-3); min-width: 0; }
+.tl2-head { line-height: 1.5; }
+.tl2-head .badge { vertical-align: 1px; }
+.tl2-sub { color: var(--color-text-muted); font-size: var(--font-size-sm); margin-top: 2px; }
+.tl2-next { display: flex; align-items: center; gap: var(--space-1); margin-top: var(--space-1); font-size: var(--font-size-sm); font-weight: var(--font-weight-medium); }
+.tl-upcoming .tl2-ico { margin-top: 0; }
+.tl-legend { display: flex; flex-wrap: wrap; gap: var(--space-3); margin-top: var(--space-3); padding-top: var(--space-2); border-top: 1px solid var(--color-border); font-size: var(--font-size-xs); color: var(--color-text-muted); }
+.tl-legend > span { display: inline-flex; align-items: center; gap: 6px; }
+.tl-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.tl-dot.c-blue { background: var(--color-info); } .tl-dot.c-violet { background: var(--color-violet); } .tl-dot.c-green { background: var(--color-success); }
+.tl-dot.c-amber { background: var(--color-warning); } .tl-dot.c-grey { background: var(--color-neutral); } .tl-dot.c-red { background: var(--color-danger); }
+/* #137 I: the danger (red) button keeps its colour on hover */
+.btn-danger:hover, .btn-danger:focus-visible { background: var(--color-danger); border-color: var(--color-danger); color: var(--color-text-inverse); filter: brightness(.92); }
+.pay-overview { margin: var(--space-3) 0 var(--space-2); font-size: var(--font-size-sm); display: flex; flex-wrap: wrap; gap: var(--space-1); align-items: center; }
+/* #137 Settings > Follow-ups */
+.row-off td { color: var(--color-text-muted); }
+.group-row td { background: var(--color-surface-alt); font-size: var(--font-size-sm); }
+.drag-cell { cursor: grab; width: 28px; color: var(--color-text-muted); }
+tr.dragging { opacity: .5; }
+.save-bar [data-fu-err] { flex-basis: 100%; }
+.save-bar { flex-wrap: wrap; }
+/* #137 Follow-ups page */
+.toolbar { display: flex; flex-wrap: wrap; gap: var(--space-4); align-items: flex-end; margin-bottom: var(--space-3); }
+.row-actions { white-space: nowrap; }
+.row-actions .btn + .btn { margin-left: var(--space-1); }

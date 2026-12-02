@@ -16,9 +16,6 @@
 (function () {
   var D = window.DUMMY, L = D.lists, esc = App.esc;
   var PICKS = [{ k: "1", t: "Tomorrow", d: 1 }, { k: "3", t: "In 3 days", d: 3 }, { k: "7", t: "In 1 week", d: 7 }, { k: "c", t: "Custom" }];
-  var VERB = { "Call": "called", "WhatsApp": "messaged on WhatsApp", "Visit planned": "had the visit",
-    "Free trial planned": "followed up on the free trial", "Payment expected": "followed up on payment" };
-  var NEXT_WORD = { "Call": "call", "WhatsApp": "WhatsApp", "Visit planned": "visit", "Free trial planned": "free trial", "Payment expected": "payment follow-up" };
 
   function person(id) { return App.byId(D.people, id); }
   function isOpenLead(p) { return p && p.kind === "Lead" && p.stage !== "Lost" && p.stage !== "Converted"; }
@@ -40,10 +37,11 @@
   // ---------- The ONE follow-up form ----------
   function mountForm(container, personId, opts) {
     opts = opts || {};
-    var p = person(personId), defType = opts.type || "Call";
+    var p = person(personId), types = App.FU.staffTypes(p).map(function (t) { return t.name; });   // #137: system types never show here
+    var defType = types.indexOf(opts.type) > -1 ? opts.type : types[0];
     container.innerHTML =
       '<div class="ff">' +
-        '<div class="field"><label>Type <span class="req">*</span></label>' + chips("ftype", L.followUpTypes, defType) + "</div>" +
+        '<div class="field"><label>Type <span class="req">*</span></label>' + chips("ftype", types, defType) + "</div>" +
         '<div class="field"><label>When <span class="req">*</span></label>' + chips("fpick", PICKS, "1") +
           '<div class="row ff-when"><input class="input ff-date" type="date" aria-label="Date" hidden>' +
           '<input class="input ff-time" type="time" value="11:00" aria-label="Time (optional)" title="Time is optional"></div>' +
@@ -93,23 +91,25 @@
   // Staff from ANY branch whose role works leads (leads.view not None).
   function followUpStaff() {
     return D.users.filter(function (u) {
-      var r = !u.platform && App.Perm.roleByName(u.role); return r && App.Perm.get(r.short, "leads.view") !== "None";
+      var r = !u.platform && u.active !== false && App.Perm.roleByName(u.role); return r && App.Perm.get(r.short, "leads.view") !== "None";
     });
   }
   function canAssignFollowUp(p) { return !!p && !!p.ownerUserId && App.scopeAllows("leads.assignFollowUp", p, { strictOwn: true }); }
   function assignField(p) {
-    if (!canAssignFollowUp(p)) return '<p class="hint">Assigned to ' + esc(p && p.ownerUserId ? App.userName(p.ownerUserId) + " (lead owner)" : "the lead owner (not set yet)") + ".</p>";
+    if (!canAssignFollowUp(p)) return '<p class="hint">Assigned to ' + esc(p && p.ownerUserId ? App.userLabel(p.ownerUserId) + " · lead owner" : "the lead owner (not set yet)") + ".</p>";
     return '<div class="field"><label for="ffAssign' + p.id + '">Assigned to</label><select class="input ff-assign" id="ffAssign' + p.id + '">' +
       followUpStaff().map(function (u) {
-        return '<option value="' + u.id + '"' + (u.id === p.ownerUserId ? " selected" : "") + ">" + esc(u.name) + (u.id === p.ownerUserId ? " (lead owner)" : "") +
-          " · " + esc(u.role) + " · " + esc(u.branchIds.map(App.branchName).join(", ")) + "</option>";
+        return '<option value="' + u.id + '"' + (u.id === p.ownerUserId ? " selected" : "") + ' data-sub="' + esc(App.userBranches(u)) + '">' + esc(App.userLabel(u)) + (u.id === p.ownerUserId ? " · lead owner" : "") +
+          " · " + esc(App.userBranches(u)) + "</option>";
       }).join("") + '</select><span class="hint">Any branch. They see this lead while the follow-up is open; the owner stays the same.</span></div>';
   }
   function create(personId, v) {
     var p = person(personId), to = v.assignedToUserId || p.ownerUserId || null;
-    var f = { id: "f" + Date.now() + Math.floor(Math.random() * 1000), personId: personId, type: v.type, dueDate: v.dueDate, dueTime: v.dueTime,
+    var ty = App.FU.type(v.typeId || v.type);
+    var f = { id: "f" + Date.now() + Math.floor(Math.random() * 1000), personId: personId, type: v.type, typeId: ty ? ty.id : null, dueDate: v.dueDate, dueTime: v.dueTime,
       ownerUserId: p.ownerUserId, assignedToUserId: to, status: "Open", outcome: null, note: v.note, createdAt: new Date().toISOString(),
       createdByUserId: (App.me() || {}).id || null };
+    if (ty && ty.madeBy === "System") f.bySystem = true;   // Trial ended / Payment expected rows are made by the system
     D.followUps.push(f);
     if (to && to !== p.ownerUserId) App.addTimeline(personId, "milestone", App.firstName(App.me()) + " set a follow-up for " + App.userName(to) + " · " + v.type);
     p.lastActivityAt = f.createdAt;
@@ -121,6 +121,7 @@
   // "Closed by system" notice (#119): to the lead's owner AND the follow-up's assignee if different.
   function closeBySystem(personId, reason) {
     var p = person(personId), now = new Date().toISOString(), closed = openFollowUps(personId);
+    // One timeline line for the whole batch (#137 C): "System closed 2 follow-ups · because client converted" (built from the rows).
     closed.forEach(function (f) {
       f.status = "Closed by system"; f.closedAt = now; f.closeReason = reason;
       var to = [p.ownerUserId, App.fuAssignee(f)].filter(function (x, i, a) { return x && a.indexOf(x) === i; });
@@ -161,88 +162,165 @@
     if (!m.el.classList.contains("open")) App.openModal("fuAddModal");
   }
 
-  // ---------- Log outcome (outcome -> lost? -> next follow-up) ----------
+  // ---------- Log outcome (#137 B): "Did you talk to them?" -> that group's chips -> Note / Reason -> reschedule / next / Ask Lost ----------
+  // Who may log: the assignee only (#137 C). The modal itself does not check, so tests and the NEXT STEP keep one door.
+  function isOwnerOf(p) { var me = App.me(); return !!me && !!p && p.ownerUserId === me.id; }
+  // The OWNER must set a next / reschedule unless they already hold their own open follow-up (system rows and other staff don't count).
+  function ownerHasOwnOpen(p, exceptId) {
+    return openFollowUps(p.id).some(function (x) { return x.id !== exceptId && !x.bySystem && App.fuAssignee(x) === p.ownerUserId && !(App.FU.typeOf(x) || {}).locked; });
+  }
+  function nextRequired(p, f) { return p.kind === "Lead" && isOpenLead(p) && isOwnerOf(p) && !ownerHasOwnOpen(p, f.id); }
+  function canMarkLostHere(p) { return isOwnerOf(p) || (App.scopeAllows("leads.markLost", p) && App.can("leads.markLost") !== "Own"); }
+  function whenFields(prefix, dateVal) {
+    return '<div class="row ff-when"><input class="input" type="date" id="' + prefix + 'Date" aria-label="Date" value="' + esc(dateVal || "") + '" min="' + App.todayIso() + '">' +
+      '<input class="input ff-time" type="time" id="' + prefix + 'Time" value="11:00" aria-label="Time (optional)" title="Time is optional"></div>';
+  }
   function openOutcome(fid) {
     var f = App.byId(D.followUps, fid); if (!f) return;
-    var p = person(f.personId), st = App.followUpStatus(App.dueIso(f));
-    var m = App.makeModal("fuOutcomeModal");
+    var p = person(f.personId), t = App.FU.typeOf(f), m = App.makeModal("fuOutcomeModal"), S = { talk: "", oid: "" };
     m.title.textContent = "Log outcome";
-    m.body.innerHTML =
-      '<div class="fu-head"><span class="badge ' + st.badge + '">' + esc(st.text) + "</span> " +
-        "<strong>" + esc(f.type) + "</strong> with " + esc(p.name) + ' <span class="muted">· due ' + esc(App.fmtDue(f)) + "</span>" +
-        (f.note ? '<div class="cell-sub">' + esc(f.note) + "</div>" : "") + "</div>" +
-      '<div class="field"><label>What happened? <span class="req">*</span></label>' + chips("outcome", L.outcomes, "") +
-        '<span class="error" data-oerr hidden>Choose an outcome.</span></div>' +
-      '<div class="field"><label for="fuONote">Note <span class="req">*</span></label><textarea class="input" id="fuONote" rows="2" placeholder="What did they say?"></textarea><span class="error" data-onerr hidden>Add a note: what did they say?</span></div>';
-    m.body.onclick = function (e) { var c = e.target.closest("[data-chip]"); if (c) { selectChip(c); m.body.querySelector("[data-oerr]").hidden = true; } };
+    var head = '<div class="fu-head"><strong>' + esc(f.type) + "</strong> with " + esc(p.name) + ' <span class="muted">· planned ' + esc(App.fmtDue(f)) + "</span>" +
+      (f.note ? '<div class="cell-sub">' + esc(f.note) + "</div>" : "") + "</div>";
+    function render() {
+      var o = S.oid && App.FU.outcome(S.oid), list = S.talk ? App.FU.outcomesFor(f, p, S.talk === "yes" ? "Talked" : "Not talked") : [];
+      var eff = o ? (o.effect === "AskLost" && p.kind === "Client" ? "Next" : o.effect) : "", req = nextRequired(p, f);
+      var html = head +
+        '<div class="field"><label>Did you talk to them? <span class="req">*</span></label><div class="seg" role="radiogroup" aria-label="Did you talk to them?">' +
+          [["yes", "Yes"], ["no", "No"]].map(function (x) { return '<button type="button" class="seg-btn' + (S.talk === x[0] ? " active" : "") + '" role="radio" aria-checked="' + (S.talk === x[0]) + '" data-talk="' + x[0] + '">' + x[1] + "</button>"; }).join("") +
+        '</div><span class="error" data-terr hidden>Choose Yes or No.</span></div>';
+      if (S.talk) html += '<div class="field"><label>' + (S.talk === "yes" ? "What happened?" : "Why not?") + ' <span class="req">*</span></label>' +
+        chips("outcome", list.map(function (x) { return { k: x.id, t: x.name }; }), S.oid) + '<span class="error" data-oerr hidden>Choose an outcome.</span></div>';
+      if (o) {
+        var lab = o.text === "Reason" ? "Reason" : "Note";
+        html += '<div class="field"><label for="fuONote">' + lab + ' <span class="req">*</span></label><textarea class="input" id="fuONote" rows="2" placeholder="' +
+          (o.text === "Reason" ? "Why couldn't you?" : "What did they say?") + '">' + esc(S.note || "") + '</textarea><span class="error" data-onerr hidden>Add a ' + lab.toLowerCase() + ".</span></div>";
+        if (eff === "Reschedule") html += '<div class="field" data-resched><label>Reschedule the ' + esc(f.type) + " to" + (req ? ' <span class="req">*</span>' : ' <span class="muted">(optional)</span>') + "</label>" + whenFields("fuR", S.date || isoDate(plusDays(1))) +
+          '<span class="hint">Same type, new date. It stays linked to this one.</span><span class="error" data-werr hidden></span></div>';
+        if (eff === "Next") {
+          var types = App.FU.staffTypes(p), def = S.ntype || (o.nextTypeId && types.some(function (x) { return x.id === o.nextTypeId; }) ? o.nextTypeId : t && t.madeBy === "Staff" ? t.id : types[0].id);
+          S.ntype = def;
+          html += '<div class="field" data-next><label>Next follow-up' + (req ? ' <span class="req">*</span>' : ' <span class="muted">(optional)</span>') + "</label>" +
+            chips("ntype", types.map(function (x) { return { k: x.id, t: x.name }; }), def) + whenFields("fuN", S.date || (req ? isoDate(plusDays(1)) : "")) +
+            '<span class="error" data-werr hidden></span></div>';
+        }
+        if (eff === "AskLost" && !isOwnerOf(p) && !canMarkLostHere(p)) html += '<p class="hint" data-lost-note>Saves the outcome only. ' + esc(App.firstName(App.byId(D.users, p.ownerUserId))) + " (owner) is notified to decide.</p>";
+      }
+      m.body.innerHTML = html;
+    }
+    m.body.onclick = function (e) {
+      var tk = e.target.closest("[data-talk]"), c = e.target.closest("[data-chip]");
+      if (tk) { keep(); if (S.talk !== tk.dataset.talk) S.oid = ""; S.talk = tk.dataset.talk; render(); return; }
+      if (c && c.dataset.chip === "outcome") { keep(); S.oid = c.dataset.v; S.date = ""; S.ntype = ""; render(); return; }
+      if (c && c.dataset.chip === "ntype") { selectChip(c); S.ntype = c.dataset.v; }
+    };
+    function keep() { var n = m.body.querySelector("#fuONote"); if (n) S.note = n.value; }
+    function when(prefix) {
+      var d = m.body.querySelector("#" + prefix + "Date"), tm = m.body.querySelector("#" + prefix + "Time");
+      return d && d.value ? { dueDate: d.value, dueTime: tm && tm.value ? tm.value : null } : null;
+    }
+    render();
     m.foot.innerHTML = '<button class="btn" data-close>Cancel</button><button class="btn btn-primary" data-save>Save outcome</button>';
     m.foot.querySelector("[data-save]").onclick = function () {
-      var outcome = chipValue(m.body, "outcome"), note = m.body.querySelector("#fuONote").value.trim();
-      if (!outcome) m.body.querySelector("[data-oerr]").hidden = false;
-      m.body.querySelector("[data-onerr]").hidden = !!note; m.body.querySelector("#fuONote").classList.toggle("invalid", !note);   // #127: note required
-      if (!outcome || !note) return;
-      if (outcome === "Not interested" && isOpenLead(p)) askLost(m, f, p, note);
-      else { finishDone(f, outcome, note); askNext(m, f, p); }
+      if (!S.talk) { m.body.querySelector("[data-terr]").hidden = false; return; }
+      var o = S.oid && App.FU.outcome(S.oid);
+      if (!o) { m.body.querySelector("[data-oerr]").hidden = false; return; }
+      var nt = m.body.querySelector("#fuONote"), note = nt.value.trim();
+      m.body.querySelector("[data-onerr]").hidden = !!note; nt.classList.toggle("invalid", !note);   // Note / Reason always required
+      if (!note) return;
+      var eff = o.effect === "AskLost" && p.kind === "Client" ? "Next" : o.effect, req = nextRequired(p, f);
+      var w = eff === "Reschedule" ? when("fuR") : eff === "Next" ? when("fuN") : null, werr = m.body.querySelector("[data-werr]");
+      if (werr) {
+        var bad = !w && req ? "Pick a date: you own this lead and have no other open follow-up." : w && w.dueDate < App.todayIso() ? "The date can't be in the past." : "";
+        werr.hidden = !bad; werr.textContent = bad; if (bad) return;
+      }
+      if (eff === "AskLost" && isOpenLead(p)) {
+        if (canMarkLostHere(p)) { askLost(m, f, p, o, note); return; }
+        finishDone(f, o, note);
+        D.notifications.unshift({ id: "nl" + Date.now(), event: "askLost", text: App.firstName(App.me()) + " logged Not interested on " + p.name + " · decide: mark as Lost or keep", at: new Date().toISOString(), unread: true, toUserIds: [p.ownerUserId] });
+        App.close(m.el); App.toast("Outcome saved · " + o.name + " · " + App.firstName(App.byId(D.users, p.ownerUserId)) + " is notified", "success"); App.dataChanged(); return;
+      }
+      finishDone(f, o, note);
+      if (w) {
+        var n = create(p.id, { type: eff === "Reschedule" ? f.type : App.FU.type(S.ntype).name, typeId: eff === "Reschedule" ? f.typeId : S.ntype, dueDate: w.dueDate, dueTime: w.dueTime,
+          note: eff === "Reschedule" ? f.note : note, assignedToUserId: App.fuAssignee(f) || p.ownerUserId });
+        if (eff === "Reschedule") { n.rescheduledFromId = f.id; if (f.bySystem) n.bySystem = true; }
+        f.nextId = n.id; f.nextKind = eff === "Reschedule" ? "reschedule" : "next";
+      }
+      App.close(m.el);
+      App.toast("Outcome saved · " + o.name + (w ? (eff === "Reschedule" ? " · rescheduled to " : " · next ") + App.fmtIsoDate(w.dueDate) : ""), "success");
+      App.dataChanged();
     };
     if (!m.el.classList.contains("open")) App.openModal("fuOutcomeModal");
   }
-  function finishDone(f, outcome, note) {
-    f.status = "Done"; f.outcome = outcome; f.doneAt = new Date().toISOString();
+  function finishDone(f, o, note) {
+    if (typeof o === "string") o = App.FU.outcome(o) || { id: null, name: o };
+    f.status = "Done"; f.outcome = o.name; f.outcomeId = o.id; f.doneAt = new Date().toISOString(); f.doneByUserId = (App.me() || {}).id || null;
     // The outcome remark is its own field; f.note stays the plan ("what is this follow-up about?"), so the two never mix.
     if (note) f.outcomeNote = note;
     var p = person(f.personId); p.lastActivityAt = f.doneAt;
     App.dataChanged();
   }
-  function askLost(m, f, p, note) {
+  function askLost(m, f, p, o, note) {
     m.body.onclick = null;
     m.title.textContent = "Mark as Lost?";
     m.body.innerHTML = '<div class="callout callout-warn">' + App.icon("alert") + "<span><strong>" + esc(p.name) +
       "</strong> is not interested. Do you want to mark this lead as <strong>Lost</strong>?</span></div>" +
-      '<p class="muted">If you keep it as a lead, you will set the next follow-up.</p>';
+      '<p class="muted">If you keep it as a lead, you set the next follow-up.</p>';
     m.foot.innerHTML = '<button class="btn" data-keep>No, keep as lead</button><button class="btn btn-danger" data-lost>Yes, mark as Lost</button>';
-    m.foot.querySelector("[data-keep]").onclick = function () { finishDone(f, "Not interested", note); askNext(m, f, p); };
+    m.foot.querySelector("[data-keep]").onclick = function () { finishDone(f, o, note); askNext(m, f, p); };
     m.foot.querySelector("[data-lost]").onclick = function () {
-      lostForm(m, p, "Not interested", function () { finishDone(f, "Not interested", note); });
+      lostForm(m, p, "Not interested", function () { finishDone(f, o, note); });
     };
   }
   function askNext(m, f, p) {
     App.toast("Outcome saved · " + f.outcome, "success");
     if (!isOpenLead(p)) { App.close(m.el); return; } // lost or converted: no next follow-up
-    var other = openFollowUps(p.id)[0];
+    var req = nextRequired(p, f);
     m.body.onclick = null;
     m.title.textContent = "Next follow-up";
-    if (other) {
-      m.body.innerHTML = '<div class="callout">' + App.icon("check") + "<span>Next follow-up is already set: <strong>" + esc(other.type) +
-        "</strong> · " + esc(App.fmtDue(other)) + "</span></div>";
-      m.foot.innerHTML = '<button class="btn btn-primary" data-close>Done</button>';
-      return;
-    }
-    m.body.innerHTML = '<div class="callout">' + esc(p.name) + " stays a lead, so set the next follow-up.</div><div data-ff></div>";
-    var form = mountForm(m.body.querySelector("[data-ff]"), p.id, { type: f.type });
-    m.foot.innerHTML = '<button class="btn btn-primary" data-save>Save next follow-up</button>';
+    m.body.innerHTML = '<div class="callout">' + esc(p.name) + " stays a lead" + (req ? ", so set the next follow-up." : ". Set the next follow-up if you want one.") + "</div><div data-ff></div>";
+    var form = mountForm(m.body.querySelector("[data-ff]"), p.id, { type: "Call" });
+    m.foot.innerHTML = (req ? "" : '<button class="btn" data-close>Skip</button>') + '<button class="btn btn-primary" data-save>Save next follow-up</button>';
     m.foot.querySelector("[data-save]").onclick = function () {
       var v = form.value(); if (!v) return;
-      var n = create(p.id, v); f.nextId = n.id;
+      var n = create(p.id, v); f.nextId = n.id; f.nextKind = "next";
       App.close(m.el);
       App.toast("Next follow-up · " + App.fmtDue(n), "success");
       App.dataChanged();
     };
   }
 
-  // ---------- Cancel follow-up (never delete) ----------
-  function cancel(fid) {
-    var f = App.byId(D.followUps, fid), p = person(f.personId), m = App.makeModal("fuCancelModal");
-    m.title.textContent = "Cancel follow-up?";
-    m.body.innerHTML = "<p><strong>" + esc(f.type) + "</strong> with " + esc(p.name) + " · " + esc(App.fmtDue(f)) + "</p>" +
-      '<div class="field"><label for="fuCReason">Reason</label><input class="input" id="fuCReason" placeholder="e.g. Duplicate, lead asked to call later (optional)"></div>' +
-      '<p class="hint">Cancelled follow-ups stay in the timeline.' + (openFollowUps(p.id).length === 1 && isOpenLead(p) ? " This lead will have no follow-up set." : "") + "</p>";
-    m.foot.innerHTML = '<button class="btn" data-close>Keep it</button><button class="btn btn-danger" data-save>Cancel follow-up</button>';
-    m.foot.querySelector("[data-save]").onclick = function () {
-      f.status = "Cancelled"; f.cancelledAt = new Date().toISOString(); f.cancelledByUserId = App.me().id; f.cancelReason = m.body.querySelector("#fuCReason").value.trim() || null;
-      App.close(m.el); App.toast("Follow-up cancelled", ""); App.dataChanged();
-    };
-    App.openModal("fuCancelModal");
+  // ---------- Ending a follow-up (#137 C): outcome · Cancel · Close · System close. Each writes one timeline line. ----------
+  function isAssignee(f) { var me = App.me(); return !!me && App.fuAssignee(f) === me.id; }
+  // Close = CM / RM / CEO (Branch / All on leads.assign, not SM) on SOMEONE ELSE's follow-up in their own branch.
+  function canClose(f) {
+    var me = App.me(), p = f && person(f.personId); if (!me || !p || isAssignee(f)) return false;
+    var short = App.roleShort(me); if (["CM", "RM", "CEO"].indexOf(short) < 0) return false;
+    return App.can("leads.assign") === "All" || me.branchIds.indexOf(p.branchId) > -1;
   }
+  function endModal(fid, kind) {
+    var f = App.byId(D.followUps, fid), p = person(f.personId), id = kind === "close" ? "fuCloseModal" : "fuCancelModal", m = App.makeModal(id);
+    m.title.textContent = kind === "close" ? "Close follow-up?" : "Cancel follow-up?";
+    m.body.innerHTML = "<p><strong>" + esc(f.type) + "</strong> with " + esc(p.name) + " · " + esc(App.fmtDue(f)) + (kind === "close" ? " · " + esc(App.userLabel(App.fuAssignee(f))) : "") + "</p>" +
+      '<div class="field"><label for="' + (kind === "close" ? "fuXReason" : "fuCReason") + '">Reason <span class="req">*</span></label><input class="input" id="' + (kind === "close" ? "fuXReason" : "fuCReason") + '" placeholder="' + (kind === "close" ? "e.g. Duplicate of the call follow-up" : "e.g. Duplicate, they asked us to stop") + '">' +
+      '<span class="error" data-cerr hidden>Add a reason.</span></div>' +
+      '<p class="hint">' + (kind === "close" ? esc(App.firstName(App.byId(D.users, App.fuAssignee(f)))) + " is notified. " : "") + "It stays in the timeline." +
+      (openFollowUps(p.id).length === 1 && isOpenLead(p) ? " This lead will have no follow-up set." : "") + "</p>";
+    m.foot.innerHTML = '<button class="btn" data-close>Keep it</button><button class="btn btn-danger" data-save>' + (kind === "close" ? "Close follow-up" : "Cancel follow-up") + "</button>";
+    m.foot.querySelector("[data-save]").onclick = function () {
+      var r = m.body.querySelector(kind === "close" ? "#fuXReason" : "#fuCReason"), why = r.value.trim();
+      m.body.querySelector("[data-cerr]").hidden = !!why; r.classList.toggle("invalid", !why); if (!why) return;
+      var now = new Date().toISOString();
+      if (kind === "close") {
+        f.status = "Closed"; f.closedAt = now; f.closedByUserId = App.me().id; f.closeReason = why;
+        D.notifications.unshift({ id: "nc" + Date.now(), event: "fuClosed", text: App.firstName(App.me()) + " closed your " + f.type + " with " + p.name + " · " + why, at: now, unread: true, toUserIds: [App.fuAssignee(f)] });
+      } else { f.status = "Cancelled"; f.cancelledAt = now; f.cancelledByUserId = App.me().id; f.cancelReason = why; }
+      App.close(m.el); App.toast(kind === "close" ? "Follow-up closed" : "Follow-up cancelled", ""); App.dataChanged();
+    };
+    App.openModal(id);
+  }
+  function cancel(fid) { endModal(fid, "cancel"); }
+  function closeFu(fid) { endModal(fid, "close"); }
 
   // Lost reason chips: type to filter (#128).
   document.addEventListener("input", function (e) {
@@ -317,7 +395,7 @@
     m.body.innerHTML = '<p class="muted">' + esc(p.name) + " · " + esc(App.branchName(p.branchId)) + "</p>" +
       '<div class="field"><label for="assignUser">Staff member <span class="req">*</span></label>' +
       '<select class="input" id="assignUser"><option value="">Choose…</option>' + staff.map(function (u) {
-        return '<option value="' + u.id + '"' + (u.id === p.ownerUserId ? " selected" : "") + ">" + esc(u.name) + " · " + esc(u.role) + "</option>";
+        return '<option value="' + u.id + '"' + (u.id === p.ownerUserId ? " selected" : "") + ">" + esc(App.userLabel(u)) + " · " + esc(App.userBranches(u)) + "</option>";
       }).join("") + '</select><span class="hint">Staff from this lead\'s branch. Next you choose what happens to the old owner\'s open follow-ups and tasks.</span>' +
       '<span class="error" data-aerr hidden>Choose a staff member.</span></div>';
     App.enhanceSelect(m.body.querySelector("#assignUser"));
@@ -340,7 +418,7 @@
     m.body.innerHTML = '<p class="muted">' + esc(people.map(function (p) { return p.name; }).join(", ")) + "</p>" +
       '<div class="field"><label for="assignManyUser">New owner <span class="req">*</span></label>' +
       '<select class="input" id="assignManyUser"><option value="">Choose…</option>' + staff.map(function (u) {
-        return '<option value="' + u.id + '">' + esc(u.name) + " · " + esc(u.role) + " · " + esc(App.branchName(u.branchIds[0])) + "</option>";
+        return '<option value="' + u.id + '">' + esc(App.userLabel(u)) + " · " + esc(App.userBranches(u)) + "</option>";
       }).join("") + '</select><span class="hint">Staff from the branches of the selected leads. The lead\'s branch does not change.</span>' +
       '<span class="error" data-aerr hidden>Choose a staff member.</span></div>';
     App.enhanceSelect(m.body.querySelector("#assignManyUser"));
@@ -606,7 +684,7 @@
   // No UI: my follow-up (makes the lead "Own" for me, #97) + events + notification; "On first follow-up" takes over now.
   function applyCross(personId, o) {
     var p = person(personId), me = App.me(), from = p.branchId, now = new Date().toISOString();
-    var f = { id: "f" + Date.now() + Math.floor(Math.random() * 100000), personId: p.id, type: o.sellHere ? "Visit planned" : "Call", dueDate: o.due || App.todayIso(), dueTime: null,
+    var f = { id: "f" + Date.now() + Math.floor(Math.random() * 100000), personId: p.id, type: o.sellHere ? "Visit" : "Call", dueDate: o.due || App.todayIso(), dueTime: null,
       ownerUserId: p.ownerUserId, assignedToUserId: me.id, status: "Open", outcome: null, note: (o.sellHere ? "Sell here" : "Cross-branch") + (o.remark ? " · " + o.remark : ""), createdAt: now };
     D.followUps.push(f);
     App.Event.log(p.id, { type: "FollowUpAssigned", to: me.id, reason: "CrossBranch", remark: o.remark,
@@ -620,18 +698,22 @@
 
   // Human sentence for a finished follow-up: "Priya called · Interested · next call Fri"
   // A done follow-up in parts, so the timeline can show the outcome as a badge and the next follow-up as a chip.
+  // #137 D: "Arjun SE talked · Call later" / "Arjun SE couldn't call"; next = "↻ Rescheduled the Call 28 Nov → 5 Dec" or "→ Next: Visit Sun 7 Dec, 10 am".
   function doneParts(f) {
-    var who = App.firstName(App.byId(D.users, App.fuAssignee(f)));
-    var n = f.nextId && App.byId(D.followUps, f.nextId);
-    return { type: f.type, title: who + " " + (VERB[f.type] || "followed up"), outcome: f.outcome,
-      next: n ? { fu: n, text: "next " + (NEXT_WORD[n.type] || "follow-up") + " " + App.fmtShortWhen(App.dueIso(n)) } : null };
+    var by = f.doneByUserId || App.fuAssignee(f), o = App.FU.outcomeOf(f), talked = !o || o.group === "Talked";
+    var n = f.nextId && App.byId(D.followUps, f.nextId), resched = n && (f.nextKind === "reschedule" || (!f.nextKind && n.rescheduledFromId === f.id));
+    var next = !n ? null : resched
+      ? { fu: n, kind: "reschedule", text: "Rescheduled the " + f.type + " " + App.fmtDay(App.dueIso(f)).replace(/^\w+, /, "") + " → " + App.fmtDay(App.dueIso(n)).replace(/^\w+, /, "") }
+      : { fu: n, kind: "next", text: "Next: " + n.type + " " + App.fmtShortWhen(App.dueIso(n)) };
+    return { type: f.type, by: by, talked: talked, verb: talked ? "talked" : (f.outcome === "Couldn't call" ? "couldn't call" : "didn't talk"),
+      title: App.userTag(by) + " " + (talked ? "talked" : "didn't talk"), outcome: f.outcome, reasonText: o && o.text === "Reason", next: next };
   }
   function describeDone(f) {
     var d = doneParts(f);
-    return d.title + " · " + d.outcome + (d.next ? " · " + d.next.text : "");
+    return App.userTag(d.by) + " " + d.verb + (d.verb === "couldn't call" ? "" : " · " + d.outcome) + (d.next ? " · " + d.next.text : "");
   }
 
-  App.Followup = { mountForm: mountForm, openAdd: openAdd, openOutcome: openOutcome, cancel: cancel, create: create,
+  App.Followup = { mountForm: mountForm, openAdd: openAdd, openOutcome: openOutcome, cancel: cancel, close: closeFu, canClose: canClose, isAssignee: isAssignee, nextRequired: nextRequired, create: create,
     describeDone: describeDone, doneParts: doneParts, isOpenLead: isOpenLead, closeBySystem: closeBySystem, blockReason: blockReason, openFollowUps: openFollowUps };
   var Lead = { markLost: markLost, reopen: reopen, assign: assign, assignMany: assignMany, move: move, applyMove: applyMove, pickPerson: pickPerson, take: take,
     canMove: canMove, canPick: canPick, canTake: canTake, canAssignFollowUp: canAssignFollowUp,
@@ -649,7 +731,8 @@
       '<span class="error" data-own-derr hidden>Choose Approve or Reject.</span>' +
       '<div class="field mt-2"><label for="ownReason">Reason <span class="req" data-own-req hidden>*</span></label><textarea class="input" id="ownReason" rows="2" placeholder="e.g. Walked in at Sec 31, Priya has been calling"></textarea>' +
       '<span class="error" data-own-rerr hidden>A reason is needed to reject.</span></div>' +
-      '<p class="hint">Approve changes the owner to ' + esc(App.firstName(by)) + " (the lead's branch stays). " + (r.byUserId === App.me().id ? "You may approve your own request." : "") + "</p>";
+      '<p class="hint">Approve changes the owner to ' + esc(App.userLabel(by)) + (r.branchId !== p.branchId ? " and moves the lead to " + esc(App.branchName(r.branchId)) + "; open follow-ups go to " + esc(App.firstName(by)) + " with the same dates. " : " (same branch). ") +
+        (r.byUserId === App.me().id ? "You may approve your own request." : "") + "</p>";
     m.body.onclick = function (e) {
       var b = e.target.closest("[data-own-dec]"); if (!b) return; decision = b.dataset.ownDec;
       m.body.querySelectorAll("[data-own-dec]").forEach(function (x) { x.classList.toggle("active", x === b); x.setAttribute("aria-checked", x === b); });
@@ -661,8 +744,10 @@
       if (!decision) { m.body.querySelector("[data-own-derr]").hidden = false; return; }
       if (decision === "Rejected" && !reason) { m.body.querySelector("[data-own-rerr]").hidden = false; m.body.querySelector("#ownReason").classList.add("invalid"); return; }
       App.close(m.el);
+      var cross = r.branchId !== p.branchId;
       App.Cross.decideOwn(r.id, decision, reason);
-      if (decision === "Approved") Owner.change([p.id], r.byUserId, { reason: "askOwn" });
+      if (decision === "Approved" && cross) { Owner.apply([p.id], r.byUserId, "move", { reason: "askOwn" }); App.toast(p.name + " · moved to " + App.branchName(r.branchId) + " · owner " + App.userLabel(r.byUserId), "success"); }
+      else if (decision === "Approved") Owner.change([p.id], r.byUserId, { reason: "askOwn" });
       else { App.toast("Ask to own rejected · " + p.name, ""); App.dataChanged(); }
     };
     App.openModal("ownReviewModal");

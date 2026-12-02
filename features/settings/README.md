@@ -387,3 +387,13 @@ Ready for review
 
 ## Packages (#136)
 Four final Premium PT packages: 3 Months · 36 Sessions (₹65,000, reference ₹8,500, 90 days), 6 Months · 72 (₹1,25,000, ₹15,000, 180), 9 Months · 108 (₹1,80,000, ₹20,000, 270), 12 Months · 144 (₹2,30,000, ₹25,000, 365). The older Premium PT packages are switched off (Inactive), not deleted.
+
+## Part 8 (#137)
+- **Follow-ups** card → `followups.html` (see features/followups/README.md): company-wide types and outcomes. Grid row `admin.followUps` (CEO).
+- **Staff › Deactivate = Hand over work.** Status column (Active / Deactivated + date + reason). Deactivate opens a drawer: per branch One person / Split equally (active SEs ticked; the CM can be added), preview table (person · leads · hot · clients · follow-ups), reason (required), red "Hand over and deactivate". No work: plain Deactivate with a reason. Deactivated staff leave all pickers.
+
+| Field | Type | Required | Unique | Default | Notes |
+|---|---|---|---|---|---|
+| Mode (per branch) | One person / Split equally | Yes | — | Split (One person when the branch has no active SE) | |
+| Recipients | checkboxes (split) / staff picker (one) | Yes | — | active SEs of the branch | Round-robin in the listed order |
+| Reason | text area | Yes | — | — | Saved on the user + audit log |

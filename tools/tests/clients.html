@@ -77,7 +77,7 @@ load(TODAY, function () {
         type("#fSearch", "9000001252"); ok("search by mobile digits", ids().join() === "p19");
         type("#fSearch", "zzz"); ok("no results state", /No clients match/.test(text("#stateBox")));
         click(q("#btnClear2"));
-        chk("#fPt", true); ok("has PT filter (incl. p40, PT outlives membership)", ids().length === 3 && !!rowOf("p18") && !!rowOf("p24") && !!rowOf("p40"));
+        chk("#fPt", true); ok("has PT filter (incl. p40, PT outlives membership; #137 Nandini + Suresh)", ids().length === 5 && !!rowOf("p18") && !!rowOf("p24") && !!rowOf("p40"));
         chk("#fPt", false); chk("#fBal", true); ok("balance due filter", ids().every(function (id) { return /₹/.test(text('#rows tr[data-id="' + id + '"] td:nth-child(5)')); }) && ids().length >= 2);
         click(q("#btnClear"));
       });

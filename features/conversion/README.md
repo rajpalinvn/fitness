@@ -284,3 +284,6 @@ Renew sells at the **selling branch** (my top-bar branch if mine, else the clien
 
 ## Buy PT (#136)
 Same stepper as Convert in "Buy PT" mode for an Active / Renewal-due client with an Open quote: steps Summary · Payment only. Package, trainer and discount are LOCKED from the quote; PT starts today; Premium PT's membership part becomes the Next membership (start = current end + 1). No FF ID / key fob step. Partial payment and due date as Convert; the quote becomes Used and the assessment Converted. A lead's "Bill quote" opens Convert with the quote preselected. Mockup: no paid PT trial adjust in Buy PT (that comes with client Sell mode, #94 c4).
+
+## Part 8 (#137 G3)
+Buy PT while the client's PT still runs saves the new PT as **Next PT**: it starts when the current PT finishes (its end date or the last session, whichever comes first). The running PT is never replaced; an ended PT still moves to PT history.

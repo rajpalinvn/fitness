@@ -158,9 +158,9 @@ part(function (done) {
       click(q('#ownReviewModal [data-own-dec="Rejected"]')); click(q("#ownReviewModal [data-save]"));
       ok("reject without a reason -> error", !q("#ownReviewModal [data-own-rerr]").hidden && Dc().getElementById("ownReviewModal").classList.contains("open"));
       click(q('#ownReviewModal [data-own-dec="Approved"]')); click(q("#ownReviewModal [data-save]"));
-      var om = q("#ownerModal"); if (om && om.classList.contains("open")) click(q("#ownerModal [data-save]"));
       var r = A().byId(D().ownRequests, "or1");
-      ok("approved: owner = Priya, branch unchanged, event + both notified", r.status === "Approved" && person("p33").ownerUserId === "u6" && person("p33").branchId === "b2" &&
+      ok("approved (cross-branch, #137 G2): owner = Priya, lead MOVED to Sec 31, Arjun's open call went to Priya, no owner dialog, event + both notified", r.status === "Approved" && person("p33").ownerUserId === "u6" && person("p33").branchId === "b1" &&
+        !q("#ownerModal.open") && D().followUps.filter(function (f) { return f.personId === "p33" && f.status === "Open"; }).every(function (f) { return A().fuAssignee(f) === "u6"; }) &&
         A().Event.of("p33", "OwnApproved").length === 1 && D().notifications.some(function (n) { return n.event === "askOwnDecided" && n.toUserIds.indexOf("u6") > -1 && n.toUserIds.indexOf("u7") > -1; }));
       role("Sales Executive");
       var p41 = person("p41");

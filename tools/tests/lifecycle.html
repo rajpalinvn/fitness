@@ -99,7 +99,7 @@ queue.push(function (nx) { start("Sales Executive", null, function () {
     step("read-only row + profile", function () {
       ok("full mobile -> read-only row 'Found in another branch'", /Found across the company · exact match/.test(text("[data-cross-hits]")) && !!q('[data-ro-row="p41"]'), text("#tableBox") );
       click(q('[data-ro-open="p41"]')); A().openProfile("p41", { state: "normal" });
-      ok("profile read only: name, full mobile, owner, branch, stage, timeline", /Owner: Arjun Nair \(Sec 65\)/.test(text("[data-ro-box]")) && /90000 01274/.test(text(".pd-mobile")) && /Contacted/.test(text(".pd-kv")) && !!q('[data-tab-k="timeline"]'));
+      ok("profile read only: name, full mobile, owner, branch, stage, timeline", /Owner: Arjun Nair \(SE\)/.test(text("[data-ro-box]")) && /90000 01274/.test(text(".pd-mobile")) && /Contacted/.test(text(".pd-kv")) && !!q('[data-tab-k="timeline"]'));
       ok("no actions: no composer, no Convert, no Call / quick actions, only Timeline tab", !q("[data-composer]") && !q('[data-pd="convert"]') && !q('[data-pd="call"]') && qa(".pd-tabs .tab").length === 1);
       ok("with the row: Add a follow-up for myself + Sell here", !!q('[data-pd="crossFu"]') && !!q('[data-pd="sellHere"]'));
       ok("no bad text", !badText(), badText());
@@ -124,7 +124,7 @@ queue.push(function (nx) { start("Sales Executive", null, function () {
     ok("my follow-up -> lead is Own for me (full profile, Convert, Book trial)", A().canSee(p) && A().scopeAllows("sales.convert", p) && A().scopeAllows("trials.book", p) && !!q('#profileDrawer [data-pd="convert"]') && !q("[data-ro-box]"));
     ok("On sale: owner + branch unchanged after a follow-up", p.ownerUserId === "u7" && p.branchId === "b2");
     ok("event FollowUpAssigned:CrossBranch", types("p41").indexOf("FollowUpAssigned:CrossBranch") > -1, types("p41").join());
-    ok("timeline in human words", /Priya \(Sec 31\) added a follow-up for themselves · walked in at Sec 31/.test(text("#profileDrawer")));
+    ok("timeline in human words (Name ROLE first)", /Priya SE added a follow-up for themselves/.test(text("#profileDrawer")) && /walked in at Sec 31/.test(text("#profileDrawer")), text("#profileDrawer").slice(0, 400));
     ok("owner Arjun notified (directly involved)", D().notifications.some(function (n) { return n.event === "crossBranch" && n.toUserIds.indexOf("u7") > -1; }));
     A().closeProfile();
   });

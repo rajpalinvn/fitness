@@ -64,7 +64,7 @@ load(CL, function () {
       q("#fuAddModal .ff-note").value = "Call about the trial"; click(q("#fuAddModal [data-save]"));
       ok("saved with the note", !q("#fuAddModal").classList.contains("open"));
       var f = D().followUps.filter(function (x) { return x.personId === "p2" && x.status === "Open"; }).pop();
-      A().Followup.openOutcome(f.id);
+      A().Followup.openOutcome(f.id); click(q('#fuOutcomeModal [data-talk="yes"]'));
       click(q('#fuOutcomeModal [data-chip="Interested"], #fuOutcomeModal [data-chip][data-val="Interested"]') || Array.prototype.filter.call(qa("#fuOutcomeModal [data-chip]"), function (c) { return /Interested/.test(c.textContent) && !/Not/.test(c.textContent); })[0]);
       click(q("#fuOutcomeModal [data-save]"));
       ok("Log outcome: note required", !q("#fuOutcomeModal [data-onerr]").hidden && f.status === "Open");

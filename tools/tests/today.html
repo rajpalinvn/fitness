@@ -113,7 +113,7 @@ load(TODAY, function () {
       ok("reviewed: leaves Today, saved with name + date + note, event", !/UPI-40012001/.test(text("#sections")) && rr.dup.reviewed && rr.dup.reviewed.by === "u2" && rr.dup.reviewed.note === "Checked with bank" &&
         W().App.Event.of("p22", "FlaggedPaymentReviewed").length === 1);
       W().App.openProfile("p22", { state: "normal" }); click(q('[data-tab-k="membership"]'));
-      ok("receipt keeps 'Reviewed by Anita Kapoor · <date>'", /Reviewed by Anita Kapoor · \d/.test(text("[data-pay-sec]")) && !q('[data-pd="payReview"]'), text("[data-pay-sec]"));
+      ok("receipt keeps 'Reviewed by Anita Kapoor · <date>'", /Reviewed by Anita Kapoor \(CEO\) · \d/.test(text("[data-pay-sec]")) && !q('[data-pd="payReview"]'), text("[data-pay-sec]"));
       W().App.closeProfile();
       delete rr.dup.reviewed;
       role("Club Manager"); ok("not ticked (CM): no Mark reviewed on the receipt", !W().App.PayRef.canReview(person("p22"))); role("CEO");

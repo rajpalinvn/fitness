@@ -22,12 +22,12 @@
     ["flag", "Sales rules · Discount limits", "Highest discount % each role can give on a package.", "sales.html?tab=limits"],
     ["card", "Payment methods", "Cash, UPI, Bank transfer (NEFT / IMPS / Net banking), Card. Add or disable methods.", "sales.html?tab=methods"],
     ["settings", "General settings", "Settings values: free-trial limits, inactivity release, quote validity and more. Opens if you can change at least one.", "values.html"],
+    ["clock", "Follow-ups", "Follow-up types and outcomes for the whole company. Add, rename, reorder, switch off.", "followups.html"],
     ["building", "Branches & staff", "Branches by region (city, state, PIN, GSTIN) and each staff member's role and branches.", "branches.html"],
     ["shield", "Roles & permissions", "Fixed roles × actions grid, settings values, trainer types, audit log. CEO only.", "roles.html"]
   ];
   var SOON = [
     ["leads", "Lead sources", "Walk-in, Referral, Facebook, Instagram and more."],
-    ["clock", "Follow-up types", "Call, WhatsApp, Visit planned, Free trial planned, Payment expected."],
     ["flag", "Lost reasons", "Reasons staff pick when a lead is marked as Lost."],
     ["tasks", "Lead stages", "New, Contacted, Trial, Negotiation. Converted and Lost are fixed."]
   ];
@@ -42,7 +42,7 @@
             esc(o[1]) + (o[0] === def ? ' <span class="muted">(default)</span>' : "") + "</button>";
         }).join("") + "</div></div>";
     }).join("");
-    document.getElementById("soon").innerHTML = LIVE.filter(function (s) { return (s[3] !== "values.html" || App.canEditSettingsValues()) && (s[3] !== "branches.html" || ["admin.viewBranches", "admin.viewStaff", "admin.regions"].some(function (k) { var v = App.can(k); return !!v && v !== "None"; })); }).map(function (s) {
+    document.getElementById("soon").innerHTML = LIVE.filter(function (s) { return (s[3] !== "values.html" || App.canEditSettingsValues()) && (s[3] !== "followups.html" || App.can("admin.followUps") === true) && (s[3] !== "branches.html" || ["admin.viewBranches", "admin.viewStaff", "admin.regions"].some(function (k) { var v = App.can(k); return !!v && v !== "None"; })); }).map(function (s) {
       return '<a class="card soon-card" href="' + s[3] + '"><span class="tl-ico">' + App.icon(s[0]) + '</span><strong>' + s[1] +
         '</strong><span class="cell-sub">' + s[2] + '</span><span class="badge badge-success">Open</span></a>';
     }).join("") + SOON.map(function (s) {

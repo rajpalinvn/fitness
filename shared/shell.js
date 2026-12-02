@@ -203,8 +203,8 @@
         '<button class="nav-item sb-toggle" data-sb-toggle data-tip="' + (collapsed ? "Expand sidebar" : "Collapse sidebar") +
           '" aria-label="' + (collapsed ? "Expand sidebar" : "Collapse sidebar") + '" aria-expanded="' + !collapsed + '">' +
           '<span class="nav-icon">' + App.icon(collapsed ? "chevrons-right" : "chevrons-left") + '</span><span class="nav-label">Collapse</span></button>' +
-        '<div class="sb-user" data-tip="' + esc(u.name + " · " + u.role) + '"><span class="avatar">' + esc(App.initials(u.name)) + "</span>" +
-          '<span class="sb-user-text"><span class="sb-user-name">' + esc(u.name) + '</span><span class="sb-user-role">' + esc(u.role) + "</span></span></div>" +
+        '<div class="sb-user" data-tip="' + esc(App.userLabel(u)) + '"><span class="avatar">' + esc(App.initials(u.name)) + "</span>" +
+          '<span class="sb-user-text"><span class="sb-user-name">' + esc(u.name) + '</span><span class="sb-user-role">' + esc(App.roleShort(u) + (u.branchIds.length && u.branchIds.length < DUMMY.branches.length ? " · " + App.userBranches(u) : u.branchIds.length ? " · All branches" : "")) + "</span></span></div>" +
         // Two lines under the user (#124): What's new (unseen count) + a small grey version line.
         '<button class="nav-item sb-news" data-whats-new data-tip="What&#39;s new" aria-label="What&#39;s new' + (unseen ? ", " + unseen + " new" : "") + '">' +
           '<span class="nav-icon">' + App.icon("info") + (unseen ? '<span class="nav-badge neutral" data-news-count>' + unseen + "</span>" : "") + "</span>" +
@@ -309,7 +309,7 @@
             '<span class="avatar">' + esc(App.initials(u.name)) + "</span></button>" +
           '<div class="dd-menu dd-right" data-dd-menu="user" role="menu" hidden>' +
             '<div class="dd-user"><span class="avatar avatar-lg">' + esc(App.initials(u.name)) + '</span><span><strong>' + esc(u.name) +
-              '</strong><span class="sb-user-role">' + esc(u.role) + "</span></span></div>" +
+              '</strong><span class="sb-user-role">' + esc(App.roleShort(u) + (u.branchIds.length && u.branchIds.length < DUMMY.branches.length ? " · " + App.userBranches(u) : u.branchIds.length ? " · All branches" : "")) + "</span></span></div>" +
             '<div class="dd-label dd-demo">View as (demo)</div>' +
             DUMMY.roles.map(function (r) { return menuItem('data-role="' + esc(r.name) + '"', esc(r.name), r.name === role); }).join("") +
             '<div class="dd-sep"></div>' +

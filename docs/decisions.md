@@ -915,3 +915,43 @@
     (E) Fixes: a client's composer names the real reason when follow-ups are blocked (client follow-ups need
     `clients.edit`; the owner is named), not "needs an owner"; NEXT STEP shows a PT trial as its assessment
     ("PT trial · ends today · Assessment #1"), never the approval value "Not needed".
+137. Part 8 (1 Dec 2026; real-app decisions). (A) Follow-up TYPES and OUTCOMES become company-wide admin lists (Settings >
+    Follow-ups, new grid row `admin.followUps`, CEO): one list for the whole company, no branch lists. Add, rename, drag to reorder,
+    switch off; never delete. Records keep the id AND the name used at the time (followUp.typeId + type, outcomeId + outcome).
+    Type = name, icon, channel (Call / Message / Visit / Trial / Payment / Other), made by (Staff / System), used on (Leads / Clients /
+    Both). Seed: Call, WhatsApp, Visit, Trial visit (staff); Trial ended, Payment expected (system, locked = rename only; staff never
+    pick them in Add follow-up); Video call (example, switched off). Outcome = name, group (Talked / Not talked), effect (Next = any
+    next follow-up / Reschedule = same type, new date, linked / Ask Lost), text box (Note or Reason, always required), shows for
+    (types; leads / clients), default next type. Seed: Talked: Interested (Next), Call later (Reschedule), Will visit (Next, Visit),
+    Not interested (Ask Lost), Will pay on date (Reschedule, Payment expected only); Not talked: No answer (Reschedule), Couldn't call
+    (Reschedule, Reason). Save is refused if any active type would have no active outcome in a group. Replaces the fixed code list of
+    #119. (B) Log outcome = two steps: "Did you talk to them?" Yes / No -> that group's chips -> Note / Reason -> Reschedule ("Reschedule
+    the <type> to" date + time) / Next ("Next follow-up" type, default from the outcome, + date + time) / Ask Lost (owner or a manager
+    with markLost: "Mark as Lost?" Yes / No -> next; a non-owner assignee only saves the outcome and the owner is notified; on clients
+    Ask Lost acts as Next). Next / reschedule is REQUIRED for the lead's owner unless the owner already has their own open follow-up
+    (system rows and other staff don't count); optional for a non-owner assignee and on clients. (C) A follow-up ends only 4 ways, each
+    one timeline line: outcome (assignee only); Cancel (assignee, reason REQUIRED); Close (CM / RM / CEO on someone else's, own branch,
+    reason required, assignee notified); System close (one line "System closed N follow-ups · because ..."). Overdue never closes
+    anything. Reschedule only comes from an outcome (no "Move date"). (D) Timeline (lead and client): open follow-ups pinned on top
+    (assignee: Log outcome + Cancel; manager: Close); chips All / Follow-ups / Notes / WhatsApp / Milestones with counts; "Filter by
+    role" (SE MXM CM RM CEO System); colour legend. A vertical line that stops at each icon; each entry = time, round icon coloured by
+    kind (blue follow-up, violet PT / trial, green sale / message, amber note, grey owner / system, red lost), one box whose first words
+    are always "Name ROLE", details on the 2nd line, the name never repeated. Outcome lines: "Arjun SE talked · Call later" +
+    "2nd follow-up · planned 28 Nov · done 3 days late" + note + "Rescheduled the Call 28 Nov -> 5 Dec" or "Next: Visit Sun 7 Dec,
+    10 am". Overdue badges only in NEXT STEP. (E) Settings > Staff > Deactivate = "Hand over work": nobody is deactivated while they
+    own leads, clients or open follow-ups. Per branch: One person, or Split equally among the branch's active SEs (ticked by default;
+    the CM can be added); no active SE = one person. Leads hottest first then next due, clients renewal soonest first, round-robin in
+    the listed order. Open follow-ups move with their lead / client (same date); follow-ups on other people's leads go to that lead's
+    owner. Preview per person (leads, hot, clients, follow-ups), reason required, "Hand over and deactivate". Timeline "System moved
+    this lead from Ravi SE to Arjun SE · because Ravi was deactivated"; one notice per new owner with the count. Deactivated staff
+    leave every picker. (F) No-owner lead (Released / Unassigned): ONE amber box "No owner · released <date> (was <name> SE)" with
+    Take this lead / Assign and one hint line; every other button full size, disabled, reason only in its tooltip; never reason
+    text inside or beside a button. (G) Part 7 corrections: (2) a cross-branch Ask to own moves the lead to the requester's branch on
+    approval and old-branch staff's open follow-ups go to the new owner, same date (same branch: unchanged); (3) Buy PT while PT runs
+    = "Next PT", starting when the current PT finishes (end date or last session, whichever first), never a replacement; (4)
+    cancelling a quote does NOT close the assessment; No sale only when the trial is over and no quote is open (a quote-only round
+    closes when its quote's valid-till has passed). (H) Short role everywhere a person is shown: "Arjun Nair (SE)" + branch line in
+    pickers; "Arjun SE" in the timeline; never "Sales Executive" in full. Follow-ups page default: CM / RM / CEO = Everyone,
+    others = Assigned to me. (I) Profile badges max 3 (Client + ONE status + source; Lead + stage or trial + one flag or
+    temperature); money in whole rupees ("Per session ₹917"); Membership tab shows membership and PT payments apart; the red
+    button keeps its colour on hover. (J) Seed stories so every role (SE, MXM, CM, RM, CEO, System) acts in a timeline.

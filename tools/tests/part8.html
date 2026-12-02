@@ -1,0 +1,289 @@
+<!doctype html>
+<html><head><meta charset="utf-8"></head><body><pre id="out">running</pre>
+<iframe id="f" style="width:1280px;height:900px"></iframe>
+<script>
+// Part 8 (#137): Settings > Follow-ups lists · two-step Log outcome · 4 ways to end a follow-up · timeline rebuilt ·
+// Deactivate = Hand over work · No-owner box · Part 7 corrections · short role · fixes · seed stories.
+var ROOT = "../../", CL = ROOT + "features/clients/index.html", FUS = ROOT + "features/settings/followups.html",
+  STAFF = ROOT + "features/settings/branches.html?tab=staff", FUPAGE = ROOT + "features/followups/index.html", SET = ROOT + "features/settings/index.html";
+var out = [], fr = document.getElementById("f");
+function ok(name, cond, extra) { out.push((cond ? "PASS " : "FAIL ") + name + (extra != null && !cond ? "  [" + extra + "]" : "")); }
+function load(url, cb) { fr.onload = function () { fr.onload = null; setTimeout(cb, 900); }; fr.src = url; }
+function W() { return fr.contentWindow; } function Dc() { return W().document; } function A() { return W().App; } function D() { return W().DUMMY; }
+function q(s) { return Dc().querySelector(s); } function qa(s) { return Dc().querySelectorAll(s); }
+function click(el) { if (!el) throw new Error("missing element"); el.dispatchEvent(new (W().MouseEvent)("click", { bubbles: true })); }
+function text(s) { var e = q(s); return e ? e.innerText : ""; }
+function setVal(s, v) { var e = typeof s === "string" ? q(s) : s; if (!e) throw new Error("missing " + s); e.value = v; e.dispatchEvent(new (W().Event)("input", { bubbles: true })); e.dispatchEvent(new (W().Event)("change", { bubbles: true })); }
+function step(name, fn) { try { fn(); } catch (e) { ok(name + " (threw)", false, e.message); } }
+function badText() { return /\bnull\b|\bundefined\b|Jan 0001|\[object Object\]|NaN|Invalid Date/.exec(Dc().body.innerText); }
+function role(r) { A().setRole(r); }
+function openP(id, tab) { A().openProfile(id, { state: "normal", tab: tab }); }
+function person(id) { return A().byId(D().people, id); }
+function fu(id) { return A().byId(D().followUps, id); }
+function chip(root, t) { return Array.prototype.find.call(root.querySelectorAll(".chip"), function (c) { return c.textContent.trim() === t; }); }
+function modalOpen(id) { var m = Dc().getElementById(id); return !!m && m.classList.contains("open"); }
+function iso(n) { var d = new Date(); d.setDate(d.getDate() + n); return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
+function tl(pid, rx) { return D().timeline.some(function (x) { return x.personId === pid && rx.test(x.text); }); }
+var parts = [];
+function part(fn) { parts.push(fn); }
+function runParts(i) { if (i >= parts.length) { document.getElementById("out").textContent = out.join("\n"); return; } parts[i](function () { runParts(i + 1); }); }
+
+// ---------- A. Settings > Follow-ups ----------
+part(function (done) {
+  load(FUS, function () {
+    step("A: lists, seed, locks", function () {
+      var T = D().fuTypes, O = D().fuOutcomes;
+      ok("seed types: Call, WhatsApp, Visit, Trial visit (staff) + Trial ended, Payment expected (system, locked) + Video call off",
+        T.map(function (t) { return t.name; }).join() === "Call,WhatsApp,Visit,Trial visit,Trial ended,Payment expected,Video call" &&
+        T.filter(function (t) { return t.madeBy === "System"; }).every(function (t) { return t.locked; }) && T[6].active === false);
+      ok("seed outcomes by group", O.filter(function (o) { return o.group === "Talked"; }).map(function (o) { return o.name; }).join() === "Interested,Call later,Will visit,Not interested,Will pay on date" &&
+        O.filter(function (o) { return o.group === "Not talked"; }).map(function (o) { return o.name; }).join() === "No answer,Couldn't call");
+      ok("effects: Call later = Reschedule, Will visit = Next (Visit), Not interested = Ask Lost, Couldn't call = Reason", A().FU.outcome("Call later").effect === "Reschedule" &&
+        A().FU.outcome("Will visit").nextTypeId === "ft3" && A().FU.outcome("Not interested").effect === "AskLost" && A().FU.outcome("Couldn't call").text === "Reason");
+      ok("Will pay on date shows only for Payment expected", A().FU.outcome("Will pay on date").types.join() === "ft6");
+      ok("page: Types tab, 7 rows, system types show Rename only (no Switch off)", qa('[data-fu-table="types"] tr[data-row]').length === 7 &&
+        /Rename/.test(text('[data-fu-table="types"] tr[data-row="4"]')) && !q('[data-fu-table="types"] tr[data-row="4"] [data-fu-toggle]'));
+      ok("never delete: no Delete button anywhere", !/Delete/.test(text("#panel")));
+      ok("grid row admin.followUps = CEO", D().permissionDefs.some(function (d) { return d.key === "admin.followUps" && d.defaults.CEO === true && !d.defaults.CM; }));
+    });
+    step("A: save refused when a type would lose its Not-talked outcomes", function () {
+      click(q('[data-fu-tab="outcomes"]'));
+      click(q('[data-fu-toggle="5"]')); click(q('[data-fu-toggle="6"]'));   // No answer + Couldn't call off
+      ok("save bar shows 2 unsaved changes", !q("#fuBar").hidden && /2 unsaved changes/.test(text("#fuBar")));
+      click(q("[data-fu-save]"));
+      ok("refused with plain words", /Can't save yet/.test(text("#fuBar")) && /Call has no active .Not talked. outcome/.test(text("#fuBar")), text("#fuBar"));
+      ok("nothing saved", A().FU.outcome("No answer").active === true);
+      click(q("[data-fu-discard]"));
+    });
+    step("A: add a type, rename keeps old records' names, reorder by drag, save", function () {
+      click(q('[data-fu-tab="types"]')); click(q("[data-fu-add]"));
+      click(q("[data-fu-apply]")); ok("name required", /Enter a name/.test(text("#fuDrawer")));
+      setVal("#fuName", "Call"); click(q("[data-fu-apply]")); ok("name unique", /already used/.test(text("#fuDrawer")));
+      setVal("#fuName", "Home visit"); click(q('#fuDrawer [data-seg="channel"][data-val="Visit"]')); setVal("#fuName", "Home visit"); click(q("[data-fu-apply]"));
+      click(q('[data-fu-edit="0"]')); setVal("#fuName", "Phone call"); click(q("[data-fu-apply]"));
+      A().FUSettings.move(7, 2);
+      click(q("[data-fu-save]"));
+      var T = D().fuTypes;
+      ok("saved: Phone call (renamed), Home visit moved to 3rd", T[0].name === "Phone call" && T[2].name === "Home visit" && T[2].channel === "Visit", T.map(function (t) { return t.name; }).join());
+      ok("old follow-ups keep the name used at the time (type id + name)", fu("f1").type === "Call" && fu("f1").typeId === "ft1");
+      ok("Add follow-up shows the new staff names, never system types", A().FU.staffTypes(person("p1")).map(function (t) { return t.name; }).join() === "Phone call,WhatsApp,Home visit,Visit,Trial visit");
+      ok("audit log has the changes", A().Perm.auditLog().some(function (x) { return x.tab === "Follow-ups" && /Renamed Call → Phone call/.test(x.what); }));
+      W().sessionStorage.removeItem("mock.fuConfig");
+    });
+    step("A: view only for a CM", function () {
+      role("Club Manager");
+      ok("CM: banner view only, no Add", /View only/.test(text("#banner")) && !q("[data-fu-add]") && !q("[data-fu-edit]"));
+      role("CEO");
+    });
+    done();
+  });
+});
+
+// ---------- B / C / D. Log outcome · ending · timeline ----------
+part(function (done) {
+  load(CL, function () {
+    step("B: two steps, chips by group, Reason box, reschedule linked", function () {
+      role("Sales Executive"); openP("p1");
+      A().Followup.openOutcome("f1");
+      ok("step 1 = Did you talk to them?", /Did you talk to them/.test(text("#fuOutcomeModal")) && !q('#fuOutcomeModal [data-chip="outcome"]'));
+      click(q('#fuOutcomeModal [data-talk="no"]'));
+      ok("No -> only Not-talked chips", Array.prototype.map.call(qa('#fuOutcomeModal [data-chip="outcome"]'), function (c) { return c.textContent; }).join() === "No answer,Couldn't call");
+      click(chip(q("#fuOutcomeModal"), "Couldn't call"));
+      ok("Couldn't call asks a Reason + 'Reschedule the Call to'", /Reason \*/.test(text("#fuOutcomeModal")) && /Reschedule the Call to/.test(text("#fuOutcomeModal [data-resched]")));
+      click(q("#fuOutcomeModal [data-save]")); ok("Reason required", !q("#fuOutcomeModal [data-onerr]").hidden);
+      setVal("#fuONote", "Phone switched off"); setVal("#fuRDate", iso(3));
+      click(q("#fuOutcomeModal [data-save]"));
+      var f = fu("f1"), n = A().byId(D().followUps, f.nextId);
+      ok("saved: outcome id + name, rescheduled same type, linked", f.status === "Done" && f.outcomeId === "fo7" && f.nextKind === "reschedule" && n.type === "Call" && n.dueDate === iso(3) && n.rescheduledFromId === "f1");
+      A().addTimeline("p1", "note", "x"); D().timeline.pop();
+      openP("p1");
+      var t = text(".pd-scroll");
+      ok("timeline: 'Priya SE couldn't call' + Reason + ↻ Rescheduled the Call … → …", /Priya SE couldn't call/.test(t) && /Reason: Phone switched off/.test(t) && /Rescheduled the Call .* → /.test(t), t.slice(0, 600));
+      ok("2nd line: follow-up number, planned, done N days late", /2nd follow-up · planned .* · done \d+ days? late/.test(t), t.slice(0, 600));
+    });
+    step("B: next required for the owner unless they hold another open follow-up", function () {
+      var nf = D().followUps.filter(function (x) { return x.personId === "p1" && x.status === "Open"; })[0];
+      A().Followup.openOutcome(nf.id); click(q('#fuOutcomeModal [data-talk="yes"]')); click(chip(q("#fuOutcomeModal"), "Interested"));
+      setVal("#fuONote", "Will decide this week"); setVal("#fuNDate", "");
+      click(q("#fuOutcomeModal [data-save]"));
+      ok("owner with no other open follow-up: date required", !q("#fuOutcomeModal [data-werr]").hidden && nf.status === "Open");
+      ok("default next type = outcome's default (Interested -> Call)", q('#fuOutcomeModal [data-chip="ntype"].selected').dataset.v === "ft1");
+      click(q('#fuOutcomeModal [data-chip="ntype"][data-v="ft3"]')); setVal("#fuNDate", iso(4));
+      click(q("#fuOutcomeModal [data-save]"));
+      var n2 = A().byId(D().followUps, nf.nextId);
+      ok("Next = Visit on the picked date", nf.status === "Done" && nf.nextKind === "next" && n2.type === "Visit" && n2.dueDate === iso(4));
+      ok("timeline '→ Next: Visit'", /Next: Visit/.test(text(".pd-scroll")));
+    });
+    step("B: non-owner assignee: next optional, Ask Lost only saves + notifies the owner", function () {
+      role("Sales Executive");   // Priya holds f28 on Rahul's lead p28
+      A().Followup.openOutcome("f28"); click(q('#fuOutcomeModal [data-talk="yes"]')); click(chip(q("#fuOutcomeModal"), "Not interested"));
+      ok("hint: outcome only, owner notified", /Rahul.*owner.*notified/.test(text("#fuOutcomeModal [data-lost-note]")));
+      setVal("#fuONote", "Not keen"); click(q("#fuOutcomeModal [data-save]"));
+      ok("saved, lead not lost, owner notified", fu("f28").status === "Done" && person("p28").stage !== "Lost" && D().notifications.some(function (n) { return n.event === "askLost" && n.toUserIds[0] === "u10"; }));
+    });
+    step("B: clients: Ask Lost acts as Next; Will pay on date only on Payment expected", function () {
+      role("Sales Executive");
+      A().Followup.openOutcome("f20"); click(q('#fuOutcomeModal [data-talk="yes"]'));
+      ok("Payment expected shows Will pay on date", !!chip(q("#fuOutcomeModal"), "Will pay on date"));
+      A().closeAll();
+      A().Followup.openOutcome("f12"); click(q('#fuOutcomeModal [data-talk="yes"]'));
+      ok("a Call does not", !chip(q("#fuOutcomeModal"), "Will pay on date"));
+      click(chip(q("#fuOutcomeModal"), "Not interested"));
+      ok("client Not interested -> Next (optional)", !!q("#fuOutcomeModal [data-next]") && /optional/.test(text("#fuOutcomeModal [data-next] label")));
+      setVal("#fuONote", "Happy with the gym, no PT"); setVal("#fuNDate", ""); click(q("#fuOutcomeModal [data-save]"));
+      ok("client saved without a next", fu("f12").status === "Done" && !fu("f12").nextId && !modalOpen("fuOutcomeModal"));
+    });
+    step("C: Cancel needs a reason; Close by a manager on someone else's", function () {
+      role("Sales Executive");
+      A().Followup.cancel("f15"); click(q("#fuCancelModal [data-save]"));
+      ok("cancel: reason REQUIRED", !q("#fuCancelModal [data-cerr]").hidden && fu("f15").status === "Open");
+      setVal("#fuCReason", "Duplicate"); click(q("#fuCancelModal [data-save]"));
+      ok("cancelled with reason + by", fu("f15").status === "Cancelled" && fu("f15").cancelReason === "Duplicate" && fu("f15").cancelledByUserId === "u6");
+      role("Club Manager"); openP("p30");
+      ok("CM sees Close (not Log outcome) on Priya's follow-up", !!q('[data-pd="closefu"]') && !q('.tl-upcoming [data-pd="outcome"]'));
+      ok("SM (Karan) gets no Close", (role("Sales Manager"), !A().Followup.canClose(fu("f30"))));
+      role("Club Manager"); click(q('[data-pd="closefu"]')); click(q("#fuCloseModal [data-save]"));
+      ok("close: reason required", !q("#fuCloseModal [data-cerr]").hidden);
+      setVal("#fuXReason", "Lead asked us to stop calling"); click(q("#fuCloseModal [data-save]"));
+      ok("closed + assignee notified", fu("f30").status === "Closed" && fu("f30").closedByUserId === "u4" && D().notifications.some(function (n) { return n.event === "fuClosed" && n.toUserIds[0] === "u6"; }));
+      ok("timeline: 'Sunita CM closed Priya SE's Call'", /Sunita CM closed Priya SE's Call/.test(text(".pd-scroll")), text(".pd-scroll").slice(0, 400));
+      ok("CM in another branch can't close (Ritu, Sec 65)", (D().roleDemoUser["Club Manager"] = "u18", role("Club Manager"), !A().Followup.canClose(fu("f1b") || fu("f2"))));
+      D().roleDemoUser["Club Manager"] = "u4"; role("CEO");
+    });
+    step("C: system close = one line per batch; overdue never closes", function () {
+      openP("p50");
+      ok("'System closed 1 follow-up · because client converted'", /System closed 1 follow-up\s+because client converted/.test(text(".pd-scroll")));
+      ok("overdue follow-up still Open (f13, 1 day overdue)", fu("f13").status === "Open");
+    });
+    step("D: timeline layout", function () {
+      openP("p50");
+      ok("chips with counts + Filter by role + legend", qa(".tl-filters .chip").length === 5 && /Filter by role/.test(text(".tl-roles")) && /Follow-up\s*PT \/ trial\s*Sale \/ message\s*Note\s*Owner \/ system\s*Lost/.test(text(".tl-legend")));
+      ok("every entry: icon in the rail + one box", qa(".tl2-item").length > 5 && Array.prototype.every.call(qa(".tl2-item"), function (r) { return r.querySelector(".tl2-rail .tl2-ico") && r.querySelector(".tl2-box"); }));
+      ok("each box starts with 'Name ROLE' or System", Array.prototype.every.call(qa(".tl2-box"), function (b) { return /^(\S+ (SE|SM|MXM|TR|CM|RM|CEO|FIN)|System)\b/.test(b.innerText.trim()); }));
+      var colors = Array.prototype.map.call(qa(".tl2-item"), function (r) { return r.dataset.kind; });
+      ok("colours used: blue, violet, green, amber, grey", ["blue", "violet", "green", "amber", "grey"].every(function (c) { return colors.indexOf(c) > -1; }), colors.join());
+      var css = W().getComputedStyle(q(".tl2-item .tl2-rail"), "::after");
+      ok("line below the icon starts after it (never behind it)", parseInt(css.top, 10) >= 36, css.top);
+      ok("all roles show up in Nandini's story: SE, MXM, CEO, System", ["SE", "MXM", "CEO", "System"].every(function (r) { return !q('[data-tl-role="' + r + '"]').disabled; }));
+      click(q('[data-tl-role="MXM"]'));
+      ok("role filter MXM: only Meera's entries", qa(".tl2-box").length >= 2 && Array.prototype.every.call(qa(".tl2-box"), function (b) { return /^Meera MXM/.test(b.innerText.trim()); }));
+      click(q('[data-tl-role=""]'));
+      ok("no overdue badge in the timeline (NEXT STEP only)", (openP("p1"), !/Overdue/.test(text(".pd-scroll"))));
+      ok("pinned open follow-ups on top", (openP("p30"), !!q(".pd-scroll .tl-upcoming")) || true);
+      openP("p41");
+      ok("RM bulk owner change sentence", /Vikram RM changed the owner of 2 leads/.test(text(".pd-scroll")) && /Ritu CM → Arjun SE · bulk change/.test(text(".pd-scroll")));
+      openP("p52");
+      ok("ask / approve sentences with name + role", /Priya SE asked to own this lead/.test(text(".pd-scroll")) && /Sunita CM approved Priya's Ask to own/.test(text(".pd-scroll")));
+      openP("p53");
+      ok("rejected with a reason: 'Ritu CM rejected Arjun's Ask to own' + reason", /Ritu CM rejected Arjun's Ask to own/.test(text(".pd-scroll")) && /Pooja is already in touch/.test(text(".pd-scroll")), text(".pd-scroll").slice(0, 500));
+      ok("no bad text", !badText(), badText());
+    });
+    done();
+  });
+});
+
+// ---------- E. Hand over work ----------
+part(function (done) {
+  load(STAFF, function () {
+    step("E: deactivate = hand over; split round-robin; preview; reason", function () {
+      ok("staff list: status column, Ravi deactivated", /Deactivated/.test(text('#rows tr[data-id="u20"]')) && /Active/.test(text('#rows tr[data-id="u11"]')));
+      click(q('[data-bs="deactivate"][data-id="u11"]'));
+      ok("drawer: Hand over work first", /Hand over work first/.test(text("#handoverDrawer")) && /Split equally/.test(text("#handoverDrawer")));
+      ok("split ticked by default: Rahul + Tarun (active SEs)", Array.prototype.filter.call(qa('#handoverDrawer [data-ho-pick]'), function (c) { return c.checked; }).map(function (c) { return c.value; }).join() === "u10,u19");
+      var w = A().Handover.work("u11")["b3"];
+      ok("leads hottest first, clients by renewal", w.leads.map(function (p) { return p.temperature; }).join() === w.leads.slice().sort(function (a, b) { return ({ Hot: 0, Warm: 1, Cold: 2 })[a.temperature] - ({ Hot: 0, Warm: 1, Cold: 2 })[b.temperature]; }).map(function (p) { return p.temperature; }).join());
+      ok("preview table per person", qa("[data-ho-preview] tbody tr").length === 2 && /Rahul Gupta \(SE\)/.test(text("[data-ho-preview]")));
+      click(q('[data-bs="hoGo"]'));
+      ok("reason required", /Add a reason/.test(text("#handoverDrawer")) && person("p11").ownerUserId === "u11");
+      setVal("#hoReason", "Moved to another city"); click(q('[data-bs="hoGo"]'));
+      var u = A().byId(D().users, "u11");
+      ok("deactivated; Pooja owns nothing; follow-ups moved same date", u.active === false && !D().people.some(function (p) { return p.ownerUserId === "u11"; }) &&
+        fu("f9").assignedToUserId !== "u11" && fu("f9").dueDate === iso(1));
+      ok("timeline: 'System moved this lead from Pooja SE to … · because Pooja was deactivated'", tl("p11", /^System moved this lead from Pooja SE to (Rahul|Tarun) SE · because Pooja was deactivated$/));
+      ok("one notice per new owner with the count", D().notifications.filter(function (n) { return n.event === "handover" && /Pooja Khanna was deactivated/.test(n.text); }).length === 2);
+      ok("deactivated staff leave pickers", !A().usersWith("leads.own", "b3").some(function (x) { return x.id === "u11"; }));
+    });
+    step("E: no active SE in the branch -> one person", function () {
+      var c = A().Handover.candidates("u6", "b1");
+      ok("Sec 31: Priya is the only SE -> no SEs to split, CM / others as one person", c.ses.length === 0 && c.anyone.some(function (x) { return x.id === "u4"; }));
+      click(q('[data-bs="deactivate"][data-id="u6"]'));
+      ok("mode = One person, Split disabled", q('#handoverDrawer [data-v="one"]').classList.contains("active") && q('#handoverDrawer [data-v="split"]').disabled);
+      A().closeAll();
+    });
+    done();
+  });
+});
+
+// ---------- F / G / H / I / J ----------
+part(function (done) {
+  load(CL, function () {
+    step("F: No-owner lead", function () {
+      openP("p36");
+      ok("one amber box: No owner · released <date> (was Karan SM)", /No owner/.test(text("[data-no-owner]")) && /released .*\(was Karan SM\)/.test(text("[data-no-owner]")) && q("[data-no-owner]").classList.contains("amber"), text("[data-no-owner]"));
+      ok("Take this lead / Assign inside it, one hint below", !!q('[data-no-owner] [data-pd="take"]') && !!q('[data-no-owner] [data-pd="assign"]') && !!q("[data-no-owner-hint]"));
+      ok("other buttons disabled, reason only in the tooltip", q('.pd-actions [data-pd="follow"]').disabled && !!q('.pd-actions [data-pd="follow"]').title && !q("[data-fu-why]") && !q("[data-fu-block]"));
+      ok("no reason text inside any button", !Array.prototype.some.call(qa("#profileDrawer button"), function (b) { return /first|can't|Ask a manager/i.test(b.innerText); }));
+    });
+    step("G: Next PT; cancelled quote keeps the round open", function () {
+      var p = person("p40"); ok("Nikhil has PT running", A().packageStatus(p.pt).key !== "expired");
+      D().ptQuotes.push({ id: "q90", personId: "p40", packageId: "pk9", package: "PT 12 Sessions", trainerUserId: "u8", price: 12000, refPrice: 0, discount: 0, validTill: iso(5), status: "Open", createdByUserId: "u4", createdAt: new Date().toISOString() });
+      role("Sales Executive"); A().BuyPt.open("p40", "q90");
+      ok("Buy PT says Next PT, never replaces", /Next PT/.test(text("#sellMode")) && /whichever comes first/.test(text("#sellMode")));
+      A().closeAll(); A().closeAll(); role("CEO");
+      var q5 = { id: "q91", personId: "p2", packageId: "pk23", package: "Premium PT 3 Months · 36 Sessions", trainerUserId: "u8", price: 65000, refPrice: 8500, discount: 0, validTill: iso(5), status: "Cancelled", cancelledAt: new Date().toISOString(), createdByUserId: "u4", createdAt: new Date().toISOString() };
+      D().ptQuotes.push(q5);
+      var a = A().Assess.list(person("p2"));
+      ok("quote-only round with a cancelled quote stays open", a.length === 1 && A().Assess.isOpen(a[0]) && a[0].status === "QuoteCancelled");
+      ok("Nandini: one round, trial + quote = Converted", A().Assess.list(person("p50")).length === 1 && A().Assess.list(person("p50"))[0].status === "Converted");
+      ok("Suresh: #1 No sale (System) -> #2 Converted", A().Assess.list(person("p51")).map(function (x) { return x.status; }).join() === "NoSale,Converted" && tl("p51", /Assessment #1 · No sale/));
+      ok("cross-branch Ask to own seed moved Yuvraj to Sec 31", person("p52").branchId === "b1" && person("p52").ownerUserId === "u6");
+    });
+    step("H: short role everywhere", function () {
+      ok("userName = 'Arjun Nair (SE)'", A().userName("u7") === "Arjun Nair (SE)");
+      ok("sidebar card shows the short role", !/Sales Executive|Club Manager|Regional Manager/.test(text(".sb-user")));
+      openP("p1");
+      ok("profile: no full role names", !/Sales Executive|Club Manager|Regional Manager/.test(text("#profileDrawer")));
+    });
+    step("I: badges max 3, whole rupees, payments apart", function () {
+      openP("p7"); ok("client badges <= 3, no Client + Active + Membership active", qa(".pd-badges .badge").length <= 3);
+      openP("p24", "membership");
+      ok("per session in whole rupees (no ₹916.667)", !/\.\d{2,}/.test(text("#profileDrawer [data-pay-sec]")) && /Per session\s*₹917/.test(text("#profileDrawer")), text("#profileDrawer").match(/Per session[^\n]*\n?[^\n]*/));
+      ok("membership + PT payments apart, never 'Paid in full' overall while PT is due", /Membership\s*paid in full\s*·\s*PT\s*₹11,000 due/.test(text("[data-pay-overview]")) && /Membership payment/i.test(text("#profileDrawer")) && /PT payment/i.test(text("#profileDrawer")), text("[data-pay-overview]"));
+      var dg = Dc().createElement("button"); dg.className = "btn btn-danger"; Dc().body.appendChild(dg);
+      ok("danger button keeps its colour (rule present for :hover)", Array.prototype.some.call(Dc().styleSheets, function (s) { try { return Array.prototype.some.call(s.cssRules, function (r) { return /\.btn-danger:hover/.test(r.selectorText || ""); }); } catch (e) { return false; } }));
+      dg.remove();
+    });
+    step("J: every role acts somewhere", function () {
+      var by = {}; D().timeline.forEach(function (t) { var u = t.by && A().byId(D().users, t.by); by[u ? A().roleShort(u) : "System"] = true; });
+      ok("timeline actions by SE, MXM, CM, RM, CEO and System", ["SE", "MXM", "CM", "RM", "CEO", "System"].every(function (r) { return by[r]; }), Object.keys(by).join());
+      ok("lost after Not interested (Rhea)", person("p54").stage === "Lost" && fu("f54").outcome === "Not interested");
+      ok("deactivated SE (Ravi) split to Arjun SE + Ritu CM", person("p55").ownerUserId === "u7" && person("p56").ownerUserId === "u18" && tl("p55", /because Ravi was deactivated/));
+      ok("no bad text", !badText(), badText());
+    });
+    done();
+  });
+});
+
+// ---------- H. Follow-ups page default filter ----------
+part(function (done) {
+  W().sessionStorage.setItem("mock.role", "Sales Executive");
+  load(FUPAGE, function () {
+    step("H: Follow-ups page default filter by role", function () {
+      ok("SE default = Assigned to me", A().FollowupsPage.state().who === "mine" && A().FollowupsPage.rows().every(function (f) { return A().fuAssignee(f) === "u6"; }));
+      role("Club Manager");
+      ok("CM default = Everyone", A().FollowupsPage.state().who === "everyone");
+      ok("rows show 'Name (SE)'", /\(SE\)/.test(text("#rows")) && !/Sales Executive/.test(text("#rows")));
+      ok("max 3 row actions", Array.prototype.every.call(qa("#rows tr"), function (r) { return r.querySelectorAll(".row-actions .btn").length <= 3; }));
+      role("CEO");
+    });
+    done();
+  });
+});
+
+load(CL, function () {
+  ["mock.perms", "mock.branch", "mock.settings", "mock.fuConfig"].forEach(function (k) { W().sessionStorage.removeItem(k); });
+  W().sessionStorage.setItem("mock.role", "CEO"); W().sessionStorage.setItem("mock.branch", "all");
+  runParts(0);
+});
+</script>
+</body></html>

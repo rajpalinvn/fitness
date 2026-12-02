@@ -148,7 +148,7 @@
         "The trial is booked at once; approval stays <strong>Pending</strong> until they mark it Approved / Rejected. Rejected is only recorded.</p>" +
       '<div class="field"><label for="trComment">Comment <span class="req">*</span></label><textarea class="input' + inv("comment") + '" id="trComment" data-k="comment" rows="2" placeholder="Why this trial, e.g. Wants to try the floor before the Quarterly">' + esc(C.comment) + "</textarea>" + err("comment") + "</div>" +
       (apr.length ? '<div class="field"><label for="trApprover">Approval asked from <span class="req">*</span></label><select class="input' + inv("approverId") + '" id="trApprover" data-k="approverId"><option value="">Choose…</option>' +
-          apr.map(function (u) { return '<option value="' + u.id + '"' + (u.id === C.approverId ? " selected" : "") + ">" + esc(u.name) + " · " + esc(u.role) + "</option>"; }).join("") + "</select>" + err("approverId") + "</div>"
+          apr.map(function (u) { return '<option value="' + u.id + '"' + (u.id === C.approverId ? " selected" : "") + ">" + esc(App.userLabel(u)) + " · " + esc(App.userBranches(u)) + "</option>"; }).join("") + "</select>" + err("approverId") + "</div>"
         : '<div class="callout callout-warn">' + icon("alert") + "<span><strong>No approver available at " + esc(App.branchName(p.branchId)) + ".</strong> The trial is booked anyway with status \"No approver available\"; the CEO sees it in Trial approvals pending.</span></div>"));
   }
   function check3() {
@@ -227,7 +227,7 @@
     App.toast(type + " trial booked for " + p.name, "success");
     App.dataChanged();
     if (!App.Followup.openFollowUps(p.id).length) setTimeout(function () {
-      App.Followup.openAdd(p.id, { title: "Set next follow-up", type: "Visit planned", intro: "Trial booked. When will you follow up?", cancelText: "Later" });
+      App.Followup.openAdd(p.id, { title: "Set next follow-up", type: "Visit", intro: "Trial booked. When will you follow up?", cancelText: "Later" });
     }, 50);
   }
 
@@ -276,7 +276,7 @@
     m2.title.textContent = "Request PT quote";
     m2.body.innerHTML = '<p class="muted">' + esc(p.name) + " · " + esc(App.branchName(p.branchId)) + ". The CM / MXM decides the trainer, price and an optional PT trial; you then bill exactly that quote.</p>" +
       '<div class="field"><label for="qrAsk">Ask <span class="req">*</span></label><select class="input" id="qrAsk"><option value="">Choose…</option>' +
-        ask.map(function (u) { return '<option value="' + u.id + '"' + (ask.length === 1 ? " selected" : "") + ">" + esc(u.name) + " · " + esc(u.role) + "</option>"; }).join("") + "</select>" +
+        ask.map(function (u) { return '<option value="' + u.id + '"' + (ask.length === 1 ? " selected" : "") + ">" + esc(App.userLabel(u)) + " · " + esc(App.userBranches(u)) + "</option>"; }).join("") + "</select>" +
         '<span class="hint">Staff of ' + esc(App.branchName(p.branchId)) + ' who make PT quotes. They can open this lead while the request is open.</span></div>' +
       '<div class="field"><label for="qrNote">Note <span class="req">*</span></label><textarea class="input" id="qrNote" rows="2" placeholder="e.g. Wants weight-loss PT, mornings, budget about ₹25,000"></textarea></div>' +
       '<span class="error" data-qerr hidden></span>';

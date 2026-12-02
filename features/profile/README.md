@@ -174,3 +174,24 @@ Ready for review
 **Fixes:** client composer hint names the real reason (client follow-ups need "Edit client details + client follow-ups"; the owner is named) · NEXT STEP PT trial line = "PT trial · ends today · Assessment #N" (no "Not needed").
 
 States: card hidden when nothing applies; Buy PT errors as Convert payment (minimum, due date); success toast "<name> · PT bought".
+
+## Part 8 (#137): timeline · No-owner box · badges · payments
+
+**Timeline** (lead and client): open follow-ups pinned on top (assignee: Log outcome + Cancel; CM / RM / CEO on someone else's: Close; no overdue badge here). Chips All / Follow-ups / Notes / WhatsApp / Milestones with counts; "Filter by role" (All SE MXM CM RM CEO System; roles with no entries are disabled); colour legend at the bottom. Each entry: time · round icon on a vertical line that stops at the icon · one box. First words always "Name ROLE" (or "System"), the action, details on the 2nd line; the name is never repeated.
+
+| Kind | Colour | Example |
+|---|---|---|
+| Follow-up (done / cancelled / closed) | blue | "Rahul SE talked · Call later" / "2nd follow-up · planned 16 Nov · done 3 days late" / "Rescheduled the Call 16 Nov → 19 Nov" |
+| PT / trial / quote | violet | "Meera MXM · Assessment #1 started" |
+| Sale / payment | green | "Rahul SE converted to Client" · "received ₹65,000" |
+| Note | amber | "Anita CEO noted" + the note |
+| Owner / system | grey | "Vikram RM changed the owner of 2 leads" / "System moved this lead from Ravi SE to Arjun SE · because Ravi was deactivated" |
+| Lost | red | "Arjun SE marked as Lost · Not interested" |
+
+**No owner** (Released / Unassigned lead): ONE amber box "No owner · released <date> (was Karan SM)" with Take this lead / Assign and one hint line below; Follow-up / Book trial etc. stay full size, disabled, the reason only in the tooltip.
+
+**Badges** max 3: Client + ONE status (Active / Membership · renewal due / PT on hold / Expired / Ex-client) + source. Lead + stage (or "Trial · Membership" while a trial runs) + one flag (Transferred in / Releases soon / Re-opened / Trial ended / Meta) or the temperature. Source and temperature are also in the facts list.
+
+**Membership tab:** a "Payments · Membership … · PT …" line, then "Membership payment" and "PT payment" sections apart (never "Paid in full" for the whole client while PT is due). Per session in whole rupees. "Next PT" section when PT was bought while PT runs (#137 G3).
+
+**Status:** Ready for review.

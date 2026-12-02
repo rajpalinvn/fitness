@@ -10,7 +10,8 @@
 | Mark as Lost modal | `App.Lead.markLost(personId)` | From drawer "More", or the "Mark as Lost?" step of Log outcome. |
 | Re-open modal | `App.Lead.reopen(personId)` | From the drawer on a Lost lead. |
 | Assign / change owner modal | `App.Lead.assign(personId)` | From list "Assign" and drawer owner. |
-| Follow-ups list screen | — | Not built yet (later screen). |
+| Follow-ups list screen | `features/followups/index.html` | #137: every OPEN follow-up you can see, soonest first. "Whose": Assigned to me / Everyone (default CM / RM / CEO = Everyone, others = Assigned to me); "When": All / Overdue / Due today / Upcoming. Row actions: Log outcome (assignee) · Close (manager) · Open. |
+| Close follow-up modal | `App.Followup.close(followUpId)` | #137 C: CM / RM / CEO on someone else's follow-up, own branch. Reason required; assignee notified. |
 
 ## 2. Flow
 - **Log outcome**: outcome chips → Save →
@@ -26,7 +27,7 @@
 ### Add follow-up (shared form)
 | Field | Type | Required | Unique | Default | Notes |
 |---|---|---|---|---|---|
-| Type | chips | Yes | No | Call (next step: same type as the finished one) | FIXED code list (#119), not a master: Call (CALL), WhatsApp (WHATSAPP), Visit planned (VISIT_PLANNED), Free trial planned (FREE_TRIAL_PLANNED), Payment expected (PAYMENT_EXPECTED) |
+| Type (`typeId` + `type` name at the time) | chips | Yes | No | first active staff type (Call) | #137: the ACTIVE STAFF types of Settings › Follow-ups used on this person's kind. System types (Trial ended, Payment expected) never show here. |
 | When (`dueDate`) | chips | Yes | No | Tomorrow | Tomorrow, In 3 days, In 1 week, Custom (date picker, not in the past). Stored as "YYYY-MM-DD". |
 | Time (`dueTime`) | time | No | No | 11:00 | Clear it for "any time" (stored null). Status is by date only (decision #24). |
 | Note | text area | **Yes** (#127) | No | — | "Add a note: what is this follow-up about?" |
@@ -94,3 +95,54 @@
 
 ## 5. Status
 Ready for review (shared components). Follow-ups list screen: Draft.
+
+## Part 8 (#137): admin lists · two-step Log outcome · 4 ways to end · Follow-ups page
+
+### Settings › Follow-ups (`features/settings/followups.html`, grid row `admin.followUps`, CEO; others view only)
+Tabs Types / Outcomes. Add, rename, drag to reorder, switch off; never delete. Save bar: Save / Discard; Save is refused with plain words if an active type would have no active outcome in a group.
+
+| Field (Type) | Type | Required | Unique | Default | Notes |
+|---|---|---|---|---|---|
+| Name | text (40) | Yes | Yes (company) | — | Rename keeps old records' names |
+| Icon | icon chips | Yes | No | phone | SVG icon set |
+| Channel | Call / Message / Visit / Trial / Payment / Other | Yes | No | Call | |
+| Made by | Staff / System | — | — | Staff | System types come with the app: locked, rename only, never in Add follow-up |
+| Used on | Leads / Clients / Both | Yes | No | Both | |
+| Status | Active / Switched off | — | — | Active | Never deleted |
+
+| Field (Outcome) | Type | Required | Unique | Default | Notes |
+|---|---|---|---|---|---|
+| Name | text (40) | Yes | Yes | — | |
+| Group | Talked / Not talked | Yes | No | Talked | The answer to "Did you talk to them?" |
+| Effect | Next / Reschedule / Ask Lost | Yes | No | Next | Ask Lost acts as Next on clients |
+| Text box | Note / Reason | Yes | No | Note | Always required when logging |
+| Shows for types | type chips | No | No | none = all types | e.g. Will pay on date = Payment expected only |
+| Shows for | Leads / Clients / Both | Yes | No | Both | |
+| Default next type | staff type | No | No | same type | Next / Ask Lost only |
+
+### Log outcome (two steps)
+| Field | Type | Required | Unique | Default | Notes |
+|---|---|---|---|---|---|
+| Did you talk to them? | Yes / No | Yes | — | none | Picks the outcome group |
+| Outcome (`outcomeId` + `outcome`) | chips | Yes | — | none | Active outcomes of that group for this type and person kind |
+| Note / Reason (`outcomeNote`) | text area | Yes | — | — | Label from the outcome |
+| Reschedule the <type> to | date + time | Owner: Yes (unless the owner holds another own open follow-up) · others / clients: optional | — | tomorrow 11:00 | New follow-up, same type, `rescheduledFromId`, `nextKind` = reschedule |
+| Next follow-up | staff type chips + date + time | as above | — | outcome's default type · tomorrow 11:00 | `nextKind` = next |
+| Mark as Lost? | Yes / No | owner or markLost manager | — | — | Non-owner assignee: outcome only, owner notified |
+
+### Ending a follow-up (only 4 ways)
+| Way | Who | Reason | Timeline |
+|---|---|---|---|
+| Outcome | assignee | Note / Reason | "Arjun SE talked · Call later" |
+| Cancel | assignee | required | "Priya SE cancelled the Call planned 28 Nov · Reason: …" |
+| Close | CM / RM / CEO on someone else's, own branch | required, assignee notified | "Sunita CM closed Priya SE's WhatsApp planned 2 Dec · Reason: …" |
+| System close | system (converted, lost, released, owner changed, payment received) | the cause | ONE line: "System closed 2 follow-ups · because client converted" |
+
+Overdue never closes anything. "Move date" does not exist: a new date only comes from an outcome (Reschedule).
+
+### States
+- Settings › Follow-ups: loading / empty / error (`?debug`), refused save (list of problems), view only banner.
+- Log outcome: "Choose Yes or No.", "Choose an outcome.", "Add a note." / "Add a reason.", "Pick a date: you own this lead and have no other open follow-up.", "The date can't be in the past."
+- Follow-ups page: loading, empty ("No open follow-ups" + hint to try Everyone), error + Retry (`?debug`).
+
+**Status:** Ready for review.

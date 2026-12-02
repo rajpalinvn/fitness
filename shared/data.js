@@ -99,8 +99,14 @@
     { id: "u18", name: "Ritu Saxena",   role: "Club Manager",     roleKey: "CLUB_MANAGER",     branches: ["b2"],             branchIds: ["b2"], mobile: "+919000009018" },
     // c11 (#114): Marketing + HR demo staff.
     { id: "u16", name: "Kavya Menon",   role: "Marketing",        roleKey: "MARKETING",        branches: ["b1", "b2"],       branchIds: ["b1", "b2"], mobile: "+919000009015" },
-    { id: "u17", name: "Farhan Ali",    role: "HR",               roleKey: "HR",               branches: ["b1", "b3"],       branchIds: ["b1", "b3"], mobile: "+919000009016" }
+    { id: "u17", name: "Farhan Ali",    role: "HR",               roleKey: "HR",               branches: ["b1", "b3"],       branchIds: ["b1", "b3"], mobile: "+919000009016" },
+    // #137: a 3rd SE at Golf Course (Hand over work splits Pooja's work between Rahul and Tarun) + a DEACTIVATED SE at Sec 65
+    // whose work was split between Arjun (SE) and Ritu (CM, added by hand).
+    { id: "u19", name: "Tarun Bedi",    role: "Sales Executive",  roleKey: "SALES_EXECUTIVE",  branches: ["b3"],             branchIds: ["b3"], mobile: "+919000009019" },
+    { id: "u20", name: "Ravi Kumar",    role: "Sales Executive",  roleKey: "SALES_EXECUTIVE",  branches: ["b2"],             branchIds: ["b2"], mobile: "+919000009020",
+      active: false, deactivatedAt: day(-3), deactivatedByUserId: "u18", deactivateReason: "Left the company" }
   ];
+  users.forEach(function (u) { if (u.active === undefined) u.active = true; });
 
   users.forEach(function (u) { if (u.tenantId === undefined) u.tenantId = "t1"; });
   // Staff mobiles are stored E.164 (#118) so the lead duplicate check can say "This number belongs to a staff member".
@@ -169,6 +175,7 @@
     { key: "admin.editBranches", module: "Admin", label: "Edit branches (All = also add a branch)",          type: "scope", defaults: { CM: "Branch", RM: "Branch", CEO: "All" } },
     { key: "admin.viewStaff",    module: "Admin", label: "View staff",                                       type: "scope", defaults: { CM: "Branch", RM: "Branch", CEO: "All" } },
     { key: "admin.editStaff",    module: "Admin", label: "Edit staff role + branches",                       type: "scope", defaults: { CM: "Branch", RM: "Branch", CEO: "All" } },
+    { key: "admin.followUps",    module: "Admin", label: "Follow-up types and outcomes (company-wide lists)", type: "tick", defaults: { CEO: true } },
     { key: "admin.regions",      module: "Admin", label: "Regions: add / rename / switch off; set a branch's region", type: "tick", defaults: { CEO: true } },
     { key: "settings.rolesPermissions", module: "Settings", label: "Roles & permissions",                               type: "tick",   defaults: { CEO: true }, lock: "all" }
   ];
@@ -197,10 +204,10 @@
     // Lead sources are branch-assignable (#115): branches null = all branches (default); else the branches it applies to
     // (a region = pick its branches). Quick lead / edit lead show only the sources that apply to the lead's branch.
     leadSourceBranches: { "Hoarding": ["b1"], "Pamphlet": ["b1", "b2"] },
-    // Follow-up types = a FIXED code list (#119), not a configurable master. Labels on screen; codes for the API.
-    followUpTypes: ["Call", "WhatsApp", "Visit planned", "Free trial planned", "Payment expected"],
-    followUpTypeCodes: { "Call": "CALL", "WhatsApp": "WHATSAPP", "Visit planned": "VISIT_PLANNED", "Free trial planned": "FREE_TRIAL_PLANNED", "Payment expected": "PAYMENT_EXPECTED" },
-    outcomes: ["Interested", "No answer", "Call later", "Will visit", "Not interested"],
+    // Follow-up types + outcomes = company-wide admin lists since #137 (Settings > Follow-ups, DUMMY.fuTypes / fuOutcomes).
+    // These two stay as plain name lists for older screens: ACTIVE staff types and all outcome names.
+    followUpTypes: ["Call", "WhatsApp", "Visit", "Trial visit"],
+    outcomes: ["Interested", "Call later", "Will visit", "Not interested", "Will pay on date", "No answer", "Couldn't call"],
     lostReasons: ["Price high", "Joined competitor", "Not interested", "No response",
       "Location issue", "Timing issue", "Health issue", "Already a member elsewhere",
       "Shifted location", "Other"],
@@ -210,7 +217,8 @@
     systemStages: ["Converted", "Lost"],                         // fixed
     taskStatuses: ["Open", "Done", "Cancelled", "Closed by system"],   // WorkTask ("Closed by system": owner changed / released, #99, #100)
     followUpStatuses: ["Open", "Done", "Cancelled", "Closed by system"],
-    systemCloseReasons: ["Client converted", "Lead lost", "Client transferred", "Owner changed", "Released (inactive)"],
+    systemCloseReasons: ["Client converted", "Lead lost", "Client transferred", "Owner changed", "Released (inactive)", "Payment received"],
+    followUpEndWays: ["Outcome", "Cancelled", "Closed", "Closed by system"],   // #137 C: the only 4 ways a follow-up ends
     priorities: ["Critical", "High", "Medium", "Low"],
     saleTypes: ["Trial", "Trial Paid", "Paid"],
     fobStatuses: ["In stock", "Assigned", "Lost", "Returned"],
@@ -463,6 +471,37 @@
       note: "EDGE (#103, c6): membership ended 5 days ago, PT runs 40 more days -> client Active (later end) but PT ON HOLD (12 unlocked, 0 usable)" }
   );
 
+  // ---- #137 J: seed stories (one action at least by SE, MXM, CM, RM, CEO and System) ----
+  people.push(
+    { id: "p50", kind: "Client", name: "Nandini Kapoor", cc: "+91", mobile: "90000 01290", email: "nandini.kapoor@example.com",
+      gender: "Female", birthDate: "1996-02-10", ffId: "FF-30111", source: "Instagram", temperature: "Hot", stage: "Converted",
+      inquiryType: "Phone call", campaign: null, ownerUserId: "u10", branchId: "b3", remarks: null, externalId: null, createdByUserId: "u10",
+      createdAt: day(-20), lastActivityAt: day(-7), clientNo: "CL-0951", homeBranchId: "b3", joinedAt: day(-7, 18, 30), keyFob: "KF-GC-0215", photo: null,
+      membership: { packageId: "pk23", package: "Premium PT 3 Months · 36 Sessions · Membership (included)", saleType: "Paid", start: day(-7), end: day(83), price: 8500,
+        discount: 0, discountReason: null, finalPrice: 8500, salesRepUserId: null, soldByUserId: "u10", premium: true, freeItems: [] },
+      note: "STORY (#137 J): Rahul (SE) calls -> rescheduled -> couldn't call -> asks Meera (MXM) for a quote -> Meera books the PT trial with Sanjay + quote -> Rahul converts" },
+    { id: "p51", kind: "Client", name: "Suresh Menon", cc: "+91", mobile: "90000 01291", email: "suresh.menon@example.com",
+      gender: "Male", birthDate: "1984-06-21", ffId: "FF-20811", source: "Referral", temperature: "Warm", stage: "Converted",
+      inquiryType: "Walk-in", campaign: null, ownerUserId: "u6", branchId: "b1", remarks: null, externalId: null, createdByUserId: "u6",
+      createdAt: day(-130), lastActivityAt: day(-2), clientNo: "CL-0907", homeBranchId: "b1", joinedAt: day(-120), keyFob: "KF-S31-0030", photo: null,
+      membership: { packageId: "pk7", package: "Annual Membership", saleType: "Paid", start: day(-120), end: day(245), price: 24000,
+        discount: 0, discountReason: null, finalPrice: 24000, salesRepUserId: "u6", freeItems: [] },
+      note: "STORY (#137 J): Assessment #1 = PT trial, no quote -> No sale (System) -> Assessment #2 = quote by Sunita -> Buy PT by Priya" },
+    L("p52", "Yuvraj Malhotra", "90000 01292", "b1", "u6", "Contacted", { createdAt: day(-9), lastActivityAt: day(-1), source: "Google ads", temperature: "Hot", createdByUserId: "u7",
+      ownerHistory: [{ from: "u7", to: "u6", at: day(-1, 15), by: "u4", how: "askOwn" }],
+      note: "STORY (#137 J): Priya (Sec 31) asked to own Arjun's Sec 65 lead -> approved by Sunita (CM) -> lead MOVED to Sec 31, Arjun's call went to Priya" }),
+    L("p53", "Diya Sen", "90000 01293", "b3", "u11", "Contacted", { createdAt: day(-5), lastActivityAt: day(-1), source: "Facebook",
+      note: "STORY (#137 J): Arjun (Sec 65) asked to own Pooja's lead -> REJECTED by Ritu (CM) with a reason" }),
+    L("p54", "Rhea Bhatt", "90000 01294", "b2", "u7", "Lost", { createdAt: day(-12), lastActivityAt: day(-3), source: "Instagram", temperature: "Cold", lostReason: "Not interested", lostAt: day(-3, 12, 20),
+      note: "STORY (#137 J): Arjun logged Not interested -> Mark as Lost? Yes" }),
+    L("p55", "Ankit Rao", "90000 01295", "b2", "u7", "Negotiation", { createdAt: day(-15), lastActivityAt: day(-3), temperature: "Hot", createdByUserId: "u20",
+      ownerHistory: [{ from: "u20", to: "u7", at: day(-3, 10), by: null, how: "handover" }],
+      note: "STORY (#137 E/J): Ravi (SE) deactivated -> his work split: this hot lead went to Arjun (SE)" }),
+    L("p56", "Sanya Kaur", "90000 01296", "b2", "u18", "Contacted", { createdAt: day(-14), lastActivityAt: day(-3), temperature: "Warm", createdByUserId: "u20",
+      ownerHistory: [{ from: "u20", to: "u18", at: day(-3, 10), by: null, how: "handover" }],
+      note: "STORY (#137 E/J): Ravi (SE) deactivated -> his work split: this lead went to Ritu (CM, added to the split)" })
+  );
+
   // ---------- Payments (decisions #79–#84). payment = { total, paid, dueDate, receipts: [{ no, at, by, rows: [{ method, amount, ref, slip }] }] }
   function rc(no, at, by, rows) { return { no: no, at: at, by: by, rows: rows.map(function (r) { return { method: r[0], amount: r[1], ref: r[2] || null, slip: r[3] || null }; }) }; }
   function pay(total, dueDate, receipts) {
@@ -505,6 +544,21 @@
   P("p24").trials = [{ id: "tr30", type: "PT", kind: "free", packageId: "pk19", package: "PT Trial Session", from: day(-46), to: day(-46), price: 0, paid: 0,
     branchId: "b3", bookedByUserId: "u9", bookedAt: day(-47), comment: "PT assessment · strength", trainerUserId: "u13", approverUserId: null, approval: "Not needed", endedFollowUpId: "sold" }];   // "sold": quote billed the same day, no Trial ended follow-up
 
+  // #137 J payments + PT for the stories.
+  P("p50").membership.payment = pay(8500, null, [rc("GC-000033", day(-7, 18, 30), "u10", [["UPI", 65000, "UPI-50012990"]])]);
+  P("p50").membership.payment.paid = 8500;
+  P("p50").pt = { packageId: "pk23", package: "Premium PT 3 Months · 36 Sessions · PT (included)", premium: true, price: 56500, discount: 0, finalPrice: 56500, sessions: 36,
+    start: day(-7), end: day(83), salesRepUserId: "u13", trainerUserId: "u13", soldByUserId: "u10", quoteId: "q5",
+    payment: { total: 56500, paid: 56500, dueDate: null, receipts: [] } };
+  P("p50").trials = [{ id: "tr50", type: "PT", kind: "free", packageId: "pk19", package: "PT Trial Session", from: day(-10), to: day(-10), price: 0, paid: 0,
+    branchId: "b3", bookedByUserId: "u9", bookedAt: day(-10, 9), comment: "Weight loss · mornings", trainerUserId: "u13", approverUserId: null, approval: "Not needed", endedFollowUpId: "sold" }];
+  P("p51").membership.payment = pay(24000, null, [rc("S31-000070", day(-120), "u6", [["Card", 24000, "CARD-8120"]])]);
+  P("p51").trials = [{ id: "tr51", type: "PT", kind: "free", packageId: "pk19", package: "PT Trial Session", from: day(-40), to: day(-40), price: 0, paid: 0,
+    branchId: "b1", bookedByUserId: "u4", bookedAt: day(-41), comment: "Back pain · light strength", trainerUserId: "u8", approverUserId: null, approval: "Not needed", endedFollowUpId: "none" }];
+  P("p51").assessClosed = { 1: day(-39, 2) };   // Assessment #1 closed No sale by the nightly job (logged below)
+  P("p51").pt = { packageId: "pk9", package: "PT 12 Sessions", price: 12000, discount: 0, finalPrice: 12000, sessions: 12, start: day(-2), end: day(88),
+    salesRepUserId: "u8", trainerUserId: "u8", soldByUserId: "u6", quoteId: "q6", payment: pay(12000, null, [rc("S31-000122", day(-2), "u6", [["UPI", 12000, "UPI-51012001"]])]) };
+
   // CreatedBy never changes; Owner is changeable (history kept); Sales rep is per sale line (decision #36).
   people.forEach(function (p) {
     if (!("createdByUserId" in p)) p.createdByUserId = p.synced ? null : p.ownerUserId;  // Meta sync: created by the system
@@ -526,22 +580,22 @@
     { id: "f2", personId: "p4", type: "WhatsApp", dueDate: dd(0), dueTime: "16:00", ownerUserId: "u6", status: "Open", outcome: null, note: "Share batch timings" },
     { id: "f20", personId: "p7", type: "Payment expected", dueDate: dd(5), dueTime: null, ownerUserId: "u6", status: "Open", outcome: null, note: "Balance ₹6,600" },
     { id: "f21", personId: "p18", type: "Payment expected", dueDate: dd(7), dueTime: null, ownerUserId: "u6", status: "Open", outcome: null, note: "PT balance ₹6,500" },
-    { id: "f3", personId: "p5", type: "Visit planned", dueDate: dd(2), dueTime: "18:00", ownerUserId: "u6", status: "Open", outcome: null, note: "End of free trial — discuss plans" },
+    { id: "f3", personId: "p5", type: "Visit", dueDate: dd(2), dueTime: "18:00", ownerUserId: "u6", status: "Open", outcome: null, note: "End of free trial — discuss plans" },
     { id: "f4", personId: "p9", type: "Call", dueDate: dd(0), dueTime: "12:00", ownerUserId: "u10", status: "Open", outcome: null, note: null },
     { id: "f5", personId: "p10", type: "Call", dueDate: dd(3), dueTime: null, ownerUserId: "u7", status: "Open", outcome: null, note: null },
-    { id: "f9", personId: "p11", type: "Visit planned", dueDate: dd(1), dueTime: "18:00", ownerUserId: "u11", status: "Open", outcome: null, note: null },
+    { id: "f9", personId: "p11", type: "Visit", dueDate: dd(1), dueTime: "18:00", ownerUserId: "u11", status: "Open", outcome: null, note: null },
     { id: "f6", personId: "p1", type: "Call", dueDate: dd(-5), dueTime: "11:00", ownerUserId: "u6", status: "Done", outcome: "Interested", note: "First call after the walk-in", outcomeNote: "Asked about quarterly price", doneAt: day(-5, 11, 20), nextId: "f1" },
     { id: "f7", personId: "p3", type: "Call", dueDate: dd(-20), dueTime: "11:00", ownerUserId: "u7", status: "Done", outcome: "Not interested", note: "Too expensive", doneAt: day(-20, 11, 10) },
     { id: "f8", personId: "p2", type: "Call", dueDate: dd(-5), dueTime: "10:00", ownerUserId: "u6", status: "Cancelled", outcome: null, note: null, cancelledAt: day(-6, 9), cancelReason: "Duplicate entry" },
     { id: "f10", personId: "p4", type: "Call", dueDate: dd(-35), dueTime: "12:00", ownerUserId: "u6", status: "Done", outcome: "Call later", note: "Busy with exams", doneAt: day(-35, 12, 5) },
-    { id: "f11", personId: "p6", type: "Free trial planned", dueDate: dd(-4), dueTime: "10:00", ownerUserId: "u7", status: "Done", outcome: "Interested", note: "Liked the trainers", doneAt: day(-4, 10, 30) },
-    { id: "f11b", personId: "p6", type: "Visit planned", dueDate: dd(3), dueTime: "18:00", ownerUserId: "u7", status: "Open", outcome: null, note: "Last trial day · talk about Quarterly" },
-    { id: "f11c", personId: "p23", type: "Call", dueDate: dd(-3), dueTime: null, ownerUserId: "u7", status: "Open", outcome: null, note: "Trial ended · ask about joining" },
-    { id: "f25", personId: "p25", type: "Visit planned", dueDate: dd(1), dueTime: "19:00", ownerUserId: "u6", status: "Open", outcome: null, note: "After the PT trial · talk packages" },
+    { id: "f11", personId: "p6", type: "Trial visit", dueDate: dd(-4), dueTime: "10:00", ownerUserId: "u7", status: "Done", outcome: "Interested", note: "Liked the trainers", doneAt: day(-4, 10, 30) },
+    { id: "f11b", personId: "p6", type: "Visit", dueDate: dd(3), dueTime: "18:00", ownerUserId: "u7", status: "Open", outcome: null, note: "Last trial day · talk about Quarterly" },
+    { id: "f11c", personId: "p23", type: "Trial ended", dueDate: dd(-3), dueTime: null, ownerUserId: "u7", status: "Open", outcome: null, note: "Trial ended · ask about joining", bySystem: true },
+    { id: "f25", personId: "p25", type: "Visit", dueDate: dd(1), dueTime: "19:00", ownerUserId: "u6", status: "Open", outcome: null, note: "After the PT trial · talk packages" },
     { id: "f26", personId: "p26", type: "Call", dueDate: dd(2), dueTime: null, ownerUserId: "u6", status: "Open", outcome: null, note: "Offer a PT trial session" },
-    { id: "f27", personId: "p27", type: "Visit planned", dueDate: dd(11), dueTime: "18:00", ownerUserId: "u10", status: "Open", outcome: null, note: "Last day of the paid trial" },
+    { id: "f27", personId: "p27", type: "Visit", dueDate: dd(11), dueTime: "18:00", ownerUserId: "u10", status: "Open", outcome: null, note: "Last day of the paid trial" },
     { id: "f13", personId: "p15", type: "Call", dueDate: dd(-1), dueTime: "12:00", ownerUserId: "u7", status: "Open", outcome: null, note: "Wants weekend batch" },
-    { id: "f14", personId: "p16", type: "Visit planned", dueDate: dd(-4), dueTime: "18:00", ownerUserId: "u10", status: "Open", outcome: null, note: null },
+    { id: "f14", personId: "p16", type: "Visit", dueDate: dd(-4), dueTime: "18:00", ownerUserId: "u10", status: "Open", outcome: null, note: null },
     { id: "f15", personId: "p17", type: "WhatsApp", dueDate: dd(-1), dueTime: null, ownerUserId: "u6", status: "Open", outcome: null, note: "Send couple PT details" },
     { id: "f12", personId: "p7", type: "Call", dueDate: dd(7), dueTime: "11:00", ownerUserId: "u6", status: "Open", outcome: null, note: "Check how training is going" },
     // Ownership (#97-#100). ownerUserId = the lead owner the follow-up comes from; assignedToUserId = who does it (default = owner).
@@ -555,8 +609,30 @@
     { id: "f34", personId: "p34", type: "Call", dueDate: dd(2), dueTime: null, ownerUserId: "u7", status: "Open", outcome: null, note: "Arjun keeps in touch", createdAt: day(-1) },
     { id: "f35", personId: "p35", type: "Call", dueDate: dd(1), dueTime: "12:00", ownerUserId: "u4", status: "Open", outcome: null, note: null, createdAt: day(-2) },
     { id: "f36", personId: "p36", type: "Call", dueDate: dd(-8), dueTime: null, ownerUserId: "u5", status: "Closed by system", closeReason: "Released (inactive)", closedAt: day(-1), outcome: null, note: null, createdAt: day(-12) },
-    { id: "f38", personId: "p38", type: "Visit planned", dueDate: dd(1), dueTime: "18:00", ownerUserId: "u6", status: "Open", outcome: null, note: "Couple membership", createdAt: day(-1) },
-    { id: "f38b", personId: "p38", type: "Call", dueDate: dd(3), dueTime: null, ownerUserId: "u6", assignedToUserId: "u7", status: "Open", outcome: null, note: "Arjun: Sec 65 timings for his wife", createdAt: day(-1) }
+    { id: "f38", personId: "p38", type: "Visit", dueDate: dd(1), dueTime: "18:00", ownerUserId: "u6", status: "Open", outcome: null, note: "Couple membership", createdAt: day(-1) },
+    { id: "f38b", personId: "p38", type: "Call", dueDate: dd(3), dueTime: null, ownerUserId: "u6", assignedToUserId: "u7", status: "Open", outcome: null, note: "Arjun: Sec 65 timings for his wife", createdAt: day(-1) },
+    // ---- #137 J: stories so every role shows up in a timeline ----
+    // Nandini (p50): SE calls -> reschedule -> couldn't call -> asks MXM for a quote -> MXM trial + quote -> SE converts.
+    { id: "f50a", personId: "p50", type: "Call", dueDate: dd(-19), dueTime: "11:00", ownerUserId: "u10", status: "Done", outcome: "Interested", outcomeId: "fo1", note: "First call after the Instagram enquiry",
+      outcomeNote: "Wants to lose 8 kg before her wedding", doneAt: day(-19, 11, 20), doneByUserId: "u10", nextId: "f50b", nextKind: "next", createdAt: day(-20), createdByUserId: "u10" },
+    { id: "f50b", personId: "p50", type: "Call", dueDate: dd(-16), dueTime: "17:00", ownerUserId: "u10", status: "Done", outcome: "Call later", outcomeId: "fo2", note: "Share the trainer options",
+      outcomeNote: "Travelling this week, call after Thursday", doneAt: day(-13, 12, 10), doneByUserId: "u10", nextId: "f50c", nextKind: "reschedule", createdAt: day(-19, 11, 20), createdByUserId: "u10" },
+    { id: "f50c", personId: "p50", type: "Call", dueDate: dd(-12), dueTime: "11:00", ownerUserId: "u10", status: "Done", outcome: "Couldn't call", outcomeId: "fo7", note: "Share the trainer options",
+      outcomeNote: "Network down at the front desk", doneAt: day(-12, 11, 5), doneByUserId: "u10", nextId: "f50d", nextKind: "reschedule", rescheduledFromId: "f50b", createdAt: day(-13, 12, 10), createdByUserId: "u10" },
+    { id: "f50d", personId: "p50", type: "Call", dueDate: dd(-11), dueTime: "11:00", ownerUserId: "u10", status: "Done", outcome: "Will visit", outcomeId: "fo3", note: "Share the trainer options",
+      outcomeNote: "Wants a PT trial first · asked Meera for a quote", doneAt: day(-11, 11, 15), doneByUserId: "u10", nextId: "f50e", nextKind: "next", rescheduledFromId: "f50c", createdAt: day(-12, 11, 5), createdByUserId: "u10" },
+    { id: "f50e", personId: "p50", type: "Visit", dueDate: dd(-7), dueTime: "18:00", ownerUserId: "u10", status: "Closed by system", closeReason: "Client converted", closedAt: day(-7, 18, 40), outcome: null, note: "Bill the quote at the visit", createdAt: day(-11, 11, 15), createdByUserId: "u10" },
+    // Rhea (p54): Not interested -> marked Lost by the owner Arjun.
+    { id: "f54", personId: "p54", type: "Call", dueDate: dd(-3), dueTime: "12:00", ownerUserId: "u7", status: "Done", outcome: "Not interested", outcomeId: "fo4", note: "Follow up on the Quarterly price",
+      outcomeNote: "Joined a gym near her office", doneAt: day(-3, 12, 15), doneByUserId: "u7", createdAt: day(-6), createdByUserId: "u7" },
+    // Manager Close (#137 C): Sunita (CM) closed Priya's duplicate follow-up on Dev; Priya was notified.
+    { id: "f44c", personId: "p38", type: "WhatsApp", dueDate: dd(1), dueTime: null, ownerUserId: "u6", status: "Closed", closedByUserId: "u4", closedAt: day(-1, 16), closeReason: "Duplicate of the call follow-up", outcome: null, note: "Send the batch list", createdAt: day(-2), createdByUserId: "u6" },
+    // Ravi (u20, deactivated 3 days ago): open follow-ups moved with the leads, same date.
+    { id: "f55", personId: "p55", type: "Call", dueDate: dd(1), dueTime: "11:00", ownerUserId: "u7", assignedToUserId: "u7", status: "Open", outcome: null, note: "Hot · price for Annual", createdAt: day(-6), createdByUserId: "u20" },
+    { id: "f56", personId: "p56", type: "Visit", dueDate: dd(2), dueTime: "18:00", ownerUserId: "u18", assignedToUserId: "u18", status: "Open", outcome: null, note: "Gym tour with her sister", createdAt: day(-5), createdByUserId: "u20" },
+    // Yuvraj (p52): moved to Sec 31 on Priya's approved Ask to own; Arjun's open call went to Priya with the same date.
+    { id: "f52", personId: "p52", type: "Call", dueDate: dd(2), dueTime: "12:00", ownerUserId: "u6", assignedToUserId: "u6", status: "Open", outcome: null, note: "Lives near Sec 31 · invite for a visit", createdAt: day(-4), createdByUserId: "u7" },
+    { id: "f53", personId: "p53", type: "Visit", dueDate: dd(1), dueTime: "19:00", ownerUserId: "u11", status: "Open", outcome: null, note: "Visit booked by Pooja", createdAt: day(-2), createdByUserId: "u11" }
   ];
 
   var workTasks = [  // WorkTask (staff work, decision #6)
@@ -576,6 +652,32 @@
   var timeline = [
     // "Lead created" and finished/cancelled follow-ups are generated from people + followUps, not stored here.
     { personId: "p1", at: day(-4), kind: "note", text: "Priya noted: wants morning batch, 6–7 am", by: "u6" },
+    // ---- #137 J stories ----
+    { personId: "p50", at: day(-11, 11, 30), kind: "milestone", text: "Rahul asked Meera for a PT quote · weight loss, mornings", by: "u10" },
+    { personId: "p50", at: day(-10, 9), kind: "milestone", text: "Assessment #1 started · PT trial with Sanjay", by: "u9" },
+    { personId: "p50", at: day(-10, 18), kind: "milestone", text: "Quote sent (Assessment #1) · Premium PT 3 Months · 36 Sessions · ₹65,000 · valid till " + dd(-2).slice(8) + " " + new Date(dd(-2) + "T12:00").toLocaleDateString("en-IN", { month: "short" }), by: "u9" },
+    { personId: "p50", at: day(-8, 10), kind: "note", text: "Anita noted: good story for the Golf Course team meeting", by: "u2" },
+    { personId: "p50", at: day(-7, 18, 30), kind: "milestone", text: "Converted to Client · Premium PT 3 Months · 36 Sessions · ₹65,000", by: "u10" },
+    { personId: "p50", at: day(-7, 18, 31), kind: "milestone", text: "Payment ₹65,000 received · UPI ₹65,000 · receipt GC-000033 · paid in full", by: "u10" },
+    { personId: "p50", at: day(-7, 18, 32), kind: "milestone", text: "Assessment #1 · Converted", by: "u10" },
+    { personId: "p51", at: day(-41), kind: "milestone", text: "Assessment #1 started · PT trial with Deepak", by: "u4" },
+    { personId: "p51", at: day(-39, 2), kind: "milestone", text: "Assessment #1 · No sale · trial ended without a quote", by: null },
+    { personId: "p51", at: day(-5), kind: "milestone", text: "Quote sent (Assessment #2) · PT 12 Sessions · ₹12,000 · no trial", by: "u4" },
+    { personId: "p51", at: day(-2), kind: "milestone", text: "Bought PT · PT 12 Sessions · ₹12,000 · paid in full", by: "u6" },
+    { personId: "p51", at: day(-2, 11, 1), kind: "milestone", text: "Assessment #2 · Converted", by: "u6" },
+    { personId: "p52", at: day(-2, 17), kind: "milestone", text: "Priya asked to own this lead · waiting for approval", by: "u6" },
+    { personId: "p52", at: day(-1, 15), kind: "milestone", text: "Sunita approved Priya's Ask to own · moved from Sec 65 to Sec 31", by: "u4" },
+    { personId: "p52", at: day(-1, 15, 1), kind: "milestone", text: "Owner changed from Arjun to Priya by Sunita", by: "u4",
+      change: { from: "u7", to: "u6", reason: "askOwn", choice: "move", fuIds: ["f52"], moved: { from: "b2", to: "b1" } } },
+    { personId: "p53", at: day(-2, 12), kind: "milestone", text: "Arjun asked to own this lead · waiting for approval", by: "u7" },
+    { personId: "p53", at: day(-1, 10), kind: "milestone", text: "Ritu rejected Arjun's Ask to own · Pooja is already in touch, visit booked", by: "u18" },
+    { personId: "p54", at: day(-3, 12, 20), kind: "milestone", text: "Marked as Lost · Not interested", by: "u7" },
+    { personId: "p41", at: day(-2, 16), kind: "milestone", text: "Owner changed from Ritu to Arjun by Vikram", by: "u3",
+      change: { from: "u18", to: "u7", reason: "BulkChange", choice: null, fuIds: [], bulk: 2 } },
+    { personId: "p10", at: day(-2, 16), kind: "milestone", text: "Owner changed from Ritu to Arjun by Vikram", by: "u3",
+      change: { from: "u18", to: "u7", reason: "BulkChange", choice: null, fuIds: [], bulk: 2 } },
+    { personId: "p55", at: day(-3, 10), kind: "milestone", text: "System moved this lead from Ravi SE to Arjun SE · because Ravi was deactivated", by: null, handover: { from: "u20", to: "u7" } },
+    { personId: "p56", at: day(-3, 10), kind: "milestone", text: "System moved this lead from Ravi SE to Ritu CM · because Ravi was deactivated", by: null, handover: { from: "u20", to: "u18" } },
     { personId: "p1", at: day(-3), kind: "whatsapp", text: "Priya sent WhatsApp · quarterly price list", by: "u6" },
     { personId: "p2", at: day(-5, 15), kind: "note", text: "Priya noted: saw our Instagram reel, asked about Zumba", by: "u6" },
     { personId: "p3", at: day(-20, 11, 15), kind: "milestone", text: "Marked as Lost · Price high", by: "u7" },
@@ -601,7 +703,7 @@
       change: { from: "u3", to: "u7", reason: "Assigned", choice: "move", fuIds: ["f33"] } },
     { personId: "p34", at: day(-1), kind: "milestone", text: "Moved Sec 65 \u2192 Sec 31 by Arjun · lives in Sec 31 now", by: "u7" },
     { personId: "p35", at: day(-2), kind: "milestone", text: "Taken by Sunita", by: "u4" },
-    { personId: "p36", at: day(-1), kind: "milestone", text: "Released to Unassigned · no follow-up for 7 days (was Karan Malhotra)", by: null },
+    { personId: "p36", at: day(-1), kind: "milestone", text: "Released to Unassigned · no follow-up for 7 days (was Karan SM)", by: null },
     { personId: "p37", at: day(-10), kind: "milestone", text: "Marked as Lost · Timing issue", by: "u5" }
   ];
 
@@ -711,6 +813,8 @@
     { no: "KF-S31-0022", branchId: "b1", status: "Assigned", personId: "p22", deposit: { amount: 1200, refunded: 0 }, history: [{ at: day(-89), text: "Assigned to Tarun Mehra · deposit ₹1,200 collected", by: "u6" }] },
     { no: "KF-S65-0110", branchId: "b2", status: "Assigned", personId: "p20", deposit: { amount: 1200, refunded: 0 }, history: [{ at: day(-78), text: "Assigned to Sameer Khan · deposit ₹1,200 collected", by: "u7" }] },
     { no: "KF-GC-0210",  branchId: "b3", status: "Assigned", personId: "p21", deposit: { amount: 1200, refunded: 0 }, history: [{ at: day(-94), text: "Assigned to Pallavi Rao · deposit ₹1,200 collected", by: "u10" }] },
+    { no: "KF-GC-0215",  branchId: "b3", status: "Assigned", personId: "p50", deposit: { amount: 1200, refunded: 0 }, history: [{ at: day(-7), text: "Assigned to Nandini Kapoor · deposit ₹1,200 collected", by: "u10" }] },
+    { no: "KF-S31-0030", branchId: "b1", status: "Assigned", personId: "p51", deposit: { amount: 1200, refunded: 0 }, history: [{ at: day(-120), text: "Assigned to Suresh Menon · deposit ₹1,200 collected", by: "u6" }] },
     { no: "KF-GC-0211",  branchId: "b3", status: "Assigned", personId: "p24", deposit: { amount: 1200, refunded: 0 }, history: [{ at: day(-40), text: "Assigned to Zoya Siddiqui · deposit ₹1,200 collected", by: "u11" }] },
     { no: "KF-GC-0202",  branchId: "b3", status: "In stock", personId: null },
     { no: "KF-S31-0023", branchId: "b1", status: "Assigned", personId: "p39", deposit: { amount: 1200, refunded: 0 } },
@@ -729,7 +833,11 @@
     { id: "n4", text: "Trial approval asked from you: Ishaan Singh · Free Trial (Priya)", at: day(-1, 11), unread: true, forUserId: "u5", trialId: "tr2" },
     { id: "n5", text: "Trial approval asked from you: Ananya Desai · Trial Paid 7 Days (Arjun)", at: day(-2, 12), unread: true, forUserId: "u3", trialId: "tr3" },
     // Notification rules (#108): toUserIds = only these users see it in the bell.
-    { id: "n6", text: "Kiran Joshi transferred in to Sec 31 · pick the follow-up person", at: day(-1, 10), unread: true, toUserIds: ["u4"] }
+    { id: "n6", text: "Kiran Joshi transferred in to Sec 31 · pick the follow-up person", at: day(-1, 10), unread: true, toUserIds: ["u4"] },
+    // #137 E: one notice per new owner with the count.
+    { id: "n7", text: "Ravi Kumar was deactivated · 1 lead and 1 follow-up handed over to you", at: day(-3, 10), unread: true, toUserIds: ["u7"], event: "handover" },
+    { id: "n8", text: "Ravi Kumar was deactivated · 1 lead and 1 follow-up handed over to you", at: day(-3, 10), unread: true, toUserIds: ["u18"], event: "handover" },
+    { id: "n9", text: "Sunita closed your WhatsApp with Dev Malhotra · Duplicate of the call follow-up", at: day(-1, 16), unread: true, toUserIds: ["u6"], event: "fuClosed" }
   ];
 
   window.DUMMY = {
@@ -738,10 +846,36 @@
     // Ask to own with approval (#136): Priya (SE, Sec 31) asked to own Asha (Sec 65, owner Arjun). Approvers = leads.assign of
     // the REQUESTER's branch (Sec 31: Sunita CM, Karan SM, Vikram RM, Anita CEO); self-approval allowed.
     ownRequests: [
-      { id: "or1", personId: "p33", byUserId: "u6", branchId: "b1", at: day(-1), status: "Pending", decidedByUserId: null, decidedAt: null, reason: null }
+      { id: "or1", personId: "p33", byUserId: "u6", branchId: "b1", at: day(-1), status: "Pending", decidedByUserId: null, decidedAt: null, reason: null },
+      { id: "or2", personId: "p52", byUserId: "u6", branchId: "b1", at: day(-2, 17), status: "Approved", decidedByUserId: "u4", decidedAt: day(-1, 15), reason: null, fromBranchId: "b2" },
+      { id: "or3", personId: "p53", byUserId: "u7", branchId: "b2", at: day(-2, 12), status: "Rejected", decidedByUserId: "u18", decidedAt: day(-1, 10), reason: "Pooja is already in touch, visit booked" }
+    ],
+    // #137 A: follow-up TYPES and OUTCOMES = company-wide admin lists (Settings > Follow-ups). Never deleted, only switched off.
+    // Records keep the id AND the name used at the time (followUp.typeId + type, outcomeId + outcome).
+    // channel: Call / Message / Visit / Trial / Payment / Other · madeBy: Staff / System (system = locked, rename only) · usedOn: Leads / Clients / Both.
+    fuTypes: [
+      { id: "ft1", name: "Call",             icon: "phone",    channel: "Call",    madeBy: "Staff",  usedOn: "Both",  active: true },
+      { id: "ft2", name: "WhatsApp",         icon: "message",  channel: "Message", madeBy: "Staff",  usedOn: "Both",  active: true },
+      { id: "ft3", name: "Visit",            icon: "building", channel: "Visit",   madeBy: "Staff",  usedOn: "Both",  active: true },
+      { id: "ft4", name: "Trial visit",      icon: "calendar", channel: "Trial",   madeBy: "Staff",  usedOn: "Leads", active: true },
+      { id: "ft5", name: "Trial ended",      icon: "flag",     channel: "Trial",   madeBy: "System", usedOn: "Both",  active: true, locked: true },
+      { id: "ft6", name: "Payment expected", icon: "card",     channel: "Payment", madeBy: "System", usedOn: "Both",  active: true, locked: true },
+      { id: "ft7", name: "Video call",       icon: "phone",    channel: "Call",    madeBy: "Staff",  usedOn: "Both",  active: false }
+    ],
+    // group: Talked / Not talked · effect: Next (any next follow-up) / Reschedule (same type, new date, linked) / AskLost ·
+    // text: Note / Reason (always required) · types: [] = every type · on: Leads / Clients / Both · nextTypeId: default next type (Next only).
+    fuOutcomes: [
+      { id: "fo1", name: "Interested",       group: "Talked",     effect: "Next",       text: "Note",   types: [],      on: "Both",    nextTypeId: "ft1", active: true },
+      { id: "fo2", name: "Call later",       group: "Talked",     effect: "Reschedule", text: "Note",   types: [],      on: "Both",    nextTypeId: null,  active: true },
+      { id: "fo3", name: "Will visit",       group: "Talked",     effect: "Next",       text: "Note",   types: [],      on: "Both",    nextTypeId: "ft3", active: true },
+      { id: "fo4", name: "Not interested",   group: "Talked",     effect: "AskLost",    text: "Note",   types: [],      on: "Both",    nextTypeId: "ft1", active: true },
+      { id: "fo5", name: "Will pay on date", group: "Talked",     effect: "Reschedule", text: "Note",   types: ["ft6"], on: "Both",    nextTypeId: null,  active: true },
+      { id: "fo6", name: "No answer",        group: "Not talked", effect: "Reschedule", text: "Note",   types: [],      on: "Both",    nextTypeId: null,  active: true },
+      { id: "fo7", name: "Couldn't call",    group: "Not talked", effect: "Reschedule", text: "Reason", types: [],      on: "Both",    nextTypeId: null,  active: true }
     ],
     quoteRequests: [
-      { id: "qr1", personId: "p42", askedUserId: "u9", byUserId: "u10", note: "Wants weight-loss PT, mornings", at: day(-1), status: "Open", closedAt: null, quoteId: null }
+      { id: "qr1", personId: "p42", askedUserId: "u9", byUserId: "u10", note: "Wants weight-loss PT, mornings", at: day(-1), status: "Open", closedAt: null, quoteId: null },
+      { id: "qr2", personId: "p50", askedUserId: "u9", byUserId: "u10", note: "Weight loss, mornings", at: day(-11, 11, 30), status: "Done", closedAt: day(-10, 18), quoteId: "q5" }
     ],
     ptQuotes: [
       // #136: Zoya (client, Golf Course) Assessment #1 = PT trial with Sanjay -> quote by Meera -> billed by Pooja = Converted.
@@ -751,6 +885,11 @@
         validTill: dd(5), note: "Mornings, 3x a week", status: "Open", createdByUserId: "u4", createdAt: day(-2), requestId: null },
       { id: "q2", personId: "p43", packageId: "pk18", package: "Annual + 36 PT", trainerUserId: "u8", price: 95000, refPrice: 24000, discount: 0, discountReason: null, discountReasonOther: null,
         validTill: dd(-3), note: "Annual option", status: "Expired", createdByUserId: "u4", createdAt: day(-10), requestId: null },
+      // #137 J stories: Nandini's quote by Meera (MXM, billed by Rahul at conversion) · Suresh's Assessment #2 quote by Sunita (CM, bought by Priya).
+      { id: "q5", personId: "p50", packageId: "pk23", package: "Premium PT 3 Months · 36 Sessions", trainerUserId: "u13", price: 65000, refPrice: 8500, discount: 0, discountReason: null, discountReasonOther: null,
+        validTill: dd(-2), note: "Weight loss, mornings", status: "Used", createdByUserId: "u9", createdAt: day(-10, 18), requestId: "qr2", usedAt: day(-7, 18, 30), usedByUserId: "u10" },
+      { id: "q6", personId: "p51", packageId: "pk9", package: "PT 12 Sessions", trainerUserId: "u8", price: 12000, refPrice: 0, discount: 0, discountReason: null, discountReasonOther: null,
+        validTill: dd(2), note: "Back care · evenings", status: "Used", createdByUserId: "u4", createdAt: day(-5), requestId: null, usedAt: day(-2), usedByUserId: "u6" },
       // #130: a PT quote started directly on an active client (Rohit, Sec 31) by the CM -> MXM card "Quote sent".
       { id: "q3", personId: "p12", packageId: "pk9", package: "PT 12 Sessions", trainerUserId: "u8", price: 12000, refPrice: 0, discount: 0, discountReason: null, discountReasonOther: null,
         validTill: dd(4), note: "Evenings", status: "Open", createdByUserId: "u4", createdAt: day(-1), requestId: null }
@@ -789,5 +928,14 @@
   };
   // Every person and package belongs to the one dummy tenant (#102).
   people.forEach(function (p) { p.tenantId = "t1"; });
+  // #137: every follow-up keeps the type id + name and the outcome id + name used at the time.
+  (function (D) {
+    function typeByName(n) { return D.fuTypes.filter(function (t) { return t.name === n; })[0]; }
+    function outByName(n) { return D.fuOutcomes.filter(function (o) { return o.name === n; })[0]; }
+    D.followUps.forEach(function (f) {
+      var t = typeByName(f.type); if (t && !f.typeId) f.typeId = t.id;
+      if (f.outcome && !f.outcomeId) { var o = outByName(f.outcome); if (o) f.outcomeId = o.id; }
+    });
+  })(window.DUMMY);
   packages.forEach(function (p) { p.tenantId = "t1"; });
 })();

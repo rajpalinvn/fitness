@@ -602,7 +602,7 @@
     rows.push([CORP, "Stay the same · FF ID: " + App.empty(p.ffId, "Not set yet") + " · Key fob: " + App.empty(p.keyFob, "Not set yet")]);
     return sec("Summary", '<div class="callout" data-buy-locked>' + icon("lock") + "<span>Billing the PT quote exactly as quoted: package, trainer and discount are locked.</span></div>" +
       '<dl class="kv kv-wide">' + rows.map(function (r) { return "<dt>" + esc(r[0]) + "</dt><dd>" + esc(r[1]) + "</dd>"; }).join("") + "</dl>" +
-      (p.pt && App.packageStatus(p.pt) && App.packageStatus(p.pt).key !== "expired" ? '<p class="hint" data-buy-ptnote>Current PT (' + esc(p.pt.package) + ") moves to PT history; the new PT replaces it.</p>" : "") +
+      (p.pt && App.packageStatus(p.pt) && App.packageStatus(p.pt).key !== "expired" ? '<p class="hint" data-buy-ptnote>PT is running (' + esc(p.pt.package) + "). This becomes the <strong>Next PT</strong>: it starts when the current PT finishes, on " + esc(App.fmtDate(p.pt.end)) + " or at the last session, whichever comes first.</p>" : "") +
       '<div class="callout">' + icon("info") + "<span>Next: Payment. A balance shows as <strong>Collect payment</strong> on the profile and in Today.</span></div>");
   }
 
@@ -855,15 +855,19 @@
         branchId: p.branchId, renewalOf: p.membership.packageId, renewedAt: now, freeItems: fl, items: items,
         payment: { total: memDue + (T.total - mo.final), paid: memPaid + (T.paid - al.mem - al.pt), dueDate: T.balance && memDue + (T.total - mo.final) > memPaid + (T.paid - al.mem - al.pt) ? C.payDue : null, receipts: [receipt] } };
     }
-    if (p.pt) p.pastPts = (p.pastPts || []).concat([p.pt]);
+    // #137 G3: PT still running -> this becomes the NEXT PT; it starts when the current one finishes (end date or last session,
+    // whichever comes first). It never replaces the running PT. An ended PT moves to PT history as before.
+    var running = p.pt && App.packageStatus(p.pt) && App.packageStatus(p.pt).key !== "expired";
+    if (p.pt && !running) p.pastPts = (p.pastPts || []).concat([p.pt]);
     var ptDue = prem ? al.ptDue : T.total, ptPaid = prem ? al.pt : T.paid;
-    p.pt = { packageId: k.id, package: prem ? k.name + " · PT (included)" : k.name, premium: prem || undefined, price: prem ? mo.pt : mo.price, discount: mo.disc, finalPrice: prem ? mo.ptFinal : mo.final,
+    var newPt = { packageId: k.id, package: prem ? k.name + " · PT (included)" : k.name, premium: prem || undefined, price: prem ? mo.pt : mo.price, discount: mo.disc, finalPrice: prem ? mo.ptFinal : mo.final,
       sessions: k.sessions, start: startIso, end: endIso, salesRepUserId: qq.trainerUserId, trainerUserId: qq.trainerUserId, soldByUserId: me.id, discountReason: mo.disc ? why : null, quoteId: qq.id,
       freeItems: prem ? undefined : fl, items: prem ? undefined : items,
       payment: { total: ptDue, paid: ptPaid, dueDate: ptDue > ptPaid ? C.payDue : null, receipts: [receipt] } };
+    if (running) { newPt.startRule = "afterCurrent"; newPt.start = null; newPt.end = null; newPt.days = k.days; p.nextPt = newPt; } else p.pt = newPt;
     qq.status = "Used"; qq.usedAt = now; qq.usedByUserId = me.id;
     p.lastActivityAt = now;
-    App.addTimeline(p.id, "milestone", "PT bought · " + k.name + " · " + App.fmtMoney(mo.final) + (mo.disc ? " (" + App.fmtMoney(mo.disc) + " off: " + why + ")" : "") + " · trainer " + App.firstName(App.byId(D.users, qq.trainerUserId)) +
+    App.addTimeline(p.id, "milestone", (running ? "Next PT bought · starts when the current PT finishes · " : "PT bought · ") + k.name + " · " + App.fmtMoney(mo.final) + (mo.disc ? " (" + App.fmtMoney(mo.disc) + " off: " + why + ")" : "") + " · trainer " + App.firstName(App.byId(D.users, qq.trainerUserId)) +
       (prem ? " · next membership from " + App.fmtIsoDate(C.memStart) : "") + " · sold by " + App.firstName(me));
     App.addTimeline(p.id, "milestone", "Payment " + App.fmtMoney(T.paid) + " received · " + rows.map(function (r) { return r.method + " " + App.fmtMoney(r.amount); }).join(" + ") + " · receipt " + receiptNo +
       (T.balance ? " · balance " + App.fmtMoney(T.balance) + " due " + App.fmtIsoDate(C.payDue) : " · paid in full"));

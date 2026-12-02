@@ -84,7 +84,7 @@ function s2() {
     ok("default sales rep = assignee (Priya) on p28, owner on own lead", A().Convert.defaultRep(person("p28")) === "u6" && A().Convert.defaultRep(person("p1")) === "u6");
     openP("p28");
     ok("profile: full profile + badge + Convert", /Follow-up from Rahul/.test(text(".pd-badges")) && !!q('[data-pd="convert"]') && !!q('[data-pd="trial"]'));
-    ok("NEXT STEP names the assignee", /Priya Sharma/.test(text(".next-step")));
+    ok("NEXT STEP names the assignee (Name ROLE, #137)", /Priya SE/.test(text(".next-step")), text(".next-step"));
     A().closeProfile();
   });
   step("'Assigned to' in the follow-up modal", function () {
@@ -103,7 +103,7 @@ function s2() {
   step("lead leaves the assignee's list when the follow-up closes", function () {
     var f = fu("f28"); f.status = "Done"; f.outcome = "Interested"; f.doneAt = new Date().toISOString(); A().dataChanged();
     ok("p28 gone after Done", ids().indexOf("p28") < 0);
-    ok("Done follow-up stays in history (by Priya)", /Priya called · Interested/.test(A().Followup.describeDone(f)));
+    ok("Done follow-up stays in history (by Priya)", /Priya SE talked · Interested/.test(A().Followup.describeDone(f)), A().Followup.describeDone(f));
   });
   step("grid off: assignFollowUp None", function () {
     grid("SE", "leads.assignFollowUp", "None"); A().Followup.openAdd("p1");

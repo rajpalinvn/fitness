@@ -33,7 +33,7 @@ load(LEADS, function () {
       ok("no visible native selects on list", natives.length === 0, natives.length);
       ok("styled filter pills exist (stage, owner, source, branch)", ["fStage", "fOwner", "fSource", "fBranch"].every(function (i) { return vis(q('[data-dd="sel-' + i + '"]')); }));
       pickSel("fStage", "Lost");
-      ok("styled stage dropdown filters to Lost", qa("#rows tr[data-id]").length === 2 && !!q('#rows tr[data-id="p3"]'));
+      ok("styled stage dropdown filters to Lost", qa("#rows tr[data-id]").length === 3 && !!q('#rows tr[data-id="p3"]'));
       ok("styled pill shows selection", /Lost/.test(q('[data-dd="sel-fStage"]').textContent) && q('[data-dd="sel-fStage"]').classList.contains("is-set"));
       ok("lost row follow-up disabled", q('#rows tr[data-id="p3"] .row-actions button[disabled]') != null);
       pickSel("fStage", "");
@@ -48,26 +48,30 @@ load(LEADS, function () {
       step("drawer: p1 content", function () {
         ok("left has name, Lead badge, Overdue NEXT STEP", /Aarav Patel/.test(left()) && /Lead/.test(left()) && /Overdue since/.test(left()));
         ok("lead tabs = Timeline, Tasks, Details, Docs", Array.prototype.map.call(qa(".pd-tabs .tab"), function (t) { return t.firstChild.textContent.trim(); }).join(",") === "Timeline,Tasks,Details,Docs");
-        ok("timeline human text with next call", /Priya called · Interested · next call/.test(text(".pd-scroll")), text(".pd-scroll").slice(0, 200));
+        ok("timeline human text with next call (#137: Name ROLE first)", /Priya SE talked · Interested/.test(text(".pd-scroll")) && /Next: Call/.test(text(".pd-scroll")), text(".pd-scroll").slice(0, 300));
         ok("prev/next position shown", /of \d+/.test(text(".pd-pos")));
         ok("no bad text in drawer", !badText(q("#profileDrawer")), badText(q("#profileDrawer")));
       });
       step("log outcome -> next follow-up", function () {
+        ok("CEO is not the assignee: no Log outcome in NEXT STEP (#137 C)", !q('.next-step [data-pd="outcome"]'));
+        W().App.setRole("Sales Executive"); openP("p1");
         click(q('.next-step [data-pd="outcome"]'));
         ok("outcome modal opens", modalOpen("fuOutcomeModal"));
         click(q('#fuOutcomeModal [data-save]'));
+        ok("talked? required", vis(q("#fuOutcomeModal [data-terr]")));
+        click(q('#fuOutcomeModal [data-talk="yes"]')); click(q('#fuOutcomeModal [data-save]'));
         ok("outcome required", vis(q("#fuOutcomeModal [data-oerr]")));
-        click(chip(q("#fuOutcomeModal"), "Interested")); q("#fuONote").value = "Wants quarterly"; click(q('#fuOutcomeModal [data-save]'));
-        ok("asks next follow-up", /Next follow-up/.test(text("#fuOutcomeModal [data-m-title]")) && !!q("#fuOutcomeModal .ff"));
-        q("#fuOutcomeModal .ff-note").value = "Send the price"; click(q("#fuOutcomeModal [data-save]"));
-        ok("modal closes after next saved", !modalOpen("fuOutcomeModal"));
+        click(chip(q("#fuOutcomeModal"), "Interested")); q("#fuONote").value = "Wants quarterly";
+        ok("Next follow-up asked in the same step (owner: required)", !!q("#fuOutcomeModal [data-next]") && /Next follow-up \*/.test(text("#fuOutcomeModal [data-next] label")));
+        click(q('#fuOutcomeModal [data-save]'));
+        ok("modal closes after outcome + next saved", !modalOpen("fuOutcomeModal"));
         ok("NEXT STEP now green", q(".pd-left .next-step").classList.contains("green"), q(".pd-left .next-step").className);
-        ok("timeline links next follow-up", /Interested · next call tomorrow/.test(text(".pd-scroll")), text(".pd-scroll").slice(0, 300));
+        ok("timeline links next follow-up", /Next: Call tomorrow/.test(text(".pd-scroll")), text(".pd-scroll").slice(0, 300));
         ok("badge == card after outcome", badge("Today") === attn(), badge("Today") + " vs " + attn());
       });
       step("composer note", function () {
         q("[data-ctext]").value = "Prefers 7 am batch"; click(q('[data-pd="saveNote"]'));
-        ok("note in timeline", /noted: Prefers 7 am batch/.test(text(".pd-scroll")));
+        ok("note in timeline", /SE noted\s+Prefers 7 am batch/.test(text(".pd-scroll")), text(".pd-scroll").slice(0, 300));
         click(q('[data-mode="follow"]'));
         ok("composer follow-up uses shared form", !!q("[data-composer] .ff"));
       });
@@ -78,7 +82,7 @@ load(LEADS, function () {
       step("not interested -> lost -> reopen (Kavya)", function () {
         openP("p4");
         click(q('.next-step [data-pd="outcome"]'));
-        click(chip(q("#fuOutcomeModal"), "Not interested")); q("#fuONote").value = "Moving away"; click(q('#fuOutcomeModal [data-save]'));
+        click(q('#fuOutcomeModal [data-talk="yes"]')); click(chip(q("#fuOutcomeModal"), "Not interested")); q("#fuONote").value = "Moving away"; click(q('#fuOutcomeModal [data-save]'));
         ok("asks Mark as Lost?", /Mark as Lost\?/.test(text("#fuOutcomeModal [data-m-title]")));
         click(q("#fuOutcomeModal [data-lost]"));
         click(chip(q("#fuOutcomeModal"), "Other")); click(q('#fuOutcomeModal [data-save]'));
@@ -91,12 +95,13 @@ load(LEADS, function () {
         ok("quick follow-up disabled on lost", q('.pd-actions [data-pd="follow"]').disabled);
         click(q('[data-pd="reopen"]')); click(q("#reopenModal [data-save]"));
         ok("re-open restores stage, clears reason", person("p4").stage === "Contacted" && !person("p4").lostReason, person("p4").stage);
-        ok("timeline says Re-opened", /Re-opened by/.test(text(".pd-scroll")));
+        ok("timeline says re-opened (Name ROLE first)", /Priya SE re-opened/.test(text(".pd-scroll")), text(".pd-scroll").slice(0, 200));
         ok("re-open asks next follow-up", modalOpen("fuAddModal"));
         q("#fuAddModal .ff-note").value = "Call back about price"; click(q("#fuAddModal [data-save]"));
         ok("next follow-up set after re-open", q(".pd-left .next-step").classList.contains("green"));
       });
       step("mark lost from menu", function () {
+        W().App.setRole("CEO");
         openP("p10"); click(q('[data-dd="pdmore"]')); click(q('[data-pd="lost"]'));
         ok("lost modal opens from More", modalOpen("lostModal"));
         click(chip(q("#lostModal"), "Price high")); click(q("#lostModal [data-save]"));

@@ -174,7 +174,7 @@ load(LEADS, function () {
       ok("drawer shows Client + Active on Membership tab", /Client/.test(text(".pd-left")) && /Active/.test(text(".pd-left")) && q(".pd-tabs .tab.active").dataset.tabK === "membership");
       ok("NEXT STEP lists Payment due (no FF ID pending)", !/FF ID pending/.test(text(".next-step")) && /Payment due · ₹6,600/.test(text(".next-step")));
       ok("Membership tab: Payments section", /Balance due/.test(text("[data-pay-sec]")) && /S31-000124/.test(text("[data-pay-sec]")) && /UPI ₹6,200 \(UPI-99887766\)/.test(text("[data-pay-sec]")));
-      ok("closed follow-up struck in timeline", (click(q('[data-tab-k="timeline"]')), /closed by system · client converted/.test(text(".pd-scroll"))));
+      ok("closed follow-up struck in timeline", (click(q('[data-tab-k="timeline"]')), /System closed \d+ follow-ups?\s+because client converted/.test(text(".pd-scroll"))));
     });
 
     step("Sneha: Premium PT = 2 lines, FF ID required, email duplicate check", function () {
@@ -201,7 +201,7 @@ load(LEADS, function () {
       ok("Corporate entry: FF ID required marker, fob chips (Sec 31)", /FF ID \*/.test(mtext()) && !!q('[data-fob="KF-S31-0014"]'));
       next(); ok("blocked without FF ID", /FF ID is required/.test(mtext()));
       type("#cvFf", "FF-90003"); click(q('#sellMode [data-fob=""]')); next();
-      ok("summary: both lines; membership line No incentive; PT line rep = trainer (#131)", /Membership \(included\) ₹8,000 \+ PT ₹22,000/.test(mtext()) && /Membership line incentive\s*No incentive/.test(mtext()) && /PT line sales rep\s*Deepak Verma \(allotted trainer\)/.test(mtext()));
+      ok("summary: both lines; membership line No incentive; PT line rep = trainer (#131)", /Membership \(included\) ₹8,000 \+ PT ₹22,000/.test(mtext()) && /Membership line incentive\s*No incentive/.test(mtext()) && /PT line sales rep\s*Deepak Verma \(TR\)/.test(mtext()));
       next();
       ok("payment prefilled ₹27,800, PT sessions unlock shown", q("#payA0").value === "27800" && /PT sessions unlocked 12 of 12/.test(text(".cv-bill")));
       type("#payA0", "10000"); ok("allocation: membership first, then PT (₹2,000 → 1 of 12)", /PT sessions unlocked 1 of 12/.test(text(".cv-bill")), text(".cv-bill").slice(-200));

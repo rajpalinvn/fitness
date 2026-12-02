@@ -62,13 +62,15 @@
     var vis = has("admin.viewStaff"), all = App.can("admin.viewStaff") === "All";
     var list = D.users.filter(function (u) { return !u.platform && (all || u.branchIds.some(function (b) { return vis.indexOf(b) > -1; })); });
     return '<p class="muted">Multi-branch roles: Regional Manager, Finance, HR, Marketing. The ' + esc(App.topRole().name) + ' has all branches. Every other role has exactly one branch.</p>' +
-      '<div class="table-wrap"><table class="table table-admin"><thead><tr><th>Name</th><th>Role</th><th>Branches</th><th></th></tr></thead><tbody id="rows">' +
+      '<div class="table-wrap"><table class="table table-admin"><thead><tr><th>Name</th><th>Role</th><th>Branches</th><th>Status</th><th></th></tr></thead><tbody id="rows">' +
       list.map(function (u) {
-        var mode = App.roleBranchMode(u.roleKey);
-        return '<tr data-id="' + u.id + '"><td><span class="avatar avatar-sm">' + esc(App.initials(u.name)) + "</span> " + esc(u.name) + "</td><td>" + esc(u.role) +
+        var mode = App.roleBranchMode(u.roleKey), on = u.active !== false;
+        return '<tr data-id="' + u.id + '"' + (on ? "" : ' class="row-off"') + '><td><span class="avatar avatar-sm">' + esc(App.initials(u.name)) + "</span> " + esc(App.userLabel(u)) + "</td><td>" + esc(u.role) +
           '<div class="cell-sub">' + (mode === "multi" ? "Multi-branch" : mode === "all" ? "All branches" : "One branch") + "</div></td>" +
           "<td>" + esc(mode === "all" ? "All branches" : A.branchNames(u.branchIds)) + "</td>" +
-          '<td><button class="btn btn-sm" data-bs="staff" data-id="' + u.id + '">' + (canEditStaff(u) ? "Edit" : "View") + "</button></td></tr>";
+          "<td>" + (on ? '<span class="badge badge-success">Active</span>' : '<span class="badge">Deactivated</span><div class="cell-sub">' + esc(App.fmtDate(u.deactivatedAt)) + (u.deactivateReason ? " · " + esc(u.deactivateReason) : "") + "</div>") + "</td>" +
+          '<td><button class="btn btn-sm" data-bs="staff" data-id="' + u.id + '">' + (canEditStaff(u) && on ? "Edit" : "View") + "</button>" +
+          (on && canEditStaff(u) && !App.isTopShort(App.roleShort(u)) ? ' <button class="btn btn-sm btn-ghost" data-bs="deactivate" data-id="' + u.id + '">Deactivate</button>' : "") + "</td></tr>";
       }).join("") + "</tbody></table></div>";
   }
 
@@ -163,6 +165,69 @@
     App.toast("Saved · " + u.name, "success"); App.close(document.getElementById("staffDrawer")); App.dataChanged();
   }
 
+  // ---------- Deactivate = Hand over work (#137 E) ----------
+  // Can't deactivate while they own leads, clients or open follow-ups: hand them over first. Per branch: One person, or Split equally
+  // among the branch's active SEs (ticked by default; the CM can be added). Round-robin in the listed order.
+  var H = {};
+  function hoKeepOrder(b) { var order = H.cand[b].ses.concat(H.cand[b].cms).map(function (u) { return u.id; }); H.choice[b].to.sort(function (x, y) { return order.indexOf(x) - order.indexOf(y); }); }
+  function openHandover(uid) {
+    var w = App.Handover.work(uid); H = { uid: uid, work: w, cand: {}, choice: {}, reason: "", err: "" };
+    Object.keys(w).forEach(function (b) {
+      var c = App.Handover.candidates(uid, b); H.cand[b] = c;
+      H.choice[b] = c.ses.length ? { mode: "split", to: c.ses.map(function (u) { return u.id; }) } : { mode: "one", to: [] };   // no active SE: one person
+    });
+    hoForm(); App.openDrawer("handoverDrawer");
+  }
+  App.openHandover = openHandover;
+  function plural(n, w) { return n + " " + w + (n === 1 ? "" : "s"); }
+  function hoForm() {
+    var d = A.formDrawer("handoverDrawer"), u = App.byId(D.users, H.uid), bs = Object.keys(H.work), r = document.querySelector("#hoReason");
+    if (r) H.reason = r.value;
+    d.title.textContent = "Deactivate " + App.userLabel(u);
+    var any = App.Handover.has(H.uid), plan = App.Handover.plan(H.uid, H.choice), h = "";
+    if (!any) h = '<p class="muted">' + esc(App.firstName(u)) + " owns no leads or clients and has no open follow-ups. Nothing to hand over.</p>";
+    else {
+      h = '<div class="callout">' + App.icon("info") + "<span><strong>Hand over work first.</strong> " + esc(App.firstName(u)) + " can't be deactivated while owning leads, clients or open follow-ups. " +
+        "Leads go hottest first, then by next due; clients by renewal, soonest first. Open follow-ups move with their lead or client, same date. Follow-ups on other people's leads go back to that lead's owner.</span></div>";
+      bs.forEach(function (b) {
+        var x = H.work[b], c = H.cand[b], ch = H.choice[b], noSe = !c.ses.length;
+        h += '<section class="corp-sec" data-ho-branch="' + b + '"><h4 class="sec-title">' + esc(App.branchName(b)) + " · " + plural(x.leads.length, "lead") + " · " + plural(x.clients.length, "client") +
+          " · " + plural(x.fus.length + x.otherFus.length, "open follow-up") + "</h4>";
+        if (x.leads.length + x.clients.length) {
+          h += '<div class="seg mb-2" role="radiogroup">' + [["one", "One person"], ["split", "Split equally"]].map(function (m) {
+            var dis = m[0] === "split" && noSe;
+            return '<button type="button" class="seg-btn' + (ch.mode === m[0] ? " active" : "") + '" data-bs="hoMode" data-b="' + b + '" data-v="' + m[0] + '"' + (dis ? ' disabled title="No active SE in this branch"' : "") + ">" + m[1] + "</button>";
+          }).join("") + "</div>";
+          if (ch.mode === "split") h += '<div class="check-list">' + c.ses.concat(c.cms).map(function (p) {
+              return '<label class="check"><input type="checkbox" data-ho-pick="' + b + '" value="' + p.id + '"' + (ch.to.indexOf(p.id) > -1 ? " checked" : "") + "> " + esc(App.userLabel(p)) + ' <span class="cell-sub">' + esc(App.userBranches(p)) + "</span></label>";
+            }).join("") + "</div>";
+          else h += '<div class="field"><label>Hand over to <span class="req">*</span></label><select class="input" data-ho-one="' + b + '"><option value="">Choose…</option>' + c.anyone.map(function (p) {
+              return '<option value="' + p.id + '"' + (ch.to[0] === p.id ? " selected" : "") + ">" + esc(App.userLabel(p)) + " · " + esc(App.userBranches(p)) + "</option>";
+            }).join("") + "</select></div>";
+        } else h += '<p class="cell-sub">Only follow-ups on other people&#39;s leads: they go back to each lead&#39;s owner.</p>';
+        h += "</section>";
+      });
+      h += '<h4 class="sec-title mt-3">Preview</h4><div class="table-wrap"><table class="table" data-ho-preview><thead><tr><th>Person</th><th>Leads</th><th>Hot</th><th>Clients</th><th>Follow-ups</th></tr></thead><tbody>' +
+        (plan.per.length ? plan.per.map(function (x) { return "<tr><td>" + esc(App.userLabel(x.userId)) + "</td><td>" + x.leads + "</td><td>" + x.hot + "</td><td>" + x.clients + "</td><td>" + x.fus + "</td></tr>"; }).join("")
+          : '<tr><td colspan="5" class="muted">Pick who gets the work.</td></tr>') + "</tbody></table></div>";
+    }
+    h += '<div class="field mt-3"><label for="hoReason">Reason <span class="req">*</span></label><textarea class="input" id="hoReason" rows="2" placeholder="e.g. Left the company">' + esc(H.reason) + "</textarea></div>" +
+      (H.err ? '<span class="error" data-ho-err>' + esc(H.err) + "</span>" : "");
+    d.body.innerHTML = h;
+    Array.prototype.forEach.call(d.body.querySelectorAll("select"), App.enhanceSelect);
+    d.foot.innerHTML = '<button class="btn" data-close>Cancel</button><button class="btn btn-danger" data-bs="hoGo">' + (any ? "Hand over and deactivate" : "Deactivate") + "</button>";
+  }
+  function applyHandover() {
+    H.reason = document.querySelector("#hoReason").value.trim();
+    var plan = App.Handover.plan(H.uid, H.choice);
+    H.err = plan.missing.length ? "Pick who gets the work in " + plan.missing.map(App.branchName).join(", ") + "." : !H.reason ? "Add a reason." : "";
+    if (H.err) { hoForm(); return; }
+    var u = App.byId(D.users, H.uid);
+    App.Handover.apply(H.uid, plan, H.reason);
+    App.close(document.getElementById("handoverDrawer"));
+    App.toast(u.name + " deactivated · " + plan.moves.length + " handed over", "success");
+  }
+
   // ---------- Regions (#125): admin.regions only. Add / rename / switch off. Switched-off regions can't be picked for a branch. ----------
   function regions() {
     var ok = canRegions();
@@ -203,10 +268,15 @@
     if (a === "clear") { S.region = ""; render(); }
     if (a === "saveBranch" && canEditBranch(S.editing)) saveBranch();
     if (a === "staff") openStaff(App.byId(D.users, t.dataset.id));
+    if (a === "deactivate") openHandover(t.dataset.id);
+    if (a === "hoMode") { var hc = H.choice[t.dataset.b]; hc.mode = t.dataset.v; hc.to = t.dataset.v === "one" ? hc.to.slice(0, 1) : H.cand[t.dataset.b].ses.map(function (u) { return u.id; }); hoForm(); }
+    if (a === "hoGo") applyHandover();
     if (a === "saveStaff" && canEditStaff(App.byId(D.users, S.editing))) saveStaff();
   });
   document.addEventListener("change", function (e) {
     var t = e.target;
+    if (t.dataset.hoPick) { var c = H.choice[t.dataset.hoPick], k = c.to.indexOf(t.value); if (t.checked && k < 0) c.to.push(t.value); if (!t.checked && k > -1) c.to.splice(k, 1); hoKeepOrder(t.dataset.hoPick); hoForm(); return; }
+    if (t.dataset.hoOne) { H.choice[t.dataset.hoOne].to = t.value ? [t.value] : []; hoForm(); return; }
     if (t.hasAttribute("data-bs-filter")) { S.region = t.value; render(); return; }
     if (t.dataset.regionOn && canRegions()) { var rg = App.byId(D.regions, t.dataset.regionOn); rg.active = t.checked; App.toast(rg.name + (t.checked ? " switched on" : " switched off"), ""); App.dataChanged(); return; }
     if (t.dataset.bf === "stateCode") { readBranch(); branchForm(); return; }   // hint shows the state's GST code
@@ -225,5 +295,9 @@
   document.addEventListener("mock:context", render);
   document.addEventListener("mock:data", render);
   A.initDebug(render);
-  document.addEventListener("DOMContentLoaded", render);
+  document.addEventListener("DOMContentLoaded", function () {
+    render();
+    var ho = (/[?&]handover=(\w+)/.exec(location.search) || [])[1];   // deep link (screenshots): open Hand over work for that user
+    if (ho && App.byId(D.users, ho)) setTimeout(function () { openHandover(ho); }, 50);
+  });
 })();

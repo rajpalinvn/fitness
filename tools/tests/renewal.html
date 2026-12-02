@@ -62,7 +62,7 @@ load(CL, function () {
     });
     step("profile", function () {
       A().openProfile("p18", { state: "normal" });
-      ok("Kabir: client Active + per-package badges", /Active/.test(text("[data-client-status]")) && /Membership · renewal due/.test(text('[data-pkg-status="Membership"]')) && /PT · active/.test(text('[data-pkg-status="PT"]')));
+      ok("Kabir: ONE client status badge = the most urgent package (#137 I)", /Membership · renewal due/.test(text("[data-client-status]")) && qa(".pd-badges .badge").length <= 3, text(".pd-badges"));
       ok("NEXT STEP = most urgent package: 'Membership renews in 12 days'", /Membership renews in 12 days/.test(text(".next-step")));
       A().openProfile("p40", { state: "normal" });
       ok("Nikhil: 'PT on hold' badge, NEXT STEP 'Renew membership to continue PT'", /PT on hold/.test(text('[data-pkg-status="PT"]')) && /Renew membership to continue PT/.test(text(".next-step")) && /12 of 12 unlocked/.test(text(".next-step")));

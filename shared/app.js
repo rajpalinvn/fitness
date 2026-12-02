@@ -154,7 +154,58 @@
   // Money with exactly 2 decimals, used for GST (decision #78): ₹1,196.10
   App.fmtMoney2 = function (n) { return n == null || isNaN(n) ? "—" : "₹" + Number(n).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
   App.firstName = function (u) { return u ? u.name.split(" ")[0] : "Someone"; };
-  App.userName = function (id) { var u = App.byId(DUMMY.users, id); return u ? u.name : "Not set yet"; };
+  // #137 H: a staff name on screen always carries the short role: "Arjun Nair (SE)".
+  App.userName = function (id) { var u = App.byId(DUMMY.users, id); return u ? App.userLabel(u) : "Not set yet"; };
+  // #137 H: short role everywhere a person is shown ("Arjun Mehta (SE)"), never the full role name.
+  App.roleShort = function (u) {
+    if (!u) return "";
+    var r = DUMMY.roles.filter(function (x) { return x.key === u.roleKey || x.name === u.role; })[0] || (DUMMY.platformRoles || []).filter(function (x) { return x.key === u.roleKey; })[0];
+    return r ? r.short : u.role;
+  };
+  App.userLabel = function (id) { var u = typeof id === "object" ? id : App.byId(DUMMY.users, id); return u ? u.name + " (" + App.roleShort(u) + ")" : "Not set yet"; };
+  App.userTag = function (id) { var u = typeof id === "object" ? id : App.byId(DUMMY.users, id); return u ? App.firstName(u) + " " + App.roleShort(u) : "System"; };
+  App.userBranches = function (u) { return u ? u.branchIds.map(App.branchName).join(", ") : ""; };
+  App.isActiveUser = function (u) { return !!u && u.active !== false; };
+
+  // ---------- Follow-up types + outcomes (#137 A): company-wide admin lists, never deleted ----------
+  var FU = {};
+  FU.types = function () { return DUMMY.fuTypes; };
+  FU.outcomes = function () { return DUMMY.fuOutcomes; };
+  FU.type = function (idOrName) { return DUMMY.fuTypes.filter(function (t) { return t.id === idOrName || t.name === idOrName; })[0] || null; };
+  FU.typeOf = function (f) { return (f && (FU.type(f.typeId) || FU.type(f.type))) || null; };
+  FU.outcome = function (idOrName) { return DUMMY.fuOutcomes.filter(function (o) { return o.id === idOrName || o.name === idOrName; })[0] || null; };
+  FU.outcomeOf = function (f) { return (f && (FU.outcome(f.outcomeId) || FU.outcome(f.outcome))) || null; };
+  function onKind(on, p) { return on === "Both" || (p && p.kind === "Client" ? on === "Clients" : on === "Leads"); }
+  // Types staff may pick in Add follow-up: active, made by Staff, used on this person's kind. System types never show.
+  FU.staffTypes = function (p) { return DUMMY.fuTypes.filter(function (t) { return t.active && t.madeBy === "Staff" && onKind(t.usedOn, p); }); };
+  // Outcomes for a follow-up in one group: active, shows for its type (none ticked = all) and the person's kind.
+  FU.outcomesFor = function (f, p, group, list) {
+    var t = FU.typeOf(f);
+    return (list || DUMMY.fuOutcomes).filter(function (o) { return o.active && o.group === group && onKind(o.on, p) && (!o.types.length || (t && o.types.indexOf(t.id) > -1)); });
+  };
+  // Save is refused if any active type would have no active outcome in a group (#137 A). Returns the problems in plain words.
+  FU.problems = function (types, outcomes) {
+    var out = [];
+    types.filter(function (t) { return t.active; }).forEach(function (t) {
+      ["Talked", "Not talked"].forEach(function (g) {
+        ["Leads", "Clients"].forEach(function (k) {
+          if (t.usedOn !== "Both" && t.usedOn !== k) return;
+          var ok = outcomes.some(function (o) { return o.active && o.group === g && (o.on === "Both" || o.on === k) && (!o.types.length || o.types.indexOf(t.id) > -1); });
+          if (!ok) out.push(t.name + " has no active \u201c" + g + "\u201d outcome for " + k.toLowerCase());
+        });
+      });
+    });
+    return out.filter(function (x, i, a) { return a.indexOf(x) === i; });
+  };
+  FU.verb = function (channel) { return { Call: "call", Message: "message", Visit: "visit", Trial: "trial visit", Payment: "payment follow-up" }[channel] || "follow-up"; };
+  // Saved lists live in the session (mockup) so every page sees the same types and outcomes.
+  (function () { var c = jget("fuConfig", null); if (c && c.types && c.outcomes) { DUMMY.fuTypes = c.types; DUMMY.fuOutcomes = c.outcomes; } })();
+  FU.save = function (types, outcomes, log) {
+    DUMMY.fuTypes = types; DUMMY.fuOutcomes = outcomes; jset("fuConfig", { types: types, outcomes: outcomes });
+    DUMMY.lists.followUpTypes = types.filter(function (t) { return t.active && t.madeBy === "Staff"; }).map(function (t) { return t.name; });
+    if (log && log.length && App.Perm && App.Perm.audit) App.Perm.audit(log.map(function (x) { return Object.assign({ tab: "Follow-ups" }, x); }));
+  };
+  App.FU = FU;
   // Top role (#121): the real app has a "top role" flag on the role, not a role name. The top role = the tenant role that
   // reports to nobody (CEO in this tenant). isTopRole() = the current View-as user; isTopShort(short) = a grid column.
   App.topRole = function () { return DUMMY.roles.filter(function (r) { return !r.reportsTo; })[0] || null; };
@@ -351,7 +402,7 @@
       if (!Trial.isEnded(t) || t.endedFollowUpId || t.adjustedAt) return;
       var endDate = String(t.to).slice(0, 10), open = DUMMY.followUps.filter(function (f) { return f.personId === p.id && f.status === "Open" && f.dueDate >= endDate; })[0];
       if (open) { t.endedFollowUpId = open.id; return; }
-      var f = { id: "f" + Date.now() + made, personId: p.id, type: "Call", dueDate: endDate, dueTime: null, ownerUserId: p.ownerUserId, status: "Open", outcome: null, note: "Trial ended · discuss plans", bySystem: true };
+      var f = { id: "f" + Date.now() + made, personId: p.id, type: "Trial ended", typeId: "ft5", dueDate: endDate, dueTime: null, ownerUserId: p.ownerUserId, status: "Open", outcome: null, note: "Trial ended · discuss plans", bySystem: true };
       DUMMY.followUps.push(f); t.endedFollowUpId = f.id; made++;
       DUMMY.timeline.push({ personId: p.id, at: t.to, kind: "milestone", text: (t.kind === "free" ? "Free " : "Paid ") + App.Trial.label(t.type) + " trial ended · " + t.package + " · follow-up set for " + App.firstName(App.byId(DUMMY.users, p.ownerUserId)), by: null });
     }); });
@@ -690,16 +741,19 @@
   // Rounds are derived from PT trials + quotes in time order: a PT trial or a quote starts a new round when there is no
   // open round; a quote made during an open round (trial running) belongs to it.
   App.Assess = {
-    STATUS: { TrialRunning: ["badge-info", "Trial running"], QuoteSent: ["badge-warning", "Quote sent"], Converted: ["badge-success", "Converted"], NoSale: ["", "No sale"] },
+    STATUS: { TrialRunning: ["badge-info", "Trial running"], QuoteSent: ["badge-warning", "Quote sent"], QuoteCancelled: ["badge-warning", "Quote cancelled"], Converted: ["badge-success", "Converted"], NoSale: ["", "No sale"] },
     list: function (p) {
       var items = App.Trial.list(p).filter(function (t) { return t.type === "PT"; }).map(function (t) { return { k: "t", at: new Date(t.from).getTime(), x: t }; })
         .concat(App.Quote.list(p.id).map(function (q) { return { k: "q", at: new Date(q.createdAt).getTime(), x: q }; }))
         .sort(function (a, b) { return a.at - b.at || (a.k === "t" ? -1 : 1); });
       var out = [], cur = null;
+      // #137 G4: cancelling a quote does NOT close the round. No sale only when the trial is over and no quote is open
+      // (a quote-only round closes when its last quote's valid-till has passed).
       function status(r) {
         if (r.quotes.some(function (q) { return q.status === "Used"; })) return "Converted";
         if (r.quotes.some(function (q) { return q.status === "Open"; })) return "QuoteSent";
         if (r.trial && !App.Trial.isEnded(r.trial)) return "TrialRunning";   // booked (future) or running
+        if (!r.trial && r.quotes.some(function (q) { return q.status === "Cancelled" && q.validTill >= App.todayIso(); })) return "QuoteCancelled";
         return "NoSale";
       }
       // Was the round still open at time T? (trial booked / running that day, or a quote valid and not used / cancelled yet)
@@ -707,7 +761,7 @@
       function openAt(r, T) {
         var d = day(T);
         if (r.quotes.some(function (q) { return q.usedAt && new Date(q.usedAt) <= T; })) return false;
-        if (r.quotes.some(function (q) { return new Date(q.createdAt) <= T && !(q.cancelledAt && new Date(q.cancelledAt) <= T) && q.validTill >= d; })) return true;
+        if (r.quotes.some(function (q) { return new Date(q.createdAt) <= T && q.validTill >= d; })) return true;   // a cancelled quote keeps the round open (#137 G4)
         return !!(r.trial && day(r.trial.to) >= d);
       }
       items.forEach(function (it) {
@@ -719,15 +773,17 @@
       });
       return out.map(function (r) {
         var st = status(r), q = r.quotes[r.quotes.length - 1] || null, used = r.quotes.filter(function (x) { return x.status === "Used"; })[0];
-        var reason = st !== "NoSale" ? "" : !q ? "PT trial ended without a quote" : q.status === "Cancelled" ? "quote cancelled" : "quote expired";
-        var endAt = st === "Converted" ? used.usedAt || used.createdAt : st === "NoSale" ? (q ? q.cancelledAt || q.expiredAt || (q.validTill + "T23:59:00") : r.trial.to) : null;
+        var expired = r.quotes.filter(function (x) { return x.status === "Expired"; })[0];
+        var reason = st !== "NoSale" ? "" : !q ? "PT trial ended without a quote" : expired ? "quote expired" : "trial over, no quote open";
+        var qEnd = q ? (q.expiredAt || (q.validTill + "T23:59:00")) : null, tEnd = r.trial ? r.trial.to : null;
+        var endAt = st === "Converted" ? used.usedAt || used.createdAt : st === "NoSale" ? (qEnd && tEnd ? (new Date(qEnd) > new Date(tEnd) && expired ? qEnd : tEnd) : qEnd || tEnd) : null;
         return { n: r.n, label: "Assessment #" + r.n, trial: r.trial, quote: used || q, quotes: r.quotes, status: st, reason: reason, endAt: endAt,
           startAt: r.trial ? r.trial.from : r.quotes[0].createdAt };
       });
     },
     // The number the NEXT round gets (Book PT trial / quote with no open round), or the open round's number.
     nextNo: function (p) { var l = App.Assess.list(p), last = l[l.length - 1]; return !last ? 1 : App.Assess.isOpen(last) ? last.n : last.n + 1; },
-    isOpen: function (a) { return !!a && (a.status === "TrialRunning" || a.status === "QuoteSent"); },
+    isOpen: function (a) { return !!a && (a.status === "TrialRunning" || a.status === "QuoteSent" || a.status === "QuoteCancelled"); },
     open: function (p) { var l = App.Assess.list(p), last = l[l.length - 1]; return App.Assess.isOpen(last) ? last : null; },
     last: function (p) { var l = App.Assess.list(p); return l[l.length - 1] || null; },
     badge: function (st) { var s = App.Assess.STATUS[st]; return '<span class="badge ' + s[0] + '">' + s[1] + "</span>"; },
@@ -913,7 +969,7 @@
         DUMMY.workTasks.forEach(function (t) { if (t.personId === p.id && t.status === "Open") { t.status = "Closed by system"; t.closedAt = now; t.closeReason = reason; } });
         p.ownerHistory = p.ownerHistory || []; p.ownerHistory.push({ from: old, to: null, at: now, by: null, how: "Released" });
         p.ownerUserId = null; p.unassignedReason = "Released"; p.releasedAt = now; p.releaseWarnedAt = null;
-        DUMMY.timeline.push({ personId: p.id, at: now, kind: "milestone", text: "Released to Unassigned · no follow-up for " + i.n + " days (was " + App.userName(old) + ")", by: null });
+        DUMMY.timeline.push({ personId: p.id, at: now, kind: "milestone", text: "Released to Unassigned · no follow-up for " + i.n + " days (was " + App.userTag(old) + ")", by: null });
         DUMMY.notifications.unshift({ id: "nrel" + p.id, text: p.name + " was released to Unassigned · no follow-up for " + i.n + " days", at: now, unread: true, forUserId: old });
         if (App.Event) {
           App.Event.log(p.id, { type: "OwnerChanged", from: old, to: null, reason: "Released", byUserId: null });
@@ -938,7 +994,7 @@
   // Users whose role has `key` = Yes (tick) or any scope but None. Optional branchId: only staff of that branch.
   App.usersWith = function (key, branchId) {
     return DUMMY.users.filter(function (u) {
-      if (u.platform) return false;
+      if (u.platform || u.active === false) return false;   // #137 E: deactivated staff never show in pickers
       var r = App.Perm.roleByName(u.role); if (!r) return false;
       var v = App.Perm.get(r.short, key);
       return (v === true || (typeof v === "string" && v !== "None")) && (!branchId || u.branchIds.indexOf(branchId) > -1);
@@ -955,7 +1011,7 @@
     var ev = { id: "ev" + Date.now() + Math.floor(Math.random() * 100000), personId: personId, type: e.type, from: e.from == null ? null : e.from, to: e.to == null ? null : e.to,
       reason: e.reason || null, remark: e.remark || null, byUserId: e.byUserId !== undefined ? e.byUserId : (me ? me.id : null), at: new Date().toISOString(), branchId: e.branchId || (p ? p.branchId : null) };
     DUMMY.events.push(ev);
-    if (e.text) App.addTimeline(personId, "milestone", e.text, { eventId: ev.id });
+    if (e.text) App.addTimeline(personId, "milestone", e.text, { eventId: ev.id, by: ev.byUserId });
     return ev;
   };
   Event.of = function (personId, type) { return DUMMY.events.filter(function (x) { return x.personId === personId && (!type || x.type === type); }); };
@@ -1067,7 +1123,18 @@
     r.status = decision; r.decidedByUserId = me.id; r.decidedAt = now; r.reason = reason || null;
     var who = App.firstName(App.byId(DUMMY.users, r.byUserId));
     Event.log(p.id, { type: decision === "Approved" ? "OwnApproved" : "OwnRejected", to: r.byUserId, remark: reason || null,
-      text: "Ask to own by " + who + " · " + decision.toLowerCase() + " by " + App.firstName(me) + (reason ? " · " + reason : "") });
+      text: App.firstName(me) + " " + decision.toLowerCase() + " " + who + "'s Ask to own" + (reason ? " · " + reason : "") });
+    // #137 G2: a CROSS-branch request moves the lead to the requester's branch on approval; open follow-ups held by the
+    // old branch's staff go to the new owner with the same date. Same branch: the branch stays.
+    if (decision === "Approved" && r.branchId && r.branchId !== p.branchId) {
+      var fromB = p.branchId; r.fromBranchId = fromB; p.branchId = r.branchId;
+      DUMMY.followUps.forEach(function (f) {
+        if (f.personId !== p.id || f.status !== "Open") return;
+        var a = App.byId(DUMMY.users, App.fuAssignee(f));
+        if (!a || a.branchIds.indexOf(r.branchId) < 0) { f.assignedToUserId = r.byUserId; f.ownerUserId = r.byUserId; }
+      });
+      App.addTimeline(p.id, "milestone", "Moved from " + App.branchName(fromB) + " to " + App.branchName(r.branchId) + " · approved Ask to own", { by: me.id });
+    }
     DUMMY.notifications.forEach(function (n) { if (n.ownReqId === r.id) n.unread = false; });
     DUMMY.notifications.unshift({ id: "nown" + Date.now(), event: "askOwnDecided", ownReqId: r.id, text: "Ask to own " + p.name + " (" + who + ") " + decision.toLowerCase() + " by " + App.firstName(me) + (reason ? " · " + reason : ""),
       at: now, unread: true, toUserIds: [p.ownerUserId, r.byUserId].filter(Boolean) });
@@ -1178,6 +1245,76 @@
     return n;
   };
   App.Assess.noSaleRun();
+
+  // ---------- Hand over work (#137 E): Deactivate = hand over first. Nobody is deactivated while they own leads, clients or open follow-ups. ----------
+  var Handover = {};
+  var TEMP = { Hot: 0, Warm: 1, Cold: 2 };
+  function earliestOpenDue(pid) { var d = null; DUMMY.followUps.forEach(function (f) { if (f.personId === pid && f.status === "Open" && (!d || f.dueDate < d)) d = f.dueDate; }); return d || "9999"; }
+  function renewKey(p) { var e = [p.membership && p.membership.end, p.pt && p.pt.end].filter(Boolean).sort()[0]; return e || "9999"; }
+  // What this person holds, per branch: leads (hottest first, then next due), clients (renewal soonest first), open follow-ups.
+  Handover.work = function (uid) {
+    var out = {}, mine = DUMMY.people.filter(function (p) { return p.ownerUserId === uid && p.stage !== "Converted" || (p.kind === "Client" && p.ownerUserId === uid); });
+    function br(b) { return out[b] || (out[b] = { branchId: b, leads: [], clients: [], fus: [], otherFus: [] }); }
+    mine.forEach(function (p) { br(p.branchId)[p.kind === "Client" ? "clients" : "leads"].push(p); });
+    DUMMY.followUps.forEach(function (f) {
+      if (f.status !== "Open" || App.fuAssignee(f) !== uid) return;
+      var p = App.byId(DUMMY.people, f.personId); if (!p) return;
+      if (p.ownerUserId === uid) br(p.branchId).fus.push(f); else br(p.branchId).otherFus.push(f);   // others' leads -> back to that lead's owner
+    });
+    Object.keys(out).forEach(function (b) {
+      var w = out[b];
+      w.leads.sort(function (a, c) { return (a.stage === "Lost") - (c.stage === "Lost") || (TEMP[a.temperature] || 9) - (TEMP[c.temperature] || 9) || (earliestOpenDue(a.id) < earliestOpenDue(c.id) ? -1 : 1); });
+      w.clients.sort(function (a, c) { return renewKey(a) < renewKey(c) ? -1 : 1; });
+    });
+    return out;
+  };
+  Handover.has = function (uid) { var w = Handover.work(uid); return Object.keys(w).some(function (b) { var x = w[b]; return x.leads.length + x.clients.length + x.fus.length + x.otherFus.length > 0; }); };
+  // Who can receive in a branch: active SEs (ticked by default) + the branch CM (can be added). "One person" = anyone who can own leads there.
+  Handover.candidates = function (uid, branchId) {
+    var ok = function (u) { return u.id !== uid && u.active !== false && u.branchIds.indexOf(branchId) > -1; };
+    var se = DUMMY.users.filter(function (u) { return ok(u) && u.roleKey === "SALES_EXECUTIVE"; });
+    var cm = DUMMY.users.filter(function (u) { return ok(u) && u.roleKey === "CLUB_MANAGER"; });
+    return { ses: se, cms: cm, anyone: App.usersWith("leads.own", branchId).filter(ok) };
+  };
+  // choice per branch: { mode: "one" | "split", to: [userIds in the listed order] }. Round-robin in that order.
+  Handover.plan = function (uid, choices) {
+    var w = Handover.work(uid), moves = [], fus = [], per = {};
+    function row(id) { return per[id] || (per[id] = { userId: id, leads: 0, hot: 0, clients: 0, fus: 0 }); }
+    Object.keys(w).forEach(function (b) {
+      var c = choices[b] || {}, to = (c.mode === "one" ? (c.to || []).slice(0, 1) : c.to || []).filter(Boolean), x = w[b];
+      if (to.length) {
+        x.leads.forEach(function (p, i) { var t = to[i % to.length]; moves.push({ p: p, to: t }); row(t).leads++; if (p.temperature === "Hot" && p.stage !== "Lost") row(t).hot++; });
+        x.clients.forEach(function (p, i) { var t = to[i % to.length]; moves.push({ p: p, to: t }); row(t).clients++; });
+        x.fus.forEach(function (f) { var m = moves.filter(function (y) { return y.p.id === f.personId; })[0]; if (m) { fus.push({ f: f, to: m.to }); row(m.to).fus++; } });
+      }
+      x.otherFus.forEach(function (f) { var p = App.byId(DUMMY.people, f.personId); fus.push({ f: f, to: p.ownerUserId, back: true }); row(p.ownerUserId).fus++; });
+    });
+    var missing = Object.keys(w).filter(function (b) { var c = choices[b] || {}; return (w[b].leads.length + w[b].clients.length) && !(c.to || []).filter(Boolean).length; });
+    return { moves: moves, fus: fus, per: Object.keys(per).map(function (k) { return per[k]; }), missing: missing };
+  };
+  Handover.apply = function (uid, plan, reason) {
+    var u = App.byId(DUMMY.users, uid), me = App.me(), now = new Date().toISOString(), got = {};
+    function bump(id, k) { got[id] = got[id] || { leads: 0, clients: 0, fus: 0 }; got[id][k]++; }
+    plan.moves.forEach(function (m) {
+      var p = m.p; p.ownerHistory = p.ownerHistory || [];
+      p.ownerHistory.push({ from: uid, to: m.to, at: now, by: null, how: "handover" });
+      p.ownerUserId = m.to; bump(m.to, p.kind === "Client" ? "clients" : "leads");
+      App.addTimeline(p.id, "milestone", "System moved this " + (p.kind === "Client" ? "client" : "lead") + " from " + App.userTag(uid) + " to " + App.userTag(m.to) + " · because " + App.firstName(u) + " was deactivated",
+        { by: null, handover: { from: uid, to: m.to, reason: reason } });
+      Event.log(p.id, { type: "OwnerChanged", from: uid, to: m.to, reason: "Handover", byUserId: null });
+    });
+    plan.fus.forEach(function (x) { x.f.assignedToUserId = x.to; if (!x.back) x.f.ownerUserId = x.to; bump(x.to, "fus"); });   // same date
+    Object.keys(got).forEach(function (id) {
+      var g = got[id], parts = [];
+      if (g.leads) parts.push(g.leads + (g.leads === 1 ? " lead" : " leads")); if (g.clients) parts.push(g.clients + (g.clients === 1 ? " client" : " clients")); if (g.fus) parts.push(g.fus + (g.fus === 1 ? " follow-up" : " follow-ups"));
+      DUMMY.notifications.unshift({ id: "nh" + Date.now() + id, event: "handover", text: u.name + " was deactivated · " + parts.join(", ").replace(/, ([^,]*)$/, " and $1") + " handed over to you", at: now, unread: true, toUserIds: [id] });
+    });
+    u.active = false; u.deactivatedAt = now; u.deactivatedByUserId = me ? me.id : null; u.deactivateReason = reason;
+    if (App.Perm && App.Perm.audit) App.Perm.audit([{ tab: "Staff", what: "Deactivated " + u.name + " · " + plan.moves.length + " handed over · " + reason, from: "Active", to: "Deactivated" }]);
+    App.dataChanged();
+    return got;
+  };
+  App.Handover = Handover;
   // Ownership badges, ONE place for the Leads list, Today and the profile (#97, #98, #100, L23):
   // "Follow-up from <owner>", "Releases tomorrow", "Transferred in", "Unassigned · New / Released".
   App.ownershipBadges = function (p, o) {
