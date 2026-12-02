@@ -94,3 +94,15 @@ Ready for review
 | Ownership requests | `leads.assign` Branch / All; rows = pending Ask to own requests whose REQUESTER's branch I cover | Name · branch · "<requester> (<branch>) asks to own · now <owner>" · "Waiting for approval" | Review (modal: Approve / Reject + reason; reason required to reject) |
 
 States: empty "No quotes to bill" / "No ownership requests"; loading skeleton and error as the other sections.
+
+## MXM sections (#140 C) · users with "PT quote" (first on the page)
+| Section | Rows | Main action |
+|---|---|---|
+| PT interest | Open interests to me / my branch, grouped Today · Yesterday · Pending ("Waiting N days") | Book PT trial |
+| Assessments to do | Active clients with Re-assess due (30 days after No sale, or PT ended and not renewed) | Book PT trial |
+| Trials today | PT trial days today: slot · Day X of N · trainer · logged or not | (open profile) |
+| Forms pending | Rounds in Form pending | Fill form |
+| Ready to quote | Rounds in Assessed (form done, no quote) + package suggestion | Create quote |
+| Quotes expiring | Open quotes valid 2 days or less (no extension) | (open profile) |
+| PT session issues | "I was there" / "Trainer didn't come" waiting for a decision | Decide |
+

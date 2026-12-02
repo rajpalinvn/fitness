@@ -980,3 +980,37 @@ own open follow-up: the step is skipped. Saved as `noNextReason`; timeline "… 
 #138 A come back (Name & mobile, Ends on, Membership, PT, Balance due, Pending, Sales rep, Branch, Actions); width shrinks only by
 wrapping at whole words; Pending = all chips stacked (no +N); Actions = Call + WhatsApp icons on one row, the main button under
 them. Some horizontal scroll may remain. Supersedes #138 A.
+(A) Assessment round: #1 = "Assessment", #2+ = "Re-assessment"; one open at a time. Statuses: Trial booked → Trial running
+(Day X of N) → Form pending → Assessed → Quote sent → Converted / No sale. A round starts with Book PT trial or a quote without a
+trial. (B) SE "PT interest" replaces Request PT quote: how it came up (Client asked / I spotted interest / Renewal talk), sent to
+the branch MXM (CM if none), preferred time (Morning / Afternoon / Evening), remark required; one open per person; the MXM may
+Decline with a reason (SE notified); booking a trial closes it. (C) MXM Today, first: PT interest (Today / Yesterday / Pending
+with age), Assessments to do (re-assess due), Trials today, Forms pending, Ready to quote, Quotes expiring (≤ 2 days), PT session
+issues. (D) Trainer availability: weekly start times per day + leave dates; slot length setting (60 min); trial days and
+Requested / Booked sessions block their slot; "No slots set" when empty. (E) Book PT trial (MXM) in the drawer work mode: the
+trial package sets days, sessions and free / paid (paid = full payment at booking); trainer; start date + slot chips from the
+trainer's free slots (preferred time first); one session per day on consecutive free days, same slot; any day can be changed.
+(F) Trial day log (trainer; MXM can too): Attended Yes → what was done (Cardio, Strength, Mobility, Fitness test, Diet talk) +
+optional body values + remark; No → reason (Client didn't come / Client moved it → new day + slot / Trainer away / Other) + remark
+(required). All days "Client didn't come" → the trial ends → No sale · Trial not attended. (G) Fitness form per round, filled by
+the trial trainer, editable by MXM / CM, every edit logged; Goal (multi), Height, Weight, BMI auto, optional Body fat / Waist /
+Chest / Hips / Arms / Thighs, Health (hidden from SE / SM), Level, Routine, Remark (required), optional package suggestion (no
+trainer suggestion). A re-assessment shows "was …" from the previous form. (H) Quote: "For Assessment #N" line; package default =
+form suggestion; trainer default = trial trainer; discount within the creator's limit; valid 7 days; no extension. No sale by
+MXM / CM with a reason: Price too high, Doesn't want PT, Timing, Joined another gym, Will take later, Not responding, Trial not
+attended, Other (+ text). System No sale: trial over + no quote after 2 days (setting), quote expired / cancelled, all trial days
+not attended. Re-assess due 30 days after No sale (setting changed 90 → 30), or when PT ended and was not renewed.
+(I) Trainer web app (mobile-first): Today (trials + sessions, PIN entry, accept / decline client requests, cancel), My clients
+(session bar, Ask a session), Availability + leave, My trials (day log, fitness form). Own items only. (J) Client web app
+(mobile-first): sign in (mobile + code), popup "Sanjay asks: PT session Thu 3 Dec · 7:00 am · Accept / Decline", book from the
+trainer's free slots (trainer accepts), My sessions, the PIN on the client's screen, "I was there", "Trainer didn't come".
+(K) PT sessions: Requested (the other side accepts any time before the start; not accepted by the start = Expired, nothing used)
+→ Booked → trainer types the client's PIN → Done (used, trainer paid). Still Requested but the client came: the PIN accepts and
+marks done. No PIN within grace = No-show (used, trainer paid); the client may tap "I was there" within 24 h → MXM decides.
+Client cancel before free-cancel time = free; after = Late cancel (= no-show). Trainer cancel before = free; late or "Trainer
+didn't come" = Trainer miss (not used, not paid, MXM notified). MXM books only as a backup (booked directly). Notifications:
+request, reminder (2 h), done ("Session 5 of 24 done"); "accepted" only in the bell. Usable now = unlocked − used.
+(L) Settings › PT sessions (CEO): one policy for all branches, versioned (each save = new version with who / when / what);
+a session stores only its version number. Fields as listed; channels: popup now, WhatsApp / SMS / email later (off).
+Note: the trainer and client screens are mobile-first by request (CLAUDE.md "no mobile layouts" stays for staff screens).
+

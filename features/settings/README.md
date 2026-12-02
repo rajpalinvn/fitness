@@ -398,3 +398,23 @@ Four final Premium PT packages: 3 Months · 36 Sessions (₹65,000, reference �
 | Mode (per branch) | One person / Split equally | Yes | — | Split (One person when the branch has no active SE) | |
 | Recipients | checkboxes (split) / staff picker (one) | Yes | — | active SEs of the branch | Round-robin in the listed order |
 | Reason | text area | Yes | — | — | Saved on the user + audit log |
+
+## PT sessions (#140 L) · `pt-sessions.html`
+One policy for all branches, **versioned**: every save is a new version (who · when · what changed). A PT session stores only `policyV`.
+CEO edits; other roles see "View only". Save bar: "Save as version N" / Discard. History table: Version · When · Who · What changed · Sessions booked.
+
+| Field | Type | Required | Unique | Default | Notes |
+|---|---|---|---|---|---|
+| Who can book | dropdown | Yes | — | Client and trainer | Client and trainer / Trainer only / Client only. The other side accepts. |
+| Free cancel before | number (hours) | Yes | — | 4 | 0–72. Later = Late cancel (client) / Trainer miss (trainer). Seed v1 had 6. |
+| Grace after start | number (minutes) | Yes | — | 15 | 0–120. No PIN by then = No-show. |
+| No-show uses a session | Yes / No | Yes | — | Yes | |
+| No-show pays the trainer | Yes / No | Yes | — | Yes | |
+| Trainer miss pays the trainer | Yes / No | Yes | — | No | |
+| "I was there" within | number (hours) | Yes | — | 24 | 1–168. MXM decides. |
+| Reminder before start | number (hours) | Yes | — | 2 | 0–48. |
+| Session PIN length | number (digits) | Yes | — | 4 | 4–6. |
+| Channels | checkboxes | — | — | Popup on | WhatsApp / SMS / email: "Later", off and disabled. |
+
+States: loading, error (Retry), view only, unsaved changes, saved toast. New settings values (#140): **PT slot length** (60 min), **No sale when no quote after the trial** (2 days); **Re-assess PT after** default 90 → 30 days.
+

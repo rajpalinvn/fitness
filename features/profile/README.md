@@ -212,3 +212,13 @@ States: card hidden when nothing applies; Buy PT errors as Convert payment (mini
 **Membership tab:** a "Payments · Membership … · PT …" line, then "Membership payment" and "PT payment" sections apart (never "Paid in full" for the whole client while PT is due). Per session in whole rupees. "Next PT" section when PT was bought while PT runs (#137 G3).
 
 **Status:** Ready for review.
+
+## PT assessment card (#140 A, B, E, G, H)
+- Title "Assessment #1" / "Re-assessment #N" + status pill: Trial booked · Trial running · Day X of N · Form pending · Assessed · Quote sent · Converted · No sale.
+- Lines: Trial (trainer, dates) · Form (filled by, goals, suggestion) · Quote · Billed / Closed (No sale · reason · by MXM or the system). PT interest line while one is open.
+- Actions by role: MXM / CM: Create quote, Book PT trial, Fill fitness form / Fitness form, No sale, Decline interest. SE: PT interest, Bill quote, Fitness form (view, health hidden).
+- **Book PT trial** opens in the drawer work mode (`#ptTrialMode`): Trial package (sets days / sessions / free or paid) · Trainer · Start date · Slot (same each day, preferred time first) · Days table (change any day) · Payment (paid trial, full amount).
+- **PT interest** (modal): How it came up* · Send to* · Preferred time* · Remark*. **No sale** (modal): Reason* (8) · Remark (required for Other).
+- **Fitness form** (large modal): Goal* (multi) · Height* · Weight* · BMI (auto) · Body fat / Waist / Chest / Hips / Arms / Thighs · Health* (hidden from Sales) · Level* · Routine · Remark* · Package suggestion. Re-assessment shows "was …".
+- Plans › PT: session bar with **Used**, sessions table (Day · Time · Status · Trainer paid · Policy version, "Decide" on open issues), **Book session (backup)** for MXM.
+

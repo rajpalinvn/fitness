@@ -133,6 +133,9 @@ Each later item fits on an existing mechanism, so nothing needs a rewrite.
 | Lost leads go to the pool (Unassigned) | setting + event OwnerChanged (reason e.g. LostToPool) + Unassigned reason |
 | SMS / WhatsApp channels for notifications | notification rule (a channel column per event) |
 | CEO pending-work counts (per staff / branch) | events (counts by type / user) + grid row |
+| PT session WhatsApp / SMS / email (#140) | PT session policy `channels` (versioned; switches exist, off) |
+| Trainer pay report per month (#140) | ptSessions status × policy version (`PT.paysTrainer`) |
+| Native trainer / client apps (#140) | the mobile-first web screens + App.PT rules |
 | Unassigned reason "Released by owner" | Unassigned reason list + event OwnerChanged (reason ReleasedByOwner) |
 | Branch-wise follow-up types / outcomes | the company lists of #137 + a "branches" column (like lead sources #115) |
 | Re-activate a deactivated staff member | user.active + audit (work does not come back automatically) |
