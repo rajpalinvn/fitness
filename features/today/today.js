@@ -273,6 +273,14 @@
             '<div class="cell-sub">' + esc(App.userName(d.by)) + " · reason: “" + esc(d.reason) + "”</div>",
           status: '<span class="badge badge-danger">Duplicate reference</span>', action: btn("payrev", "Mark reviewed", { p: x.p.id, no: x.no }) });
       } },
+    // Complimentary sales (#141): free accessory or free key fob, for CM / RM of the branch to acknowledge.
+    { k: "comp", area: "f", t: "Complimentary to acknowledge", ic: "alert", tone: "amber", get: function () { return App.Comp.forMe(); }, words: "free accessory or key fob", show: function () { return App.Comp.roleOk(); },
+      empty: "No complimentary sales to acknowledge", allToast: "All complimentary sales are listed here",
+      row: function (x) {
+        return row({ open: x.p.id, tab: "membership", title: esc(x.p.name) + ' <span class="muted">\u00b7 ' + esc(App.branchName(x.p.branchId)) + "</span>",
+          sub: esc(x.what) + " \u00b7 worth " + App.fmtMoney(x.value) + '<div class="cell-sub">' + esc(App.userName(x.by)) + (x.at ? " \u00b7 " + esc(App.fmtShortWhen(x.at)) : "") + " \u00b7 reason: \u201c" + esc(App.empty(x.reason, "Not set yet")) + "\u201d</div>",
+          status: '<span class="badge badge-warning">Complimentary</span>', action: btn("compack", "Acknowledge", { c: x.id }) });
+      } },
     { k: "approvals", area: "v", t: "Trial approvals pending", ic: "clock", tone: "amber", get: approvals, words: "trials asked from you", show: approvalsRole,
       empty: "No trial approvals waiting", allToast: "All pending approvals are listed here",
       row: function (x) {
@@ -303,7 +311,7 @@
     return (corp.length ? '<span class="corp-label">' + esc(App.CORP_LABEL) + "</span>" + corp.map(b).join("") : "") + rest.map(b).join("");
   }
   function ruleOn() { var u = me(), r = u && App.Perm.roleByName(u.role); return !!(r && (App.Notify.rules().dupRef || {})[r.short]); }
-  function visible() { return SECTIONS.filter(function (s) { return (s.show ? s.show() : true) && (leadsRole() || s.k === "tasks" || s.k === "quotes" || s.k === "flagged" || s.area === "m"); }); }
+  function visible() { return SECTIONS.filter(function (s) { return (s.show ? s.show() : true) && (leadsRole() || s.k === "tasks" || s.k === "quotes" || s.k === "flagged" || s.k === "comp" || s.area === "m"); }); }
 
   // ---------- render ----------
   function greeting() {
@@ -336,7 +344,7 @@
         '<span class="cell-sub">' + (n ? esc(s.words) : icon("check", "ico-xs") + " All clear") + "</span></button>";
     }).join("");
     // No leads role: name the work this user does have here (PT quote requests); the old line only when nothing else shows.
-    var extra = secs.filter(function (s) { return s.k === "quotes" || s.k === "flagged" || s.area === "m"; });
+    var extra = secs.filter(function (s) { return s.k === "quotes" || s.k === "flagged" || s.k === "comp" || s.area === "m"; });
     var note = leadsRole() ? "" : '<div class="callout" data-role-note>' + icon("info") + "<span>" +
       (extra.length ? "Your work here: " + extra.filter(function (s, i) { return i < 3; }).map(function (s) { return s.t; }).join(", ") + (extra.length > 3 ? " and more" : "") + ", and your tasks." : "Leads and follow-ups aren't part of your role. Your tasks are below.") + "</span></div>";
     if (!total) {
@@ -376,6 +384,7 @@
       if (d.act === "fob") App.assignFob(d.p);
       if (d.act === "issue") App.issueItem(d.p, d.item);
       if (d.act === "pay") App.collectPayment(d.p, d.item);
+      if (d.act === "compack") App.Comp.ack(d.c);
       if (d.act === "payrev") App.PayRef.review(d.p, d.no);
       if (d.act === "review") App.Trial.review(d.tr);
       if (d.act === "bill") App.QuoteUI.bill(d.p);

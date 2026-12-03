@@ -141,7 +141,7 @@ load(PK, function () {
         load(IT + "?tab=items", function () {
           step("items tab", function () {
             role("CEO");
-            ok("5 items incl. key fob", qa("[data-item]").length === 5 && /Key fob/.test(text("#panel")));
+            ok("17 items incl. key fob (#141 long list)", qa("[data-item]").length === 17 && /Key fob/.test(text("#panel")));
             ok("selling price visible to CEO", /₹1,200/.test(text("#panel")));
             click(q('[data-act="item"][data-id="it1"]'));
             ok("key fob: deposit label", /Refundable deposit/.test(text("#itemDrawer")) && /separate|own line/.test(text("#itemDrawer")));
@@ -152,7 +152,7 @@ load(PK, function () {
             type("#itName", "Resistance band"); type("#itCost", "300"); type("#itSell", "250");
             ok("selling below cost warning", /Selling below cost/.test(text("#itemDrawer")));
             click(q("#itemDrawer [data-save]"));
-            ok("item added", D().items.length === 6 && qa("[data-item]").length === 6);
+            ok("item added", D().items.length === 18 && qa("[data-item]").length === 18);
             scan("items");
             role("Club Manager");   // view-only = settings.stock (SM has no settings row since #96)
             ok("manager: selling price Admin only", /Admin only/.test(text("#panel")) && !/₹1,200/.test(text("#panel")));

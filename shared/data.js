@@ -775,7 +775,20 @@
     { id: "it2", name: "T-shirt",        kind: "Accessory", costPrice: 220, sellingPrice: 599,  taxCategoryId: "tx3", active: true },
     { id: "it3", name: "Shaker bottle",  kind: "Accessory", costPrice: 120, sellingPrice: 349,  taxCategoryId: "tx2", active: true },
     { id: "it4", name: "Gym towel",      kind: "Accessory", costPrice: 90,  sellingPrice: 249,  taxCategoryId: "tx3", active: true },
-    { id: "it5", name: "Gym bag",        kind: "Accessory", costPrice: 450, sellingPrice: 1199, taxCategoryId: "tx2", active: false }
+    { id: "it5", name: "Gym bag",        kind: "Accessory", costPrice: 450, sellingPrice: 1199, taxCategoryId: "tx2", active: false },
+    // #141: long list so the bill's "+ Add item" picker can be checked with many items.
+    { id: "it6",  name: "Gym gloves",             kind: "Accessory", costPrice: 180,  sellingPrice: 499,  taxCategoryId: "tx3", active: true },
+    { id: "it7",  name: "Resistance band set",    kind: "Accessory", costPrice: 260,  sellingPrice: 749,  taxCategoryId: "tx2", active: true },
+    { id: "it8",  name: "Skipping rope",          kind: "Accessory", costPrice: 70,   sellingPrice: 199,  taxCategoryId: "tx2", active: true },
+    { id: "it9",  name: "Yoga mat",               kind: "Accessory", costPrice: 380,  sellingPrice: 999,  taxCategoryId: "tx2", active: true },
+    { id: "it10", name: "Lifting belt",           kind: "Accessory", costPrice: 650,  sellingPrice: 1799, taxCategoryId: "tx2", active: true },
+    { id: "it11", name: "Wrist wraps",            kind: "Accessory", costPrice: 120,  sellingPrice: 349,  taxCategoryId: "tx3", active: true },
+    { id: "it12", name: "Steel water bottle 1 L", kind: "Accessory", costPrice: 210,  sellingPrice: 549,  taxCategoryId: "tx2", active: true },
+    { id: "it13", name: "Whey protein 1 kg",      kind: "Accessory", costPrice: 1900, sellingPrice: 2899, taxCategoryId: "tx2", active: true },
+    { id: "it14", name: "Protein bar (box of 6)", kind: "Accessory", costPrice: 360,  sellingPrice: 540,  taxCategoryId: "tx2", active: true },
+    { id: "it15", name: "Foam roller",            kind: "Accessory", costPrice: 420,  sellingPrice: 1099, taxCategoryId: "tx2", active: true },
+    { id: "it16", name: "Knee sleeves (pair)",    kind: "Accessory", costPrice: 520,  sellingPrice: 1399, taxCategoryId: "tx3", active: true },
+    { id: "it17", name: "Padlock",                kind: "Accessory", costPrice: 90,   sellingPrice: 249,  taxCategoryId: "tx2", active: true }
   ];
   // Accessory stock per branch (key fobs are tracked one by one in keyFobs).
   var itemStock = [
@@ -785,7 +798,20 @@
     { itemId: "it3", branchId: "b1", qty: 25 },
     { itemId: "it3", branchId: "b2", qty: 0 },   // EDGE: accessory with 0 stock
     { itemId: "it4", branchId: "b1", qty: 40 },
-    { itemId: "it4", branchId: "b3", qty: 12 }
+    { itemId: "it4", branchId: "b3", qty: 12 },
+    // #141 long list: stock varies by branch; some 0 to show "Out of stock" in the picker.
+    { itemId: "it6", branchId: "b1", qty: 18 },  { itemId: "it6", branchId: "b2", qty: 9 },   { itemId: "it6", branchId: "b3", qty: 4 },
+    { itemId: "it7", branchId: "b1", qty: 7 },   { itemId: "it7", branchId: "b2", qty: 0 },   { itemId: "it7", branchId: "b3", qty: 5 },
+    { itemId: "it8", branchId: "b1", qty: 30 },  { itemId: "it8", branchId: "b2", qty: 22 },  { itemId: "it8", branchId: "b3", qty: 15 },
+    { itemId: "it9", branchId: "b1", qty: 6 },   { itemId: "it9", branchId: "b2", qty: 3 },   { itemId: "it9", branchId: "b3", qty: 0 },
+    { itemId: "it10", branchId: "b1", qty: 2 },  { itemId: "it10", branchId: "b2", qty: 4 },
+    { itemId: "it11", branchId: "b1", qty: 24 }, { itemId: "it11", branchId: "b2", qty: 10 }, { itemId: "it11", branchId: "b3", qty: 8 },
+    { itemId: "it12", branchId: "b1", qty: 15 }, { itemId: "it12", branchId: "b2", qty: 12 }, { itemId: "it12", branchId: "b3", qty: 9 },
+    { itemId: "it13", branchId: "b1", qty: 5 },  { itemId: "it13", branchId: "b2", qty: 0 },  { itemId: "it13", branchId: "b3", qty: 3 },
+    { itemId: "it14", branchId: "b1", qty: 40 }, { itemId: "it14", branchId: "b2", qty: 25 }, { itemId: "it14", branchId: "b3", qty: 20 },
+    { itemId: "it15", branchId: "b1", qty: 0 },  { itemId: "it15", branchId: "b2", qty: 6 },  { itemId: "it15", branchId: "b3", qty: 2 },
+    { itemId: "it16", branchId: "b1", qty: 3 },  { itemId: "it16", branchId: "b3", qty: 1 },
+    { itemId: "it17", branchId: "b1", qty: 50 }, { itemId: "it17", branchId: "b2", qty: 35 }, { itemId: "it17", branchId: "b3", qty: 28 }
   ];
   var stockMoves = [
     { itemId: "it2", branchId: "b1", qty: 20, at: day(-30), by: "u4", note: "Opening stock" },
@@ -1033,6 +1059,9 @@
         suggestPackageId: "pk10", edits: [{ at: day(-3, 12), byUserId: "u4", what: "Package suggestion · PT 12 Sessions → PT 24 Sessions" }] })
     ];
     // H. No sale set by MXM with a reason (system No sale reasons come from the rules).
+    // #141 complimentary sales waiting for CM / RM acknowledgement: free accessory (Sec 31) and a free key fob (Sec 65).
+    P("p19").membership.items = [{ itemId: "it3", name: "Shaker bottle", qty: 1, price: 0, free: true, reason: "Referral thank-you", byUserId: "u6", at: day(-27, 11) }];
+    (function (f) { f.deposit = { amount: 0, refunded: 0, complimentary: true, reason: "Corporate tie-up", byUserId: "u7", at: day(-2, 17) }; f.history = [{ at: day(-2, 17), text: "Assigned to Sameer Khan \u00b7 free, no deposit (Corporate tie-up)", by: "u7" }]; })(D.keyFobs.filter(function (f) { return f.no === "KF-S65-0110"; })[0]);
     P("p64").assessNoSale = { 1: { reason: "Price too high", remark: "Will think after Diwali", byUserId: "u14", at: day(-35, 12) } };
     // Quote about to expire (Quotes expiring <= 2 days).
     D.ptQuotes.push({ id: "q60", personId: "p66", packageId: "pk9", package: "PT 12 Sessions", trainerUserId: "u13", price: 12000, refPrice: 0, discount: 0, discountReason: null, discountReasonOther: null,

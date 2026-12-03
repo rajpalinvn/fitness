@@ -764,7 +764,7 @@
       incentiveByScheme: prem || undefined,   // Premium PT membership line: rep stored only as a reference (#103)
       trialAdjust: adjM ? { trialId: adjustInfo("Membership").t.id, amount: adjM } : undefined,
       freeItems: freeLines(p, k).map(function (f) { return { itemId: f.itemId, name: f.name, qty: f.qty, status: f.status }; }),
-      items: C.extras.map(function (x) { var l = extraLine(x); return { itemId: x.itemId, name: l.it.name, qty: x.qty, price: l.amount, free: x.free, reason: x.free ? x.why.trim() : null }; }) };
+      items: C.extras.map(function (x) { var l = extraLine(x); return { itemId: x.itemId, name: l.it.name, qty: x.qty, price: l.amount, free: x.free, reason: x.free ? x.why.trim() : null, byUserId: x.free ? me.id : undefined, at: x.free ? now : undefined }; }) };
     p.membership.freeItems.forEach(function (f) {
       if (f.status !== "Issued") return;
       takeStock(f.itemId, f.qty, "Free with " + k.name + " · " + p.name);
@@ -776,7 +776,7 @@
       var fob = D.keyFobs.filter(function (f) { return f.no === C.fob; })[0];
       fob.status = "Assigned"; fob.personId = p.id; p.keyFob = fob.no;
       // Deposit = a line in the same sale (decision #55). Free fob = complimentary, no deposit, reason kept (decision #75).
-      fob.deposit = C.fobFree ? { amount: 0, refunded: 0, complimentary: true, reason: C.fobFreeWhy.trim() } : { amount: App.fobDeposit(), refunded: 0 };
+      fob.deposit = C.fobFree ? { amount: 0, refunded: 0, complimentary: true, reason: C.fobFreeWhy.trim(), byUserId: me.id, at: now } : { amount: App.fobDeposit(), refunded: 0 };
       fob.history.push({ at: now, text: "Assigned to " + p.name + (C.fobFree ? " · free, no deposit (" + C.fobFreeWhy.trim() + ")" : " · deposit " + App.fmtMoney(App.fobDeposit()) + " collected"), by: me.id });
     }
     // Payment (decisions #79–#83): one receipt for this payment, split rows allowed. Balance -> due date + Payment expected follow-up.

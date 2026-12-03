@@ -1,0 +1,102 @@
+<!doctype html>
+<html><head><meta charset="utf-8"></head><body><pre id="out">running</pre>
+<iframe id="f" style="width:1280px;height:900px"></iframe>
+<script>
+// Part 12 (#141): long accessory list in "+ Add item" · complimentary (free accessory / free key fob) -> CM / RM review queue.
+var ROOT = "../../", LEADS = ROOT + "features/leads/index.html", TODAY = ROOT + "features/today/index.html";
+var out = [], fr = document.getElementById("f");
+function ok(name, cond, extra) { out.push((cond ? "PASS " : "FAIL ") + name + (extra != null && !cond ? "  [" + extra + "]" : "")); }
+function load(url, cb) { fr.onload = function () { fr.onload = null; setTimeout(cb, 900); }; fr.src = url; }
+function W() { return fr.contentWindow; } function Dc() { return W().document; } function A() { return W().App; } function D() { return W().DUMMY; }
+function q(s) { return Dc().querySelector(s); } function qa(s) { return Dc().querySelectorAll(s); }
+function click(el) { if (!el) throw new Error("missing element"); el.dispatchEvent(new (W().MouseEvent)("click", { bubbles: true })); }
+function text(s) { var e = q(s); return e ? e.innerText : ""; }
+function type(s, v) { var e = q(s); if (!e) throw new Error("missing " + s); e.value = v; e.dispatchEvent(new (W().Event)("input", { bubbles: true })); }
+function check(s, on) { var e = q(s); if (!e) throw new Error("missing " + s); e.checked = on; e.dispatchEvent(new (W().Event)("change", { bubbles: true })); }
+function next() { click(q('#sellMode [data-cv="next"]')); }
+function step(name, fn) { try { fn(); } catch (e) { ok(name + " (threw)", false, e.message); } }
+function badText() { return /\bnull\b|\bundefined\b|Jan 0001|\[object Object\]|NaN|Invalid Date/.exec(Dc().body.innerText); }
+function session(role) { W().sessionStorage.setItem("mock.role", role); W().sessionStorage.setItem("mock.branch", "all"); }
+function sec() { return q('[data-sec="comp"]') || Array.prototype.find.call(qa("section, .card"), function (c) { return /Complimentary to acknowledge/.test(c.innerText) && c.querySelectorAll("[data-act]").length + 1 > 0 && c.innerText.length < 4000; }); }
+
+load(LEADS, function () {
+  session("CEO");
+  load(LEADS, function () {
+    step("1: long accessory list", function () {
+      var acc = D().items.filter(function (i) { return i.kind === "Accessory" && i.active; });
+      ok("at least 13 active accessories (10+ new)", acc.length >= 13, acc.length);
+      ok("names unique", new Set(acc.map(function (i) { return i.name; })).size === acc.length);
+      ok("prices differ", new Set(acc.map(function (i) { return i.sellingPrice; })).size >= 10);
+      A().openProfile("p1", { state: "normal" }); click(q('#profileDrawer [data-pd="convert"]')); next(); click(q('[data-pkg="pk7"]'));
+      click(q("[data-x-add]"));
+      var picks = qa("[data-x-pick]"), list = q("[data-x-list]"), cs = W().getComputedStyle(list);
+      ok("picker lists every active accessory", picks.length === acc.length, picks.length);
+      ok("out of stock rows are disabled and say so", Array.prototype.some.call(picks, function (b) { return b.disabled && /Out of stock/.test(b.innerText); }));
+      ok("list scrolls inside its box", list.scrollHeight > list.clientHeight && /auto|scroll/.test(cs.overflowY), list.scrollHeight + "/" + list.clientHeight);
+      var bill = q(".cv-bill").getBoundingClientRect(), lr = list.getBoundingClientRect();
+      ok("list fits the bill width", lr.left >= bill.left - 1 && lr.right <= bill.right + 1, lr.right + ">" + bill.right);
+      ok("each row on one width (name + price/stock)", Array.prototype.every.call(picks, function (b) { return b.getBoundingClientRect().width <= lr.width + 1; }));
+      type("#xPickQ", "ro"); ok("search filters (ro -> rope, roller, protein)", qa("[data-x-pick]").length >= 2 && qa("[data-x-pick]").length < acc.length && !!q('[data-x-pick="it8"]') && !!q('[data-x-pick="it15"]'));
+      type("#xPickQ", "zzz"); ok("no match message", /No items match/.test(text("[data-x-list]")));
+      type("#xPickQ", "");
+      ok("no bad text", !badText(), badText());
+    });
+    step("2: SE gives a free accessory + free fob -> queue", function () {
+      click(q('[data-x-pick="it8"]')); check('[data-x-free="0"]', true); type('[data-x-why="0"]', "Launch offer");
+      next(); next(); type("#cvFf", "FF-91201");
+      click(q('[data-fob="KF-S31-0013"]')); check("#cvFobFree", true); type("#cvFobWhy", "Corporate tie-up");
+      next(); next(); click(q('#sellMode [data-cv="finish"]'));
+      var p = A().byId(D().people, "p1");
+      ok("converted", p.kind === "Client", p.kind);
+      ok("free line keeps who / when / reason", p.membership.items[0].free && p.membership.items[0].reason === "Launch offer" && !!p.membership.items[0].byUserId && !!p.membership.items[0].at);
+      var f = D().keyFobs.filter(function (x) { return x.no === "KF-S31-0013"; })[0];
+      ok("free fob keeps who / when / reason", f.deposit.complimentary && f.deposit.amount === 0 && !!f.deposit.byUserId && f.deposit.reason === "Corporate tie-up");
+      var all = A().Comp.all().filter(function (x) { return x.p.id === "p1"; });
+      ok("both are complimentary sales", all.length === 2 && all.some(function (x) { return x.kind === "Key fob"; }) && all.some(function (x) { return x.kind === "Accessory"; }));
+    });
+    // Today as Club Manager (Sunita, Sec 31)
+    session("Club Manager");
+    load(TODAY, function () {
+      step("2: CM Today queue", function () {
+        var body = Dc().body.innerText;
+        ok("section 'Complimentary to acknowledge' shows", /Complimentary to acknowledge/.test(body));
+        ok("seed: Divya's free shaker bottle with reason", /Divya Nair/.test(body) && /Shaker bottle × 1/.test(body) && /Referral thank-you/.test(body));
+        ok("Sec 65 fob not shown to Sec 31 CM", !/KF-S65-0110/.test(body));
+        var mine = A().Comp.forMe();
+        ok("forMe = Sec 31 only", mine.length >= 1 && mine.every(function (x) { return x.p.branchId === "b1"; }));
+        var b = Array.prototype.find.call(qa('[data-act="compack"]'), function (x) { return /^p19:/.test(x.dataset.c); });
+        click(b);
+        ok("acknowledge modal shows what, worth, by, reason", /Shaker bottle × 1/.test(text("#compAckModal")) && /₹349/.test(text("#compAckModal")) && /Priya/.test(text("#compAckModal")) && /Referral thank-you/.test(text("#compAckModal")));
+        q("#caNote").value = "OK, one-off"; click(q("#compAckModal [data-save]"));
+        var line = A().byId(D().people, "p19").membership.items[0];
+        ok("ack stored with note", line.ack && line.ack.note === "OK, one-off");
+        ok("leaves the queue", !A().Comp.forMe().some(function (x) { return x.p.id === "p19"; }));
+        ok("timeline in plain words", D().timeline.some(function (t) { return t.personId === "p19" && /Complimentary Shaker bottle × 1 acknowledged by Sunita/.test(t.text); }));
+        ok("no bad text", !badText(), badText());
+      });
+      session("Regional Manager");
+      load(TODAY, function () {
+        step("2: RM sees both branches", function () {
+          ok("RM sees the Sec 65 free fob", /KF-S65-0110 · no deposit/.test(Dc().body.innerText) && /Corporate tie-up/.test(Dc().body.innerText));
+          ok("RM queue spans Sec 31 + Sec 65", A().Comp.forMe().some(function (x) { return x.p.branchId === "b2"; }));
+        });
+        session("Sales Executive");
+        load(TODAY, function () {
+          step("2: SE has no review queue", function () {
+            ok("no section for SE", !/Complimentary to acknowledge/.test(Dc().body.innerText) && A().Comp.forMe().length === 0);
+          });
+          session("CEO");
+          load(TODAY, function () {
+            step("3: Plans tab two-column cards kept", function () {
+              A().openProfile("p24", { state: "normal", tab: "membership" });
+              var g = q("#profileDrawer .pkg-grid"), cols = g ? W().getComputedStyle(g).gridTemplateColumns.split(" ").length : 0;
+              ok("pkg-grid has 2 columns at 1280", cols === 2, cols);
+            });
+            document.getElementById("out").textContent = out.join("\n");
+          });
+        });
+      });
+    });
+  });
+});
+</script></body></html>

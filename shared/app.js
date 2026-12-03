@@ -530,6 +530,48 @@
     App.openModal("payReviewModal");
   };
   App.PayRef = PayRef;
+  // Complimentary sales (#141, updates #71 / #75): a free accessory or a free key fob goes to the manager review queue.
+  // CM / RM of the branch acknowledge it (like a flagged payment). Ack is stored on the line: ack = { by, at, note }.
+  var Comp = {};
+  Comp.roleOk = function () { var u = App.demoUser(); return !!u && (u.roleKey === "CLUB_MANAGER" || u.roleKey === "REGIONAL_MANAGER"); };
+  Comp.all = function () {
+    var out = [];
+    DUMMY.people.forEach(function (p) {
+      ((p.membership && p.membership.items) || []).forEach(function (x, i) {
+        if (!x.free) return;
+        var it = App.byId(DUMMY.items, x.itemId);
+        out.push({ id: p.id + ":i" + i, p: p, line: x, what: x.name + " \u00d7 " + x.qty, kind: "Accessory", value: it ? it.sellingPrice * x.qty : 0,
+          reason: x.reason, by: x.byUserId || p.membership.soldByUserId || p.membership.salesRepUserId, at: x.at || p.joinedAt || p.membership.start });
+      });
+    });
+    DUMMY.keyFobs.forEach(function (f) {
+      var p = f.personId && App.byId(DUMMY.people, f.personId), h = f.history && f.history.length ? f.history[f.history.length - 1] : null;
+      if (p && f.deposit && f.deposit.complimentary) out.push({ id: p.id + ":f" + f.no, p: p, line: f.deposit, what: "Key fob " + f.no + " \u00b7 no deposit", kind: "Key fob", value: App.fobDeposit(),
+        reason: f.deposit.reason, by: f.deposit.byUserId || (h && h.by), at: f.deposit.at || (h && h.at) });
+    });
+    return out;
+  };
+  Comp.forMe = function () {
+    var u = App.demoUser(); if (!Comp.roleOk()) return [];
+    return Comp.all().filter(function (x) { return !x.line.ack && u.branchIds.indexOf(x.p.branchId) > -1; });
+  };
+  Comp.ack = function (id) {
+    var x = Comp.all().filter(function (y) { return y.id === id; })[0]; if (!x || x.line.ack || !Comp.roleOk()) return;
+    var m = App.makeModal("compAckModal");
+    m.title.textContent = "Acknowledge complimentary";
+    m.body.innerHTML = '<dl class="kv kv-wide"><dt>Client</dt><dd>' + App.esc(x.p.name) + "</dd><dt>Given free</dt><dd>" + App.esc(x.what) + " \u00b7 worth " + App.fmtMoney(x.value) + "</dd>" +
+      "<dt>By</dt><dd>" + App.esc(App.userName(x.by)) + "</dd><dt>Reason given</dt><dd>" + App.esc(App.empty(x.reason, "Not set yet")) + '</dd></dl><div class="field mt-3"><label for="caNote">Note</label><textarea class="input" id="caNote" rows="2" placeholder="Optional"></textarea></div>';
+    m.foot.innerHTML = '<button class="btn" data-close>Cancel</button><button class="btn btn-primary" data-save>Acknowledge</button>';
+    m.foot.querySelector("[data-save]").onclick = function () {
+      var me = App.me(), note = m.body.querySelector("#caNote").value.trim();
+      x.line.ack = { by: me.id, at: new Date().toISOString(), note: note || null };
+      App.Event.log(x.p.id, { type: "ComplimentaryAcknowledged", to: x.kind, remark: note || null,
+        text: "Complimentary " + x.what + " acknowledged by " + App.firstName(me) + (note ? " \u00b7 \u201c" + note + "\u201d" : "") });
+      App.close(m.el); App.toast("Acknowledged \u00b7 " + x.what, "success"); App.dataChanged();
+    };
+    App.openModal("compAckModal");
+  };
+  App.Comp = Comp;
   // Receipt no. per branch, e.g. S31-000124. take=true uses the number.
   App.nextReceiptNo = function (branchId, take) {
     var n = (DUMMY.receiptSeq[branchId] || 0) + 1; if (take) DUMMY.receiptSeq[branchId] = n;

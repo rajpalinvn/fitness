@@ -17,7 +17,7 @@ Step 4 "**Corporate entry: FF ID & key fob**": **FF ID is required** to convert 
 Layout (decision #65): steps on the LEFT, sticky **Bill summary** on the RIGHT:
 person (name, mobile, branch) · package line (price) · discount + reason (+ "Package after discount") ·
 free items (Free; **Issue now / Later**, default Issue now when in stock, out of stock forced Later = Pending issue; Skipped (already received) as is — #70) ·
-**+ Add item** (search active accessories; qty; price locked from the item master; branch stock shown; out of stock disabled; **Free** switch = complimentary, needs a reason — #71) ·
+**+ Add item** (search active accessories; qty; price locked from the item master; branch stock shown; out of stock disabled; **Free** switch = complimentary, needs a reason — #71; the picker list scrolls inside its own box (max 220 px) with search, long list seeded in Part 12 — #141) ·
 key fob deposit, "Key fob · Pending", or "Key fob · Complimentary ₹0" (#75) ·
 totals: Package after discount, Accessories (paid), Key fob deposit, **GST included** (each line at its tax category), **Total to pay**.
 Before a package is chosen: "Choose a package to see the bill." Tablet: the bill moves below the steps.
@@ -96,7 +96,7 @@ The Package step only picks the package (c10).
 | Field | Type | Required | Unique | Default | Notes |
 |---|---|---|---|---|---|
 | FF ID | text | **Yes** (#93) | Yes, company-wide | lead FF ID | From the corporate software (enter the client there first). Empty → "FF ID is required to convert …" blocks Next and Save payment. Duplicate: same branch "Already used by <name>"; other branch "Already exists in <branch> · Owner: <first name>" + Request access. |
-| Free (no deposit) | switch next to the fob picker | No | — | off | Shown when a fob is picked. On → bill "Key fob · Complimentary ₹0"; reason required ("A reason is needed for a free fob."). Saved as deposit ₹0, complimentary + reason (#75). |
+| Free (no deposit) | switch next to the fob picker | No | — | off | Shown when a fob is picked. On → bill "Key fob · Complimentary ₹0"; reason required ("A reason is needed for a free fob."). Saved as deposit ₹0, complimentary + reason + who / when (#75). The sale then shows in Today › "Complimentary to acknowledge" for the branch CM / RM (#141). |
 | Key fob | chips from the lead branch's stock + "Add later" | No (here) | Yes | Add later | Shows "<branch> stock: N in stock". No stock → message and the conversion can finish; "Key fob pending" shows. |
 
 ### Step 5 · Summary
@@ -134,7 +134,7 @@ Leads can't buy a PT-only package (needs an active membership), so that dummy ca
 | Item | search + list of active accessories | Yes (per line) | No | — | Shows price and "<branch> stock N"; out of stock disabled. Key fob is not in this list. |
 | Qty | number | Yes | No | 1 | At most the branch stock ("Only N in stock."). Picking the same item again adds 1. |
 | Price | read-only | — | — | item selling price × qty | Locked from the item master (incl. GST). |
-| Free (complimentary) | switch | No | — | off | On → line ₹0 and a reason is required ("A reason is needed for a free item."). |
+| Free (complimentary) | switch | No | — | off | On → line ₹0 and a reason is required ("A reason is needed for a free item."). Saved with who / when; the sale goes to the CM / RM review queue (#141). |
 | Issue now / Later (package free items) | segmented | — | — | Issue now (in stock) | Out of stock → forced Later. Later → "Pending issue" on the profile. |
 
 ## 4. States

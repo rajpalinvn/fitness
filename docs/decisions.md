@@ -1014,3 +1014,10 @@ request, reminder (2 h), done ("Session 5 of 24 done"); "accepted" only in the b
 a session stores only its version number. Fields as listed; channels: popup now, WhatsApp / SMS / email later (off).
 Note: the trainer and client screens are mobile-first by request (CLAUDE.md "no mobile layouts" stays for staff screens).
 
+141. Part 12 (updates #71 / #75). (1) The item master has 12 more accessories (gloves, bands, rope, mat, belt, wraps, bottle,
+whey, bars, roller, knee sleeves, padlock) with different prices and stock per branch, some 0, so the bill's "+ Add item"
+picker is checked with a long list (search + scroll inside its own box; out of stock disabled). (2) Complimentary: an SE may
+make an added accessory Free or a key fob "Free (no deposit)" with a reason (unchanged); the sale line stores who / when, and
+the sale shows in Today › "Complimentary to acknowledge" for the Club Manager / Regional Manager of the branch, like a flagged
+payment. Acknowledge = optional note; the row leaves Today; timeline + event ComplimentaryAcknowledged. Worth = item selling
+price × qty, or the fob deposit. (3) Plans tab keeps the compact two-column package cards (#138 / #139); the app follows them.
