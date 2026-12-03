@@ -273,6 +273,16 @@
   App.todayIso = function () { var d = new Date(); return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); };
   // Current price = latest priceHistory entry on or before today. Next = first future entry (if any).
   // Each price entry: { price, from, referenceMembershipPrice? }. Premium PT carries the reference price per entry (#92, #50 rule).
+  // ---------- GST 2.0 (#144) ----------
+  // Slabs 0 / 5 / 18 / 40 %. Each package / item has gstRate. Company setting salesRules.pricesIncludeGst (default Yes):
+  //   Yes -> the price entered IS the bill amount; GST is worked out backwards.  No -> the price entered is the taxable value; GST is added on top.
+  // Everything on a bill works on the bill amount (incl. GST); gstSplit always splits a bill amount by its line's rate.
+  App.gstSlabs = function () { return DUMMY.gstSlabs.slice(); };
+  App.pricesIncludeGst = function () { return !DUMMY.salesRules || DUMMY.salesRules.pricesIncludeGst !== false; };
+  App.rateOf = function (x) { return typeof x === "number" ? x : x && typeof x.gstRate === "number" ? x.gstRate : 0; };
+  App.billPrice = function (price, rate) { var r = App.rateOf(rate); return App.pricesIncludeGst() || !price ? price : Math.round(price * (100 + r)) / 100; };
+  App.itemPrice = function (it) { return it ? App.billPrice(it.sellingPrice, it.gstRate) : 0; };
+  App.gstLabel = function (rate) { return "GST " + App.rateOf(rate) + "%"; };
   App.priceInfo = function (pk) {
     var t = App.todayIso(), h = (pk.priceHistory || []).slice().sort(function (a, b) { return a.from < b.from ? -1 : 1; });
     var cur = null, next = null;
@@ -291,7 +301,8 @@
   };
   App.derivePackage = function (pk) {
     var r = App.saleResult(pk), info = App.priceInfo(pk);
-    pk.price = info.price; pk.referenceMembershipPrice = pk.category === "Premium PT" ? info.refPrice : null;
+    // #144: the selling price on a bill includes GST (added on top when "Prices include GST" = No).
+    pk.price = App.billPrice(info.price, pk.gstRate); pk.referenceMembershipPrice = pk.category === "Premium PT" ? (info.refPrice == null ? null : App.billPrice(info.refPrice, pk.gstRate)) : null;
     pk.saleType = r.saleType || "Paid"; pk.type = r.type || pk.category;
     return pk;
   };
@@ -418,12 +429,14 @@
   };
   document.addEventListener("DOMContentLoaded", function () { if (Trial.ensureEndedFollowUps()) document.dispatchEvent(new CustomEvent("mock:data")); });
   (DUMMY.packages || []).forEach(App.derivePackage);
-  App.tax = function (id) { return App.byId(DUMMY.taxCategories, id); };
   // Price is incl. GST: GST = price × rate / (100 + rate).
-  App.gstSplit = function (price, taxId) {
-    var t = App.tax(taxId), rate = t ? t.rate : 0, gst = Math.round(price * rate / (100 + rate) * 100) / 100;
-    return { rate: rate, gst: gst, base: Math.round((price - gst) * 100) / 100 };
+  // Split a BILL amount (incl. GST) by a rate (number, or a package / item with gstRate): taxable value + GST.
+  App.gstSplit = function (amount, rateOrThing) {
+    var rate = App.rateOf(rateOrThing), gst = Math.round(amount * rate / (100 + rate) * 100) / 100;
+    return { rate: rate, gst: gst, base: Math.round((amount - gst) * 100) / 100 };
   };
+  // Split an ENTERED price (settings): Yes -> backwards; No -> GST on top.
+  App.gstOfEntered = function (price, rateOrThing) { return App.gstSplit(App.billPrice(price, rateOrThing), rateOrThing); };
   // ---------- Sales rules + payments (decisions #77–#84) ----------
   // ONE discount source: the grid row sales.discountMax (decisions #77, #96). Every role has a number; never "no limit".
   // Value = { pct, cap } (#103, Q22): the LOWER of (pct % of the line) and the ₹ cap applies; cap 0 = no ₹ cap; pct 0 = no discount.
@@ -540,7 +553,7 @@
       ((p.membership && p.membership.items) || []).forEach(function (x, i) {
         if (!x.free) return;
         var it = App.byId(DUMMY.items, x.itemId);
-        out.push({ id: p.id + ":i" + i, p: p, line: x, what: x.name + " \u00d7 " + x.qty, kind: "Accessory", value: it ? it.sellingPrice * x.qty : 0,
+        out.push({ id: p.id + ":i" + i, p: p, line: x, what: x.name + " \u00d7 " + x.qty, kind: "Accessory", value: it ? App.itemPrice(it) * x.qty : 0,
           reason: x.reason, by: x.byUserId || p.membership.soldByUserId || p.membership.salesRepUserId, at: x.at || p.joinedAt || p.membership.start });
       });
     });
@@ -582,7 +595,13 @@
     var per = (price - (discount || 0)) / sessions;
     return per > 0 ? Math.min(sessions, Math.floor(paid / per + 1e-9)) : sessions;
   };
-  App.fobDeposit = function () { var k = DUMMY.items.filter(function (i) { return i.kind === "Key fob"; })[0]; return k ? k.sellingPrice : 0; };
+  App.fobItem = function () { return DUMMY.items.filter(function (i) { return i.kind === "Key fob"; })[0] || null; };
+  App.fobDeposit = function () { return App.itemPrice(App.fobItem()); };
+  // #144: re-work every package's bill price when the GST setting changes (and once at load).
+  App.applyGst = function () { DUMMY.packages.forEach(function (k) { if (k.priceHistory) App.derivePackage(k); }); };
+  // The company setting survives reloads in this browser session (like Display prefs); the real app stores it per tenant.
+  App.setPricesIncludeGst = function (on) { DUMMY.salesRules.pricesIncludeGst = !!on; App.sessionSet("gstIncl", on ? "yes" : "no"); App.applyGst(); App.dataChanged(); };
+  (function () { var v = App.sessionGet("gstIncl"); if (v === "no" || v === "yes") { DUMMY.salesRules.pricesIncludeGst = v === "yes"; App.applyGst(); } })();
   // ---------- Roles & permissions (decisions #95, #96) ----------
   // Defaults come from DUMMY.permissionDefs / settingDefs; changes made on Settings → Roles & permissions are
   // kept in session storage (same pattern as Display prefs) so they survive reloads in this browser session.

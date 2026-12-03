@@ -1,0 +1,105 @@
+<!doctype html>
+<html><head><meta charset="utf-8"></head><body><pre id="out">running</pre>
+<iframe id="f" style="width:1280px;height:900px"></iframe>
+<script>
+// Part 15 (#144): GST 2.0 — slabs, per-package / per-item GST rate, "Prices include GST", bill lines, Collections GST per line.
+var LEADS = "../../features/leads/index.html", PK = "../../features/settings/packages.html", IT = "../../features/settings/items.html",
+  SR = "../../features/settings/sales.html", COL = "../../features/reports/collections.html?range=custom&tab=entries";
+var out = [], fr = document.getElementById("f");
+function ok(name, cond, extra) { out.push((cond ? "PASS " : "FAIL ") + name + (extra != null && !cond ? "  [" + extra + "]" : "")); }
+function load(url, cb) { fr.onload = function () { fr.onload = null; setTimeout(cb, 900); }; fr.src = url; }
+function W() { return fr.contentWindow; } function Dc() { return W().document; } function A() { return W().App; } function D() { return W().DUMMY; }
+function q(s) { return Dc().querySelector(s); } function qa(s) { return Dc().querySelectorAll(s); }
+function click(el) { if (!el) throw new Error("missing element"); el.dispatchEvent(new (W().MouseEvent)("click", { bubbles: true })); }
+function text(s) { var e = q(s); return e ? e.innerText : ""; }
+function step(name, fn) { try { fn(); } catch (e) { ok(name + " (threw)", false, e.message); } }
+function badText() { return /\bnull\b|\bundefined\b|Jan 0001|\[object Object\]|NaN|Invalid Date/.exec(Dc().body.innerText); }
+function session(role) { W().sessionStorage.setItem("mock.role", role); W().sessionStorage.setItem("mock.branch", "all"); }
+function next() { click(q('#sellMode [data-cv="next"]')); }
+
+load(LEADS, function () {
+  session("CEO"); W().sessionStorage.removeItem("mock.gstIncl"); W().sessionStorage.removeItem("gstIncl");
+  load(LEADS, function () {
+    step("slabs + defaults", function () {
+      ok("slabs 0 / 5 / 18 / 40", A().gstSlabs().join() === "0,5,18,40");
+      ok("no tax categories left", !D().taxCategories && !D().packages.some(function (k) { return "taxCategoryId" in k; }) && !D().items.some(function (i) { return "taxCategoryId" in i; }));
+      ok("every package 5% (services incl. trials, PT, add-ons)", D().packages.every(function (k) { return k.gstRate === 5; }));
+      ok("accessories 18%", D().items.filter(function (i) { return i.kind === "Accessory"; }).every(function (i) { return i.gstRate === 18; }));
+      ok("key fob deposit 0% (default)", A().fobItem().gstRate === 0);
+      ok("40% used by nothing", !D().packages.concat(D().items).some(function (x) { return x.gstRate === 40; }));
+      ok("Prices include GST default Yes", A().pricesIncludeGst() === true);
+    });
+    step("bill shows taxable + GST rate per line", function () {
+      A().openProfile("p1", { state: "normal" }); click(q('#profileDrawer [data-pd="convert"]')); next(); click(q('[data-pkg="pk7"]'));
+      click(q("[data-x-add]")); click(q('[data-x-pick="it3"]'));
+      ok("package line: Taxable ₹22,857.14 · GST 5% ₹1,142.86", /Taxable ₹22,857\.14 · GST 5% ₹1,142\.86/.test(text('[data-bl="pkg"]')), text('[data-bl="pkg"]'));
+      ok("accessory line: GST 18% ₹53.24", /Shaker bottle · Taxable ₹295\.76 · GST 18% ₹53\.24/.test(text('[data-bl="acc"]')), text('[data-bl="acc"]'));
+      ok("GST by rate summary", /GST 5%\s*₹1,142\.86/.test(text("[data-gst]")) && /GST 18%\s*₹53\.24/.test(text("[data-gst]")));
+      ok("total = prices (incl. GST)", /₹24,349/.test(text("[data-total]")), text("[data-total]"));
+      next(); next(); var ff = q("#cvFf"); ff.value = "FF-91501"; ff.dispatchEvent(new (W().Event)("input", { bubbles: true }));
+      click(q('[data-fob="KF-S31-0013"]'));
+      ok("deposit line uses the deposit's rate (0%)", /GST 0% ₹0\.00/.test(text('[data-bl="dep"]')), text('[data-bl="dep"]'));
+      ok("no bad text", !badText(), badText());
+    });
+    load(PK, function () {
+      step("Packages: GST rate dropdown of slabs", function () {
+        ok("list shows GST 5% per package", /GST 5% · ₹142\.86 included/.test(text('#rows tr[data-id="pk4"]')));
+        click(q('#rows tr[data-id="pk4"] [data-act]') || q('#rows tr[data-id="pk4"]'));
+        var s = q("#pkTax");
+        ok("GST rate field = 0 / 5 / 18 / 40, 5 selected", !!s && Array.prototype.map.call(s.options, function (o) { return o.value; }).join() === "0,5,18,40" && s.value === "5", s && s.value);
+        ok("label is 'GST rate'", /GST rate/.test(s.closest(".field").innerText));
+      });
+      load(IT, function () {
+        step("Items: GST rate column + field", function () {
+          ok("Items list shows GST rate column", /GST rate/.test(text("#panel thead")) && /18%/.test(text('[data-item="it3"]')) && /0%/.test(text('[data-item="it1"]')));
+          click(q('[data-act="item"][data-id="it1"]'));
+          ok("Key fob GST rate editable, 0% with CA note", !!q("#itTax") && !q("#itTax").disabled && q("#itTax").value === "0" && /confirm with the CA/.test(text("#itemDrawer")));
+          var s = q("#itTax"); s.value = "18"; s.dispatchEvent(new (W().Event)("change", { bubbles: true })); click(q("#itemDrawer [data-save]"));
+          ok("save changes the fob rate", A().fobItem().gstRate === 18);
+          ok("deposit is still 1,200 incl. GST", A().fobDeposit() === 1200);
+          click(q('[data-itab="tax"]'));
+          ok("GST rates tab: 4 slabs with usage", qa("[data-slab]").length === 4 && /Accessories/.test(text('[data-slab="18"]')));
+        });
+        load(SR, function () {
+          step("Sales rules: Prices include GST Yes/No", function () {
+            ok("setting shown, default Yes", /Prices include GST/.test(text("[data-gst-incl]")) && q('[data-gstincl="true"]').classList.contains("active"));
+            click(q('[data-gstincl="false"]'));
+            ok("No saved", A().pricesIncludeGst() === false && /Changed/.test(text("[data-gst-incl]")));
+          });
+          load(LEADS, function () {
+            step("Prices exclude GST: GST added on top", function () {
+              ok("setting kept after reload", A().pricesIncludeGst() === false);
+              var k = A().byId(D().packages, "pk7");
+              ok("Annual ₹24,000 taxable -> bill ₹25,200", k.price === 25200, k.price);
+              ok("accessory ₹349 + 18% = ₹411.82", A().itemPrice(A().byId(D().items, "it3")) === 411.82, A().itemPrice(A().byId(D().items, "it3")));
+              A().openProfile("p2", { state: "normal" }); click(q('#profileDrawer [data-pd="convert"]')); next(); click(q('[data-pkg="pk7"]'));
+              ok("bill: taxable ₹24,000 + GST 5% ₹1,200", /Taxable ₹24,000\.00 · GST 5% ₹1,200\.00/.test(text('[data-bl="pkg"]')) && /₹25,200/.test(text("[data-total]")), text('[data-bl="pkg"]'));
+              A().setPricesIncludeGst(true);
+              ok("back to Yes: ₹24,000", A().byId(D().packages, "pk7").price === 24000);
+            });
+            load(COL, function () {
+              step("Collections: GST from each line's own rate", function () {
+                var c = D().collections, by = function (t) { return c.filter(function (x) { return x.type === t; }); };
+                ok("service lines 5%", by("Sale payment").concat(by("Due collection"), by("Paid trial")).every(function (x) { return x.gstRate === 5; }));
+                ok("accessories 18%", by("Accessories").every(function (x) { return x.gstRate === 18; }));
+                ok("deposits 0% (deposit's rate)", by("Key fob deposit").concat(by("Deposit forfeited")).every(function (x) { return x.gstRate === 0 && x.gst === 0; }));
+                ok("deposit refunds use the deposit rate; other refunds their line's rate",
+                  c.filter(function (x) { return x.type === "Refund out" && /Key fob/.test(x.note); }).every(function (x) { return x.gstRate === 0; }) &&
+                  c.filter(function (x) { return x.type === "Refund out" && /accessories/i.test(x.note); }).every(function (x) { return x.gstRate === 18; }) &&
+                  c.filter(function (x) { return x.type === "Refund out" && /trial/i.test(x.note); }).every(function (x) { return x.gstRate === 5; }));
+                ok("no 12% anywhere", !c.some(function (x) { return x.gstRate === 12; }));
+                ok("GST = amount × rate ÷ (100 + rate)", c.every(function (x) { return Math.abs(x.gst - Math.round(x.amount * x.gstRate / (100 + x.gstRate) * 100) / 100) < 0.001; }));
+                ok("entries show GST amount + rate", /GST/.test(text("[data-entries] thead")) && Array.prototype.some.call(qa("[data-gst-cell]"), function (td) { return /18%/.test(td.innerText); }));
+                ok("CSV has GST rate", /,GST rate,GST included,/.test(A().CollectionsCsv().split("\n")[0]));
+                var sumIn = c.filter(function (x) { return x.amount > 0 && !x.noCash; }).reduce(function (s, x) { return s + x.gst; }, 0);
+                ok("Money in card GST = sum of line GST", text('[data-card="in"]').indexOf("₹" + sumIn.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })) > -1, text('[data-card="in"]') + " vs " + sumIn);
+              });
+              document.getElementById("out").textContent = out.join("\n");
+            });
+          });
+        });
+      });
+    });
+  });
+});
+</script></body></html>

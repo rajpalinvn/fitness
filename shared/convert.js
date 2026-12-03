@@ -77,7 +77,7 @@
     return o;
   }
   // Extra accessories added in the bill (decision #71): price locked from the item master; "Free" = complimentary with a reason.
-  function extraLine(x) { var it = App.byId(D.items, x.itemId); return { it: it, amount: x.free ? 0 : it.sellingPrice * x.qty }; }
+  function extraLine(x) { var it = App.byId(D.items, x.itemId); return { it: it, amount: x.free ? 0 : App.itemPrice(it) * x.qty }; }
   function extrasPaid() { return C.extras.reduce(function (s, x) { return s + extraLine(x).amount; }, 0); }
   function endDate() { var k = pkg(); return k ? plus(C.start, k.days - 1) : null; }
   function memNext() { return !!C.buyPt && isPrem(); }   // Buy PT + Premium PT: membership part = the next membership   // start day included (decision #39)
@@ -189,6 +189,12 @@
   }
 
   // ---------- Bill summary (updates live on every step) ----------
+  // #144: each money line shows its own GST rate: "Taxable ₹x · GST 5% ₹y".
+  function gstSub(amount, rate) {
+    var g = App.gstSplit(amount, rate);
+    return '<span class="bill-gstline" data-gst-rate="' + g.rate + '">Taxable ' + App.fmtMoney2(g.base) + " · GST " + g.rate + "% " + App.fmtMoney2(g.gst) + "</span>";
+  }
+  function withGst(sub, amount, rate) { return amount ? (sub ? sub + '<br>' : "") + gstSub(amount, rate) : sub; }
   function bline(label, amt, sub, badge, attrs) {
     return '<div class="bill-line"' + (attrs || "") + '><div class="bill-what"><div>' + label + (badge || "") + "</div>" + (sub ? '<div class="cell-sub">' + sub + "</div>" : "") +
       '</div><div class="bill-amt">' + amt + "</div></div>";
@@ -209,7 +215,7 @@
     return '<div class="bill-line bill-extra"><div class="bill-what"><div class="bill-xrow"><span>' + esc(l.it.name) + "</span>" +
         '<label class="sr-only" for="xq' + i + '">Quantity</label><input class="input input-num input-xs" id="xq' + i + '" type="number" min="1" max="' + max + '" value="' + x.qty + '" data-x-qty="' + i + '">' +
         '<button type="button" class="btn btn-ghost icon-btn btn-xs" data-x-del="' + i + '" aria-label="Remove ' + esc(l.it.name) + '">' + icon("x", "ico-sm") + "</button></div>" +
-        '<div class="cell-sub">' + App.fmtMoney(l.it.sellingPrice) + " each · locked · " + esc(App.branchName(p.branchId)) + " stock " + max + "</div>" +
+        '<div class="cell-sub">' + App.fmtMoney(App.itemPrice(l.it)) + " each · " + l.it.gstRate + "% GST · locked · " + esc(App.branchName(p.branchId)) + " stock " + max + "</div>" +
         '<label class="switch"><input type="checkbox" data-x-free="' + i + '"' + (x.free ? " checked" : "") + '><span>Free (complimentary)</span></label>' +
         (x.free ? '<input class="input input-sm' + (C.errors["x" + i] ? " invalid" : "") + '" data-x-why="' + i + '" value="' + esc(x.why) + '" placeholder="Reason, e.g. Manager approval" aria-label="Reason for free ' + esc(l.it.name) + '">' : "") +
         (C.errors["x" + i] ? '<span class="error">' + C.errors["x" + i] + "</span>" : "") +
@@ -221,19 +227,19 @@
     return list.map(function (i) {
       var n = itemQty(i.id, p.branchId);
       return '<button type="button" class="pick-item" data-x-pick="' + i.id + '"' + (n ? "" : " disabled") + '><span>' + esc(i.name) + '</span><span class="cell-sub">' +
-        App.fmtMoney(i.sellingPrice) + " · " + (n ? esc(App.branchName(p.branchId)) + " stock " + n : "Out of stock") + "</span></button>";
+        App.fmtMoney(App.itemPrice(i)) + " · GST " + i.gstRate + "% · " + (n ? esc(App.branchName(p.branchId)) + " stock " + n : "Out of stock") + "</span></button>";
     }).join("");
   }
   // GST per line at its own tax category (decision #78); shown by rate with 2 decimals.
   function gstByRate() {
     var k = pkg(), mo = money(), dep = depositDue(), by = {};
     var fobItem = D.items.filter(function (i) { return i.kind === "Key fob"; })[0];
-    function add(amount, taxId) { if (!amount) return; var g = App.gstSplit(amount, taxId); if (g.gst) by[g.rate] = Math.round(((by[g.rate] || 0) + g.gst) * 100) / 100; }
+    function add(amount, rate) { if (!amount) return; var g = App.gstSplit(amount, rate); if (g.gst) by[g.rate] = Math.round(((by[g.rate] || 0) + g.gst) * 100) / 100; }
     // GST on the NET amount after the paid trial adjust (#103 Q27): e.g. ₹20,000 − ₹800 = ₹19,200 incl. GST. A ₹0 line has no GST.
-    if (k.type === "Premium PT") { add(mo.memFinal - adjAmount("Membership"), k.taxCategoryId); add(mo.ptFinal - adjAmount("PT"), k.taxCategoryId); }
-    else add(mo.final - adjAmount("Membership"), k.taxCategoryId);
-    C.extras.forEach(function (x) { var l = extraLine(x); add(l.amount, l.it.taxCategoryId); });
-    add(dep, fobItem && fobItem.taxCategoryId);
+    if (k.type === "Premium PT") { add(mo.memFinal - adjAmount("Membership"), k.gstRate); add(mo.ptFinal - adjAmount("PT"), k.gstRate); }
+    else add(mo.final - adjAmount("Membership"), k.gstRate);
+    C.extras.forEach(function (x) { var l = extraLine(x); add(l.amount, l.it.gstRate); });
+    add(dep, fobItem && fobItem.gstRate);
     return Object.keys(by).map(Number).sort(function (a, b) { return a - b; }).map(function (r) { return { rate: r, gst: by[r] }; });
   }
   function payTotals() {
@@ -279,13 +285,13 @@
     var gst = Math.round(rates.reduce(function (s, r) { return s + r.gst; }, 0) * 100) / 100;
     var pay6 = C.step === 6, al = pay6 ? alloc() : null;
     var h = '<div class="bill-group">', am = adjAmount("Membership"), ap = adjAmount("PT");
-    if (isPrem()) h += bline("Membership (included) after discount" + (am ? " · trial adjusted" : ""), App.fmtMoney(mo.memFinal - am), pay6 && mo.memFinal - am ? paidSub(al.mem, mo.memFinal - am) : "", "", ' data-bl="mem"') +
-      bline("PT after discount" + (ap ? " · trial adjusted" : ""), App.fmtMoney(mo.ptFinal - ap), pay6 && mo.ptFinal - ap ? paidSub(al.pt, mo.ptFinal - ap) : "Paid after the membership line", "", ' data-bl="ptl"');
-    else h += bline("Package after discount" + (am ? " · trial adjusted" : ""), App.fmtMoney(mo.final - am), pay6 && mo.final - am ? paidSub(al.pkg, mo.final - am) : "", "", ' data-bl="pkg"');
-    if (acc) h += bline("Accessories", App.fmtMoney(acc), pay6 ? paidSub(al.acc, acc) : "Paid first, in full", "", ' data-bl="acc"');
-    if (dep) h += bline("Key fob deposit", App.fmtMoney(dep), pay6 ? paidSub(al.dep, dep, "Refundable · ") : "Refundable · paid first, in full", "", ' data-bl="dep"');
+    if (isPrem()) h += bline("Membership (included) after discount" + (am ? " · trial adjusted" : ""), App.fmtMoney(mo.memFinal - am), withGst(pay6 && mo.memFinal - am ? paidSub(al.mem, mo.memFinal - am) : "", mo.memFinal - am, pkg().gstRate), "", ' data-bl="mem"') +
+      bline("PT after discount" + (ap ? " · trial adjusted" : ""), App.fmtMoney(mo.ptFinal - ap), withGst(pay6 && mo.ptFinal - ap ? paidSub(al.pt, mo.ptFinal - ap) : "Paid after the membership line", mo.ptFinal - ap, pkg().gstRate), "", ' data-bl="ptl"');
+    else h += bline("Package after discount" + (am ? " · trial adjusted" : ""), App.fmtMoney(mo.final - am), withGst(pay6 && mo.final - am ? paidSub(al.pkg, mo.final - am) : "", mo.final - am, pkg().gstRate), "", ' data-bl="pkg"');
+    if (acc) h += bline("Accessories", App.fmtMoney(acc), (pay6 ? paidSub(al.acc, acc) : "Paid first, in full") + C.extras.filter(function (x) { return !x.free; }).map(function (x) { var l = extraLine(x); return "<br>" + esc(l.it.name) + " · " + gstSub(l.amount, l.it.gstRate); }).join(""), "", ' data-bl="acc"');
+    if (dep) h += bline("Key fob deposit", App.fmtMoney(dep), withGst(pay6 ? paidSub(al.dep, dep, "Refundable · ") : "Refundable · paid first, in full", dep, App.fobItem()), "", ' data-bl="dep"');
     h += "</div>";
-    h += '<div class="bill-gst" data-gst><div class="bill-line"><div class="bill-what">GST included</div><div class="bill-amt">' + App.fmtMoney2(gst) + "</div></div>" +
+    h += '<div class="bill-gst" data-gst><div class="bill-line"><div class="bill-what">' + "GST included" + '</div><div class="bill-amt">' + App.fmtMoney2(gst) + "</div></div>" +
       rates.map(function (r) { return '<div class="bill-subline"><span>GST ' + r.rate + "%</span><span>" + App.fmtMoney2(r.gst) + "</span></div>"; }).join("") + "</div>";
     h += '<div class="bill-total"><span>Total to pay</span><strong data-total>' + App.fmtMoney(t.total) + "</strong></div>";
     if (C.step === 6) h += '<div class="bill-paid" data-bill-paid>' + bline("Paid now", App.fmtMoney(t.paid)) + bline("Balance due", App.fmtMoney(t.balance),
@@ -758,7 +764,7 @@
     // Premium PT (#92, #93): membership line = reference price, PT line = the rest; discount split proportionally; one rep per line.
     var adjM = adjAmount("Membership"), adjP = adjAmount("PT"), adjList = adjusts();
     p.membership = { packageId: k.id, package: prem ? k.name + " · Membership (included)" : k.name, saleType: k.saleType, start: startIso, end: endIso, price: mo.mem,
-      discount: mo.memDisc, discountReason: mo.memDisc ? why : null, finalPrice: mo.memFinal - adjM,
+      discount: mo.memDisc, discountReason: mo.memDisc ? why : null, finalPrice: mo.memFinal - adjM, gstRate: k.gstRate,
       // #131: Premium PT membership line = "No incentive" by default (setting None / Seller).
       salesRepUserId: prem && memIncentive() !== "Seller" ? null : C.repId, incentive: prem ? memIncentive() : undefined, soldByUserId: C.repId, premium: prem || undefined,
       incentiveByScheme: prem || undefined,   // Premium PT membership line: rep stored only as a reference (#103)
@@ -787,7 +793,7 @@
     // Allocation: accessories → fob deposit → membership line → PT line (#93). The membership line carries accessories + deposit.
     p.membership.payment = { total: T.total - al.ptDue, paid: T.paid - al.pt, dueDate: T.balance && (T.total - al.ptDue) > (T.paid - al.pt) ? C.payDue : null, receipts: [receipt] };
     if (prem) {
-      p.pt = { packageId: k.id, package: k.name + " · PT (included)", premium: true, price: mo.pt, discount: mo.ptDisc, finalPrice: mo.ptFinal - adjP, sessions: k.sessions,
+      p.pt = { packageId: k.id, package: k.name + " · PT (included)", premium: true, gstRate: k.gstRate, price: mo.pt, discount: mo.ptDisc, finalPrice: mo.ptFinal - adjP, sessions: k.sessions,
         start: startIso, end: endIso, salesRepUserId: ptTrainer(), trainerUserId: ptTrainer(), soldByUserId: C.repId, discountReason: mo.ptDisc ? why : null,   // #131 PT rep = trainer
         trialAdjust: adjP ? { trialId: adjustInfo("PT").t.id, amount: adjP } : undefined,
         payment: { total: al.ptDue, paid: al.pt, dueDate: al.ptDue > al.pt ? C.payDue : null, receipts: [receipt] } };

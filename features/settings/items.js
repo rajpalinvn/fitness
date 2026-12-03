@@ -1,9 +1,9 @@
 /* Settings → Items & stock. Tabs: Items (one master for accessories, free items, key fob) ·
-   Accessory stock · Key fobs · Tax categories. Decisions #49, #53–#56.
+   Accessory stock · Key fobs · GST rates (#144: fixed slabs, rate set per item / package). Decisions #49, #53–#56.
    Branch scope = top-bar branch, limited to the branches the role may manage (placeholder access). */
 (function () {
   var D = window.DUMMY, esc = App.esc, A = window.Admin;
-  var TABS = [["items", "Items"], ["stock", "Accessory stock"], ["fobs", "Key fobs"], ["tax", "Tax categories"]];
+  var TABS = [["items", "Items"], ["stock", "Accessory stock"], ["fobs", "Key fobs"], ["tax", "GST rates"]];
   var FOB_ST = ["In stock", "Assigned", "Lost", "Returned"];
   var FOB_BADGE = { "In stock": "badge-success", "Assigned": "badge-info", "Lost": "badge-danger", "Returned": "" };
   var MAX_RANGE = 500;
@@ -16,7 +16,7 @@
     return b && b !== "all" ? allowed.filter(function (x) { return x === b; }) : allowed;
   }
   function multi() { return branches().length > 1; }
-  function taxName(id) { var t = App.tax(id); return t ? t.name + " · " + t.rate + "%" : "Not set yet"; }
+  function rateText(it) { return typeof it.gstRate === "number" ? it.gstRate + "%" : "Not set yet"; }
   function who(id) { return App.userName(id); }
 
   // ---------- frame ----------
@@ -27,7 +27,7 @@
     }).join("");
     var masters = S.tab === "items" || S.tab === "tax", panel = document.getElementById("panel"), head = document.getElementById("headActions");
     var can = masters ? App.access.viewMaster(S.tab) : App.access.stock();
-    A.banner(document.getElementById("banner"), !can ? "none" : masters ? (admin() ? "edit" : "view") : "edit", S.tab === "tax" ? "tax categories" : "items");
+    A.banner(document.getElementById("banner"), !can ? "none" : masters ? (admin() ? "edit" : "view") : "edit", S.tab === "tax" ? "GST rates" : "items");
     head.innerHTML = "";
     if (!can) { panel.innerHTML = A.noAccess(masters ? "this master" : "stock and key fobs (grid row \"Accessory / key fob stock\")"); return; }
     if (!masters && !branches().length) { panel.innerHTML = '<div class="state"><h3>None of your branches is selected</h3><p class="muted">Pick one of your branches in the top bar.</p></div>'; return; }
@@ -47,37 +47,37 @@
   // ---------- Items ----------
   function itemsTab(panel, head) {
     if (admin()) head.innerHTML = '<button class="btn btn-primary" data-act="newItem">' + App.icon("plus") + "Item</button>";
-    var list = D.items, cols = ["Item", "Kind", "Cost price", "Selling price incl. GST", "GST category", "Status", '<span class="sr-only">Actions</span>'];
+    var list = D.items, cols = ["Item", "Kind", "Cost price", (App.pricesIncludeGst() ? "Selling price incl. GST" : "Selling price excl. GST"), "GST rate", "Status", '<span class="sr-only">Actions</span>'];
     var rows = stateRows(cols.length, "<h3>No items yet</h3>", list) || list.map(function (it) {
       var fob = it.kind === "Key fob";
       return '<tr data-item="' + it.id + '"' + (it.active ? "" : ' class="row-muted"') + "><td><strong>" + esc(it.name) + "</strong>" +
         (fob ? '<div class="cell-sub">Selling price = refundable deposit</div>' : "") + "</td><td>" + esc(it.kind) + "</td>" +
         "<td>" + A.money(it.costPrice) + "</td><td>" + (admin() ? A.money(it.sellingPrice) : '<span class="muted">Admin only</span>') + "</td>" +
-        "<td>" + esc(taxName(it.taxCategoryId)) + '</td><td><span class="badge ' + (it.active ? "badge-success" : "") + '">' + (it.active ? "Active" : "Inactive") + "</span></td>" +
+        "<td>" + esc(rateText(it)) + '</td><td><span class="badge ' + (it.active ? "badge-success" : "") + '">' + (it.active ? "Active" : "Inactive") + "</span></td>" +
         '<td><div class="row-actions"><button class="btn btn-sm" data-act="item" data-id="' + it.id + '">' + App.icon(admin() ? "edit" : "eye") + (admin() ? "Edit" : "View") + "</button></div></td></tr>";
     }).join("");
-    panel.innerHTML = '<p class="muted">One list for accessories, free items in packages and the key fob. Prices include GST.</p>' + table(cols, rows);
+    panel.innerHTML = '<p class="muted">One list for accessories, free items in packages and the key fob. ' + (App.pricesIncludeGst() ? "Prices include GST." : "Prices exclude GST; GST is added on the bill.") + "</p>" + table(cols, rows);
   }
   function itemForm(it) {
-    F = it ? JSON.parse(JSON.stringify(it)) : { id: null, name: "", kind: "Accessory", costPrice: "", sellingPrice: "", taxCategoryId: "tx2", active: true };
+    F = it ? JSON.parse(JSON.stringify(it)) : { id: null, name: "", kind: "Accessory", costPrice: "", sellingPrice: "", gstRate: 18, active: true };
     errors = {}; dr = A.formDrawer("itemDrawer"); renderItemForm();
     if (!dr.el.classList.contains("open")) App.openDrawer("itemDrawer");
   }
   function renderItemForm() {
     var ro = admin() ? "" : " disabled", fob = F.kind === "Key fob";
-    var taxes = D.taxCategories.filter(function (t) { return t.active || t.id === F.taxCategoryId; });
     var below = F.costPrice !== "" && F.sellingPrice !== "" && Number(F.sellingPrice) < Number(F.costPrice);
     dr.title.textContent = !F.id ? "New item" : admin() ? "Edit item" : "Item";
     dr.body.innerHTML = '<div class="form-grid">' +
       '<div class="field"><label for="itName">Name <span class="req">*</span></label><input class="input' + (errors.name ? " invalid" : "") + '" id="itName" data-f="name" value="' + esc(F.name) + '"' + ro + ">" + A.err(errors, "name") + "</div>" +
       '<div class="field"><label>Kind</label><div class="input input-static">' + esc(F.kind) + '</div><span class="hint">' + (fob ? "There is one Key fob item. Fob numbers are managed in the Key fobs tab." : "New items are accessories.") + "</span></div>" +
       '<div class="field"><label for="itCost">Cost price <span class="req">*</span></label><input class="input input-num' + (errors.costPrice ? " invalid" : "") + '" id="itCost" type="number" min="0" data-f="costPrice" value="' + esc(F.costPrice) + '"' + ro + ">" + A.err(errors, "costPrice") + "</div>" +
-      (admin() ? '<div class="field"><label for="itSell">' + (fob ? "Refundable deposit" : "Selling price incl. GST") + ' <span class="req">*</span></label><input class="input input-num' + (errors.sellingPrice ? " invalid" : "") + '" id="itSell" type="number" min="0" data-f="sellingPrice" value="' + esc(F.sellingPrice) + '">' +
+      (admin() ? '<div class="field"><label for="itSell">' + (fob ? "Refundable deposit" : App.pricesIncludeGst() ? "Selling price incl. GST" : "Selling price excl. GST") + ' <span class="req">*</span></label><input class="input input-num' + (errors.sellingPrice ? " invalid" : "") + '" id="itSell" type="number" min="0" data-f="sellingPrice" value="' + esc(F.sellingPrice) + '">' +
         '<span class="hint">' + (fob ? "Collected as its own line in the same sale. Refund full or partial with a reason." : "Admin only.") + "</span>" +
         (below ? '<span class="hint warn-text">' + App.icon("alert", "ico-xs") + " Selling below cost.</span>" : "") + A.err(errors, "sellingPrice") + "</div>"
         : '<div class="field"><label>Selling price</label><div class="input input-static muted">Admin only</div></div>') +
-      '<div class="field"><label for="itTax">GST category <span class="req">*</span></label><select class="input" id="itTax" data-f="taxCategoryId"' + ro + ">" + taxes.map(function (t) {
-        return '<option value="' + t.id + '"' + (t.id === F.taxCategoryId ? " selected" : "") + ">" + esc(t.name) + " · " + t.rate + "%</option>"; }).join("") + "</select></div>" +
+      '<div class="field"><label for="itTax">GST rate <span class="req">*</span></label><select class="input" id="itTax" data-f="gstRate"' + ro + ">" + App.gstSlabs().map(function (r) {
+        return '<option value="' + r + '"' + (Number(F.gstRate) === r ? " selected" : "") + ">" + r + "%</option>"; }).join("") + "</select>" +
+        '<span class="hint">' + (fob ? "Deposit GST is a default only (0%), still to confirm with the CA. Deposits and deposit refunds use this rate." : "GST 2.0 slabs. Accessories default 18%.") + "</span></div>" +
       '<div class="field"><label class="check"><input type="checkbox" data-f="active"' + (F.active ? " checked" : "") + ro + "> Active</label></div>" +
       "</div>" +
       '<fieldset class="reserved" disabled><legend>Return / refund policy <span class="badge badge-demo">Reserved · not used yet</span></legend>' +
@@ -95,7 +95,7 @@
     if (F.sellingPrice === "" || !(Number(F.sellingPrice) > 0)) e.sellingPrice = F.kind === "Key fob" ? "Enter the deposit amount." : "Enter the selling price.";
     errors = e; if (Object.keys(e).length) { renderItemForm(); return; }
     var it = F.id ? App.byId(D.items, F.id) : { id: "it" + (Date.now() % 100000), kind: "Accessory" };
-    Object.assign(it, { name: F.name.trim(), costPrice: Number(F.costPrice), sellingPrice: Number(F.sellingPrice), taxCategoryId: F.taxCategoryId, active: F.active });
+    Object.assign(it, { name: F.name.trim(), costPrice: Number(F.costPrice), sellingPrice: Number(F.sellingPrice), gstRate: Number(F.gstRate), active: F.active });
     if (!F.id) D.items.push(it);
     App.close(dr.el); App.toast(it.name + " saved", "success"); App.dataChanged();
   }
@@ -264,41 +264,23 @@
     App.openModal("refundModal");
   }
 
-  // ---------- Tax categories ----------
-  function usage(id) {
-    return D.packages.filter(function (p) { return p.taxCategoryId === id; }).length + D.items.filter(function (i) { return i.taxCategoryId === id; }).length;
+  // ---------- GST rates (#144) ----------
+  // GST 2.0 slabs are fixed by law: 0 / 5 / 18 / 40 %. The rate is set on each package and item; this tab shows who uses which.
+  function usage(rate) {
+    return { packages: D.packages.filter(function (p) { return p.gstRate === rate; }), items: D.items.filter(function (i) { return i.gstRate === rate; }) };
   }
-  function taxTab(panel, head) {
-    if (admin()) head.innerHTML = '<button class="btn btn-primary" data-act="tax">' + App.icon("plus") + "Tax category</button>";
-    var cols = ["Name", "GST rate", "Used by", "Status", '<span class="sr-only">Actions</span>'];
-    var rows = stateRows(cols.length, "<h3>No tax categories yet</h3>", D.taxCategories) || D.taxCategories.map(function (t) {
-      var u = usage(t.id);
-      return "<tr><td><strong>" + esc(t.name) + "</strong></td><td>" + t.rate + "%</td><td>" + (u ? u + " package" + (u === 1 ? "" : "s") + " / item" + (u === 1 ? "" : "s") : '<span class="muted">Not used</span>') + "</td>" +
-        '<td><span class="badge ' + (t.active ? "badge-success" : "") + '">' + (t.active ? "Active" : "Inactive") + "</span></td>" +
-        '<td><div class="row-actions">' + (admin() ? '<button class="btn btn-sm" data-act="tax" data-id="' + t.id + '">' + App.icon("edit") + "Edit</button>" : "") + "</div></td></tr>";
+  function taxTab(panel) {
+    var cols = ["GST rate", "Packages", "Items", "Default for"];
+    var DEF = { 0: "Key fob deposit (to confirm with the CA)", 5: "Services: membership, PT, paid trial, add-ons", 18: "Accessories", 40: "Nothing by default" };
+    var rows = stateRows(cols.length, "<h3>No GST rates</h3>", D.gstSlabs) || D.gstSlabs.map(function (r) {
+      var u = usage(r);
+      return '<tr data-slab="' + r + '"><td><strong>' + r + "%</strong></td><td>" + (u.packages.length || '<span class="muted">—</span>') + "</td><td>" +
+        (u.items.length ? u.items.length + '<div class="cell-sub">' + esc(u.items.slice(0, 3).map(function (i) { return i.name; }).join(", ") + (u.items.length > 3 ? " …" : "")) + "</div>" : '<span class="muted">—</span>') +
+        "</td><td>" + esc(DEF[r] || "—") + "</td></tr>";
     }).join("");
-    panel.innerHTML = '<p class="muted">Prices are stored including GST. GST is worked out backwards: GST = price × rate ÷ (100 + rate).</p>' + table(cols, rows);
-  }
-  function taxForm(id) {
-    var t = id ? App.byId(D.taxCategories, id) : null, m = App.makeModal("taxModal"), u = t ? usage(t.id) : 0;
-    m.title.textContent = t ? "Edit tax category" : "New tax category";
-    m.body.innerHTML = '<div class="field"><label for="txName">Name <span class="req">*</span></label><input class="input" id="txName" value="' + esc(t ? t.name : "") + '" placeholder="e.g. Goods 5%"></div>' +
-      '<div class="field"><label for="txRate">GST rate (%) <span class="req">*</span></label><input class="input input-num" id="txRate" type="number" min="0" max="100" step="0.01" value="' + (t ? t.rate : "") + '">' +
-      (u ? '<span class="hint">Used by ' + u + ". Prices incl. GST stay the same; only the GST split changes.</span>" : "") + "</div>" +
-      '<div class="field"><label class="check"><input type="checkbox" id="txActive"' + (!t || t.active ? " checked" : "") + "> Active</label>" +
-      (u ? '<span class="hint">Inactive categories stay on packages and items that use them, but can\'t be picked for new ones.</span>' : "") + "</div>" +
-      '<span class="error" data-txerr hidden></span>';
-    m.foot.innerHTML = '<button class="btn" data-close>Cancel</button><button class="btn btn-primary" data-save>Save</button>';
-    m.foot.querySelector("[data-save]").onclick = function () {
-      var name = m.body.querySelector("#txName").value.trim(), rv = m.body.querySelector("#txRate").value, rate = Number(rv), er = m.body.querySelector("[data-txerr]");
-      var bad = !name ? "Enter a name." : D.taxCategories.some(function (x) { return x !== t && x.name.toLowerCase() === name.toLowerCase(); }) ? "This name already exists."
-        : rv === "" || isNaN(rate) || rate < 0 || rate > 100 ? "Enter a rate between 0 and 100." : "";
-      if (bad) { er.textContent = bad; er.hidden = false; return; }
-      if (!t) { t = { id: "tx" + (Date.now() % 100000) }; D.taxCategories.push(t); }
-      Object.assign(t, { name: name, rate: rate, active: m.body.querySelector("#txActive").checked });
-      App.close(m.el); App.toast(name + " saved", "success"); App.dataChanged();
-    };
-    App.openModal("taxModal");
+    panel.innerHTML = '<p class="muted">GST 2.0 slabs (fixed). Set the rate on each package (Settings › Packages) and each item (Items tab). ' +
+      (App.pricesIncludeGst() ? "Prices include GST: GST = price × rate ÷ (100 + rate)." : "Prices exclude GST: GST = price × rate ÷ 100, added on the bill.") +
+      ' Change this in Settings › Sales rules.</p>' + table(cols, rows);
   }
 
   // ---------- events ----------
@@ -318,7 +300,7 @@
         historyModal("Key fob " + id, k.history.slice().reverse().map(function (h) { return { at: h.at, by: h.by, text: esc(h.text) }; })); }
       if (a === "refund") refund(id);
       if (a === "clearFobs") { S.fobStatus = ""; S.fobQ = ""; render(); }
-      if (a === "tax") taxForm(id);
+      
       if (a === "person") App.openProfile(id);
       return;
     }

@@ -1133,3 +1133,8 @@ tr.dragging { opacity: .5; }
 .col-card.tone-primary { background: var(--color-primary-soft); }
 .col-card.tone-method { border-left-color: var(--color-neutral); }
 .col-filters .col-q { flex: 1; min-width: 220px; }
+
+/* #144 Prices include GST: Yes / No side by side */
+[data-gst-incl] .seg { display: inline-flex; flex-wrap: nowrap; flex-shrink: 0; }
+[data-gst-incl] .seg-btn { white-space: nowrap; }
+.bill-gstline { white-space: nowrap; }

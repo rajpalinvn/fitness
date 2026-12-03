@@ -766,13 +766,10 @@
   ];
 
   // ---------- Masters (decisions #49–#56) ----------
-  // Tax categories: admin master. Prices are stored INCL. GST; GST is worked out backwards. No rates in logic.
-  var taxCategories = [
-    { id: "tx1", name: "Gym services", rate: 5,  active: true },
-    { id: "tx2", name: "Goods 18%",    rate: 18, active: true },
-    { id: "tx3", name: "Goods 12%",    rate: 12, active: true },
-    { id: "tx4", name: "Exempt",       rate: 0,  active: true }
-  ];
+  // GST 2.0 (#144): fixed slabs. Every package and item has its own gstRate (one of these). No other rates in logic.
+  // Defaults: services (membership, PT, paid trial, add-ons) 5%; accessories 18%; key fob deposit 0% (to confirm with the CA, editable);
+  // 40% is in the list but used by nothing by default.
+  var gstSlabs = [0, 5, 18, 40];
   var membershipSubTypes = ["Regular", "Student", "Corporate"];   // admin list ("Premium" removed, decision #92)
   var ptSubTypes = ["One-on-one", "Group"];                                     // admin list
   var addOnKinds = ["Transfer"];                                                // fixed in code
@@ -780,24 +777,24 @@
   // ONE item list: accessories, free items and the key fob (decision #53).
   // sellingPrice is incl. GST and admin-only. Key fob sellingPrice = refundable deposit.
   var items = [
-    { id: "it1", name: "Key fob",        kind: "Key fob",   costPrice: 150, sellingPrice: 1200, taxCategoryId: "tx4", active: true },
-    { id: "it2", name: "T-shirt",        kind: "Accessory", costPrice: 220, sellingPrice: 599,  taxCategoryId: "tx3", active: true },
-    { id: "it3", name: "Shaker bottle",  kind: "Accessory", costPrice: 120, sellingPrice: 349,  taxCategoryId: "tx2", active: true },
-    { id: "it4", name: "Gym towel",      kind: "Accessory", costPrice: 90,  sellingPrice: 249,  taxCategoryId: "tx3", active: true },
-    { id: "it5", name: "Gym bag",        kind: "Accessory", costPrice: 450, sellingPrice: 1199, taxCategoryId: "tx2", active: false },
+    { id: "it1", name: "Key fob",        kind: "Key fob",   costPrice: 150, sellingPrice: 1200, gstRate: 0, active: true },
+    { id: "it2", name: "T-shirt",        kind: "Accessory", costPrice: 220, sellingPrice: 599,  gstRate: 18, active: true },
+    { id: "it3", name: "Shaker bottle",  kind: "Accessory", costPrice: 120, sellingPrice: 349,  gstRate: 18, active: true },
+    { id: "it4", name: "Gym towel",      kind: "Accessory", costPrice: 90,  sellingPrice: 249,  gstRate: 18, active: true },
+    { id: "it5", name: "Gym bag",        kind: "Accessory", costPrice: 450, sellingPrice: 1199, gstRate: 18, active: false },
     // #141: long list so the bill's "+ Add item" picker can be checked with many items.
-    { id: "it6",  name: "Gym gloves",             kind: "Accessory", costPrice: 180,  sellingPrice: 499,  taxCategoryId: "tx3", active: true },
-    { id: "it7",  name: "Resistance band set",    kind: "Accessory", costPrice: 260,  sellingPrice: 749,  taxCategoryId: "tx2", active: true },
-    { id: "it8",  name: "Skipping rope",          kind: "Accessory", costPrice: 70,   sellingPrice: 199,  taxCategoryId: "tx2", active: true },
-    { id: "it9",  name: "Yoga mat",               kind: "Accessory", costPrice: 380,  sellingPrice: 999,  taxCategoryId: "tx2", active: true },
-    { id: "it10", name: "Lifting belt",           kind: "Accessory", costPrice: 650,  sellingPrice: 1799, taxCategoryId: "tx2", active: true },
-    { id: "it11", name: "Wrist wraps",            kind: "Accessory", costPrice: 120,  sellingPrice: 349,  taxCategoryId: "tx3", active: true },
-    { id: "it12", name: "Steel water bottle 1 L", kind: "Accessory", costPrice: 210,  sellingPrice: 549,  taxCategoryId: "tx2", active: true },
-    { id: "it13", name: "Whey protein 1 kg",      kind: "Accessory", costPrice: 1900, sellingPrice: 2899, taxCategoryId: "tx2", active: true },
-    { id: "it14", name: "Protein bar (box of 6)", kind: "Accessory", costPrice: 360,  sellingPrice: 540,  taxCategoryId: "tx2", active: true },
-    { id: "it15", name: "Foam roller",            kind: "Accessory", costPrice: 420,  sellingPrice: 1099, taxCategoryId: "tx2", active: true },
-    { id: "it16", name: "Knee sleeves (pair)",    kind: "Accessory", costPrice: 520,  sellingPrice: 1399, taxCategoryId: "tx3", active: true },
-    { id: "it17", name: "Padlock",                kind: "Accessory", costPrice: 90,   sellingPrice: 249,  taxCategoryId: "tx2", active: true }
+    { id: "it6",  name: "Gym gloves",             kind: "Accessory", costPrice: 180,  sellingPrice: 499,  gstRate: 18, active: true },
+    { id: "it7",  name: "Resistance band set",    kind: "Accessory", costPrice: 260,  sellingPrice: 749,  gstRate: 18, active: true },
+    { id: "it8",  name: "Skipping rope",          kind: "Accessory", costPrice: 70,   sellingPrice: 199,  gstRate: 18, active: true },
+    { id: "it9",  name: "Yoga mat",               kind: "Accessory", costPrice: 380,  sellingPrice: 999,  gstRate: 18, active: true },
+    { id: "it10", name: "Lifting belt",           kind: "Accessory", costPrice: 650,  sellingPrice: 1799, gstRate: 18, active: true },
+    { id: "it11", name: "Wrist wraps",            kind: "Accessory", costPrice: 120,  sellingPrice: 349,  gstRate: 18, active: true },
+    { id: "it12", name: "Steel water bottle 1 L", kind: "Accessory", costPrice: 210,  sellingPrice: 549,  gstRate: 18, active: true },
+    { id: "it13", name: "Whey protein 1 kg",      kind: "Accessory", costPrice: 1900, sellingPrice: 2899, gstRate: 18, active: true },
+    { id: "it14", name: "Protein bar (box of 6)", kind: "Accessory", costPrice: 360,  sellingPrice: 540,  gstRate: 18, active: true },
+    { id: "it15", name: "Foam roller",            kind: "Accessory", costPrice: 420,  sellingPrice: 1099, gstRate: 18, active: true },
+    { id: "it16", name: "Knee sleeves (pair)",    kind: "Accessory", costPrice: 520,  sellingPrice: 1399, gstRate: 18, active: true },
+    { id: "it17", name: "Padlock",                kind: "Accessory", costPrice: 90,   sellingPrice: 249,  gstRate: 18, active: true }
   ];
   // Accessory stock per branch (key fobs are tracked one by one in keyFobs).
   var itemStock = [
@@ -840,7 +837,7 @@
   // soldCount > 0 locks category, trial, people, days, sessions.
   function pk(id, name, category, o) {
     return Object.assign({ id: id, name: name, category: category, subType: null, isTrial: false, people: 1, days: null, sessions: null,
-      taxCategoryId: "tx1", requiresMembership: category === "PT", branchIds: ["b1", "b2", "b3"], audience: "Both",   // Premium PT: membership included, never "requires membership"
+      gstRate: 5, requiresMembership: category === "PT", branchIds: ["b1", "b2", "b3"], audience: "Both",   // Premium PT: membership included, never "requires membership"
       freeItems: [], active: true, soldCount: 0 }, o);
   }
   var packages = [
@@ -987,12 +984,12 @@
     tenants: tenants, branches: branches, regions: regions, states: states, build: build, releaseNotes: releaseNotes, roles: roles, platformRoles: platformRoles, users: users, lists: lists, people: people,
     trainerTypes: trainerTypes, permissionDefs: permissionDefs, settingDefs: settingDefs,
     followUps: followUps, workTasks: workTasks, timeline: timeline, packages: packages,
-    keyFobs: keyFobs, taxCategories: taxCategories, items: items, itemStock: itemStock, stockMoves: stockMoves,
+    keyFobs: keyFobs, gstSlabs: gstSlabs, items: items, itemStock: itemStock, stockMoves: stockMoves,
     membershipSubTypes: membershipSubTypes, ptSubTypes: ptSubTypes, addOnKinds: addOnKinds,
     // Max discount % by role (decision #77). Default, can change in Settings → Sales rules. Every role has a number; never "no limit".
     // Max discount % per role lives ONLY in the grid row sales.discountMax (permissionDefs, decisions #77, #96).
     // Minimum first payment on packages (decision #85). Default, can change (Settings → Sales rules).
-    salesRules: { minFirstPayPct: 30 }, salesRuleDefaults: { minFirstPayPct: 30 },
+    salesRules: { minFirstPayPct: 30, pricesIncludeGst: true }, salesRuleDefaults: { minFirstPayPct: 30, pricesIncludeGst: true },   // #144 company setting
     // Payment methods (decision #80). Default, can change. needsRef: reference / transaction no. required.
     paymentMethods: [
       // #116: Cash reference = the receipt number (auto, read-only). refLabel = what staff type; Cheque also needs the bank name.
@@ -1117,7 +1114,13 @@
   (function (D) {
     function at(o, h, m) { var d = new Date(); d.setDate(d.getDate() + o); d.setHours(h, m || 0, 0, 0); return d.toISOString(); }
     function dd(o) { var d = new Date(); d.setDate(d.getDate() + o); return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
-    var GST = { "Sale payment": 18, "Due collection": 18, "Paid trial": 18, "Accessories": 12, "Key fob deposit": 0, "Refund out": 0, "Deposit forfeited": 0 };
+    // #144: GST comes from each line's own rate (package / item gstRate). Deposits and deposit refunds use the key fob item's rate.
+    function rateOf(kind) {
+      if (kind === "deposit") return D.items.filter(function (i) { return i.kind === "Key fob"; })[0].gstRate;
+      if (kind === "accessory") return D.items.filter(function (i) { return i.kind === "Accessory"; })[0].gstRate;
+      return D.packages.filter(function (k) { return k.category === "Membership"; })[0].gstRate;   // service lines
+    }
+    var LINE = { "Sale payment": "service", "Due collection": "service", "Paid trial": "service", "Accessories": "accessory", "Key fob deposit": "deposit", "Deposit forfeited": "deposit" };
     var seq = { b1: 900, b2: 400 }, rseq = { b1: 10, b2: 4 }, pre = { b1: "S31", b2: "S65" };
     // [day, hour, min, branch, person, type, method, ref, amount, by]
     var rows = [
@@ -1128,18 +1131,18 @@
       [-5, 9, 30,  "b1", "p18", "Paid trial",      "UPI",           "UPI-41500102", 999,   "u6"],
       [-5, 11, 15, "b1", "p39", "Key fob deposit", "Cash",          "",             1200,  "u6"],
       [-5, 17, 45, "b2", "p64", "Due collection",  "Bank transfer", "UTR-88120011", 6000,  "u18"],
-      [-5, 18, 20, "b2", "p65", "Refund out",      "Cash",          "",             -600,  "u18", "Key fob returned · strap damaged"],
+      [-5, 18, 20, "b2", "p65", "Refund out",      "Cash",          "",             -600,  "u18", "Key fob returned · strap damaged", "deposit"],
       [-4, 10, 0,  "b1", "p19", "Sale payment",    "Card",          "7310",         21600, "u4"],
       [-4, 16, 30, "b1", "p22", "Accessories",     "UPI",           "UPI-41500103", 1099,  "u6"],
       [-4, 19, 5,  "b2", "p13", "Paid trial",      "Cash",          "",             1499,  "u14"],
-      [-3, 9, 50,  "b1", "p40", "Refund out",      "UPI",           "UPI-41500104", -1200, "u4", "Key fob returned · full deposit"],
+      [-3, 9, 50,  "b1", "p40", "Refund out",      "UPI",           "UPI-41500104", -1200, "u4", "Key fob returned · full deposit", "deposit"],
       [-3, 11, 10, "b1", "p51", "Deposit forfeited", "",            "",             1200,  "u4", "Key fob KF-S31-0009 lost"],
       [-3, 18, 0,  "b2", "p20", "Sale payment",    "UPI",           "UPI-52200105", 8000,  "u7"],
       [-3, 18, 40, "b2", "p64", "Key fob deposit", "Card",          "1194",         1200,  "u7"],
       [-2, 10, 20, "b1", "p7",  "Due collection",  "Cash",          "",             4500,  "u6"],
       [-2, 12, 0,  "b1", "p12", "Sale payment",    "Bank transfer", "UTR-77120021", 24000, "u5"],
       [-2, 17, 10, "b2", "p65", "Accessories",     "Card",          "3307",         549,   "u7"],
-      [-2, 19, 30, "b2", "p13", "Refund out",      "Bank transfer", "UTR-88120022", -2000, "u18", "Paid trial refund · medical"],
+      [-2, 19, 30, "b2", "p13", "Refund out",      "Bank transfer", "UTR-88120022", -2000, "u18", "Paid trial refund · medical", "service"],
       [-1, 9, 15,  "b1", "p18", "Sale payment",    "Cash",          "",             3000,  "u6"],
       [-1, 11, 45, "b1", "p39", "Paid trial",      "Card",          "6650",         1499,  "u5"],
       [-1, 16, 0,  "b1", "p19", "Accessories",     "Cash",          "",             499,   "u6"],
@@ -1148,7 +1151,7 @@
       [0, 7, 30,   "b1", "p22", "Sale payment",    "UPI",           "UPI-41500107", 8000,  "u6"],
       [0, 8, 15,   "b1", "p51", "Due collection",  "Cash",          "",             2500,  "u6"],
       [0, 8, 40,   "b1", "p40", "Accessories",     "Cash",          "",             249,   "u5"],
-      [0, 9, 0,    "b1", "p12", "Refund out",      "Cash",          "",             -500,  "u4", "Double charge on accessories"],
+      [0, 9, 0,    "b1", "p12", "Refund out",      "Cash",          "",             -500,  "u4", "Double charge on accessories", "accessory"],
       [0, 7, 45,   "b2", "p13", "Sale payment",    "Card",          "9021",         14000, "u7"],
       [0, 8, 50,   "b2", "p65", "Key fob deposit", "Cash",          "",             1200,  "u7"],
       [0, 9, 10,   "b2", "p20", "Paid trial",      "UPI",           "UPI-52200108", 999,   "u14"]
@@ -1156,9 +1159,9 @@
     D.collections = rows.map(function (r, i) {
       var out = r[8] < 0, b = r[3];
       var no = out ? "RF-" + pre[b] + "-" + ("000" + (++rseq[b])).slice(-4) : r[5] === "Deposit forfeited" ? "DK-" + pre[b] + "-" + ("000" + (i + 1)).slice(-4) : pre[b] + "-" + ("000000" + (++seq[b])).slice(-6);
-      var g = GST[r[5]];
+      var g = rateOf(r[11] || LINE[r[5]]);   // refunds carry the kind of line they refund
       return { id: "col" + (i + 1), no: no, at: at(r[0], r[1], r[2]), branchId: b, personId: r[4], type: r[5], method: r[6] || null, ref: r[6] === "Cash" ? no : (r[7] || null),
-        amount: r[8], gst: g ? Math.round(r[8] * g / (100 + g) * 100) / 100 : 0, byUserId: r[9], note: r[10] || null, noCash: r[5] === "Deposit forfeited" };
+        amount: r[8], gstRate: g, gst: g ? Math.round(r[8] * g / (100 + g) * 100) / 100 : 0, byUserId: r[9], note: r[10] || null, noCash: r[5] === "Deposit forfeited" };
     });
     // Cash drawer: a CM closes a branch day with an optional note. Today is open; one past day (Sec 65, yesterday) left open on purpose.
     D.cashDays = [

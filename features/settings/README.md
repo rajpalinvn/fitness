@@ -5,7 +5,7 @@
 |---|---|---|
 | Settings page | `index.html` + `settings.js` | Sidebar → Settings. Display preferences (live) and Club setup. |
 | Display | (in page) | Per-user preferences. Applied by `shared/shell.js` on every page (decision #35). |
-| Club setup cards | (in page) | **Live:** Packages, Items & stock, Key fobs, Tax categories, Sales rules, Payment methods, Roles & permissions (links). **Coming soon:** Lead sources, Follow-up types, Lost reasons, Lead stages. |
+| Club setup cards | (in page) | **Live:** Packages, Items & stock, Key fobs, GST rates, Sales rules, Payment methods, Roles & permissions (links). **Coming soon:** Lead sources, Follow-up types, Lost reasons, Lead stages. |
 | Packages | `packages.html` + `packages.js` | See "Packages" below. |
 | Items & stock | `items.html` + `items.js` (`?tab=items`, `stock`, `fobs`, `tax`) | See "Items & stock" below. |
 | Shared admin helpers | `admin.js` | Form drawer, access banner, debug states. |
@@ -135,7 +135,7 @@ Ready for review
 | Sessions (Premium PT: "PT sessions"; Days = "Membership days") | number ≥ 1 | PT, Premium PT | No | — | Locked after the first sale. |
 | Reference membership price | money, whole ₹ | Premium PT | No | — | > 0 and < price ("Must be less than the package price (₹30,000)."). Part of each price entry (#92, price rule #50): after the first sale it is not edited in place; changing it creates a new price entry from "effective from"; past sales keep theirs. Result box shows "At sale: Membership (included) ₹8,000 + PT ₹22,000". List shows "incl. membership ₹X · PT ₹Y". |
 | Price incl. GST | money ≥ 0 | Yes | No | — | Hint "Includes GST ₹50 (5%) · base ₹1,000". 0 only for a trial or an Add-on. |
-| GST category | select (tax master) | Yes | No | Gym services | Active categories only. |
+| GST rate | select 0 / 5 / 18 / 40 % | Yes | No | 5% | GST 2.0 slabs (#144). Services (membership, PT, paid trial, add-ons) default 5%. |
 | Price effective from | date | Yes | No | today | A new price can't start in the past. Price history table (Current / Upcoming / Past; Premium PT also shows the reference price per entry). |
 | Audience | New / Renewal / Both | Yes | No | Both (default, can change) | Renewal-only packages are not offered when converting a lead. |
 | Branches | multi-select chips | Yes (≥ 1) | No | all branches | |
@@ -175,7 +175,7 @@ Ready for review
 | Items | ONE list: accessories, free items and the key fob. Form drawer. |
 | Accessory stock | Quantity per accessory per branch; Stock in; History. |
 | Key fobs | Fob numbers per branch, status, client, deposit; Add fobs, History, Refund deposit. |
-| Tax categories | GST rates used by packages and items. Modal form. |
+| GST rates | The 4 fixed GST 2.0 slabs, how many packages / items use each, and what each is the default for. Read-only (#144). |
 
 ## 2. Flow
 - Settings cards open a tab directly (`items.html?tab=fobs`); tabs keep the URL in sync.
@@ -191,7 +191,7 @@ Ready for review
 | Kind | read-only | — | — | Accessory | One Key fob item exists; new items are accessories. |
 | Cost price | money ≥ 0 | Yes | No | — | |
 | Selling price incl. GST (Key fob: Refundable deposit) | money > 0 | Yes | No | — | Admin only (others see "Admin only"). Warning "Selling below cost." |
-| GST category | select (tax master) | Yes | No | Goods 18% | |
+| GST rate | select 0 / 5 / 18 / 40 % | Yes | No | Accessory 18% · Key fob 0% | #144. Key fob deposit 0% is a default only (to confirm with the CA); deposits and deposit refunds use it. |
 | Active | checkbox | — | — | on | |
 | Return / refund policy | reserved | — | — | Not set yet | Disabled, "Reserved · not used yet". |
 
@@ -217,12 +217,16 @@ Ready for review
 | Amount | money | Partial | — | — | At most what is left. |
 | Reason | text | Yes | — | — | Goes to the fob history. |
 
-### Tax category
+### GST rates (#144) — read-only
 | Field | Type | Required | Unique | Default | Notes |
 |---|---|---|---|---|---|
-| Name | text | Yes | Yes | — | |
-| GST rate (%) | number 0–100 | Yes | No | — | Changing it changes only the GST split; prices incl. GST stay. |
-| Active | checkbox | — | — | on | Inactive stays on existing packages/items, not offered for new ones. |
+| Slab | fixed list | — | Yes | 0 / 5 / 18 / 40 % | Set by law; not editable. 40% is in the list but used by nothing by default. |
+| Packages / Items | count | — | — | — | Which lines use the slab. |
+
+### Prices include GST (Settings › Sales rules, company setting, #144)
+| Field | Type | Required | Unique | Default | Notes |
+|---|---|---|---|---|---|
+| Prices include GST | Yes / No | Yes | — | Yes | Yes: entered price = bill amount, GST = price × rate ÷ (100 + rate). No: entered price = taxable value, GST = price × rate ÷ 100 added on the bill. |
 
 ## 4. States
 - **Loading / Error / Empty** via `?debug` on every tab. Empty: "No items yet", "No accessories yet", "No fobs at this branch", "No tax categories yet". No results (fobs filter): "No fobs match" + Clear filters.

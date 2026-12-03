@@ -128,12 +128,12 @@
   }
   function methodRef(x) { return x.noCash ? '<span class="muted">No cash · kept from deposit</span>' : esc(x.method) + (x.ref ? '<div class="cell-sub mono">' + esc(x.ref) + "</div>" : ""); }
   function entries(list) {
-    return '<div class="table-wrap"><table class="table" data-entries><thead><tr><th>Date & time</th><th>Receipt / refund no.</th><th>Person</th><th>Type</th><th>Method & reference</th><th class="num">Amount</th><th>Collected by</th><th>Branch</th></tr></thead><tbody>' +
+    return '<div class="table-wrap"><table class="table" data-entries><thead><tr><th>Date & time</th><th>Receipt / refund no.</th><th>Person</th><th>Type</th><th>Method & reference</th><th class="num">Amount</th><th class="num">GST</th><th>Collected by</th><th>Branch</th></tr></thead><tbody>' +
       list.map(function (x) {
         var p = App.byId(D.people, x.personId);
         return '<tr data-entry="' + x.id + '"><td>' + esc(App.fmtShortWhen(x.at)) + '<div class="cell-sub">' + esc(App.fmtTime(x.at)) + '</div></td><td class="mono">' + esc(x.no) + "</td>" +
           "<td>" + (p ? '<a href="#" data-open="' + p.id + '">' + esc(p.name) + "</a>" : "—") + "</td><td>" + esc(x.type) + (x.note ? '<div class="cell-sub">' + esc(x.note) + "</div>" : "") + "</td>" +
-          "<td>" + methodRef(x) + '</td><td class="num ' + (x.amount < 0 ? "amt-out" : "amt-in") + '">' + (x.amount < 0 ? "− " : "+ ") + App.fmtMoney(Math.abs(x.amount)) + "</td><td>" + who(x.byUserId) + "</td><td>" + esc(App.branchName(x.branchId)) + "</td></tr>";
+          "<td>" + methodRef(x) + '</td><td class="num ' + (x.amount < 0 ? "amt-out" : "amt-in") + '">' + (x.amount < 0 ? "− " : "+ ") + App.fmtMoney(Math.abs(x.amount)) + '</td><td class="num" data-gst-cell>' + (x.noCash ? '<span class="muted">—</span>' : money2(Math.abs(x.gst)) + '<div class="cell-sub">' + x.gstRate + "%</div>") + "</td><td>" + who(x.byUserId) + "</td><td>" + esc(App.branchName(x.branchId)) + "</td></tr>";
       }).join("") + "</tbody></table></div>";
   }
 
@@ -166,9 +166,9 @@
   // ---------- Export CSV (current filter) ----------
   function csvCell(v) { v = v == null ? "" : String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
   function csv(list) {
-    var head = ["Date", "Time", "Receipt / refund no.", "Person", "Type", "Method", "Reference", "Amount", "GST included", "Collected by", "Role", "Branch", "Note"];
+    var head = ["Date", "Time", "Receipt / refund no.", "Person", "Type", "Method", "Reference", "Amount", "GST rate", "GST included", "Collected by", "Role", "Branch", "Note"];
     return [head].concat(list.map(function (x) { var p = App.byId(D.people, x.personId), u = App.byId(D.users, x.byUserId);
-      return [dayOf(x.at), App.fmtTime(x.at), x.no, p ? p.name : "", x.type, x.noCash ? "No cash (deposit kept)" : x.method, x.ref || "", x.amount, x.gst, u ? u.name : "", u ? App.roleShort(u) : "", App.branchName(x.branchId), x.note || ""]; }))
+      return [dayOf(x.at), App.fmtTime(x.at), x.no, p ? p.name : "", x.type, x.noCash ? "No cash (deposit kept)" : x.method, x.ref || "", x.amount, x.gstRate + "%", x.gst, u ? u.name : "", u ? App.roleShort(u) : "", App.branchName(x.branchId), x.note || ""]; }))
       .map(function (r) { return r.map(csvCell).join(","); }).join("\n");
   }
   App.CollectionsCsv = function () { return csv(rows()); };   // used by tests

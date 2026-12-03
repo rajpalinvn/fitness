@@ -30,7 +30,7 @@ Scope (grid row `reports.collections`, module Reports): CEO **All**, RM **Branch
 ### Top cards
 | Card | Value | Notes |
 |---|---|---|
-| Money in | sum of + entries (excl. deposit kept) | "GST included ₹x.xx" under it (18% sale / due / paid trial, 12% accessories, 0% deposits). |
+| Money in | sum of + entries (excl. deposit kept) | "GST included ₹x.xx" under it: the sum of each line's own GST (#144: rate from the line's package / item; deposits and deposit refunds use the key fob deposit rate). |
 | Money out (refunds) | sum of Refund out | Shown with "−". |
 | Net | Money in − Money out | "+ ₹x deposits kept (no cash)" under it when any. |
 | Cash / UPI / Card / Bank transfer | money in by method | Refunds are not subtracted here. |
@@ -46,7 +46,8 @@ Scope (grid row `reports.collections`, module Reports): CEO **All**, RM **Branch
 | method | enum | Yes (not for deposit kept) | — | — | Deposit kept = "No cash · kept from deposit". |
 | ref | text | for non-cash | — | Cash = receipt no. | |
 | amount | money | Yes | — | — | + in, − out. |
-| gst | money | — | — | computed | GST included in the amount. |
+| gstRate | 0 / 5 / 18 / 40 | Yes | — | from the line | The line's own rate (#144). A refund carries the rate of the line it refunds. |
+| gst | money | — | — | computed | amount × rate ÷ (100 + rate). Shown in All entries (amount + rate) and the CSV (GST rate, GST included). |
 | byUserId | ref | Yes | — | me | Shown "Name ROLE". |
 | note | text | No | — | — | Refund / kept reason. |
 
@@ -62,7 +63,7 @@ Colours (#143): Money in green, Money out red, Net blue (red when below 0); meth
 Cash drawer row: cash in, cash out (cash refunds), **net cash to hand over**, Day = "Open" (amber) or "Day closed" (green) by name · time · note.
 
 ### CSV columns
-Date, Time, Receipt / refund no., Person, Type, Method, Reference, Amount (− for refunds), GST included, Collected by, Role, Branch, Note.
+Date, Time, Receipt / refund no., Person, Type, Method, Reference, Amount (− for refunds), GST rate, GST included, Collected by, Role, Branch, Note.
 
 ## 4. States
 - Empty: "No collections yet" (Export disabled). Period with nothing: "No collections in this period". Filters with nothing: "No entries match these filters" + Clear filters. Cash tab with no cash: "No cash in this period".

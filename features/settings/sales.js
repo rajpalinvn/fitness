@@ -26,6 +26,12 @@
         "must be paid, plus accessories and the key fob deposit in full. Later installments (Collect payment) can be any amount up to the balance.</div></div>" +
         '<div class="row row-tight">' + (can() ? '<input class="input input-num input-xs" type="number" min="0" max="100" value="' + mp + '" data-minpay aria-labelledby="mpT"><span>%</span>' : "<strong>" + mp + "%</strong>") +
         ' <span class="cell-sub">default ' + mpd + "%</span>" + (mp !== mpd ? ' <span class="badge badge-info">Changed</span>' : "") + ' <span class="badge badge-demo">Default, can change</span></div></div>' +
+      // #144 company setting: Prices include GST (Yes / No).
+      '<div class="card mb-3 min-pay" data-gst-incl><div><div class="pref-title" id="giT">Prices include GST</div><div class="cell-sub">Yes: the price on a package or item is what the client pays; GST is worked out from it. ' +
+        "No: the price is the taxable value; GST is added on the bill. Each line uses its own GST rate (0 / 5 / 18 / 40 %).</div></div>" +
+        '<div class="row row-tight">' + (can() ? '<div class="seg" role="radiogroup" aria-labelledby="giT">' + [[true, "Yes"], [false, "No"]].map(function (o) {
+          var on = App.pricesIncludeGst() === o[0]; return '<button type="button" class="seg-btn' + (on ? " active" : "") + '" role="radio" aria-checked="' + on + '" data-gstincl="' + o[0] + '">' + o[1] + "</button>"; }).join("") + "</div>"
+          : "<strong>" + (App.pricesIncludeGst() ? "Yes" : "No") + "</strong>") + ' <span class="cell-sub">default Yes</span>' + (!App.pricesIncludeGst() ? ' <span class="badge badge-info">Changed</span>' : "") + "</div></div>" +
       '<p class="muted">Highest discount each role can give on a <strong>package</strong> in Sell mode. The LOWER of the % and the ₹ cap applies per package line (Premium PT: on the PT part only). Accessories and the key fob deposit are never discounted. ' +
       'One source: the grid row "Max discount % · max ₹"' + (can() ? ' · <a href="roles.html" data-edit-limits>Edit in Roles &amp; permissions</a>' : " (edited by the CEO in Roles &amp; permissions)") + "</p>" +
       '<div class="table-wrap"><table class="table table-admin"><thead><tr><th>Role</th><th>Max discount</th><th>Default</th></tr></thead><tbody>' +
@@ -50,6 +56,8 @@
   }
 
   document.addEventListener("click", function (e) {
+    var g = e.target.closest("[data-gstincl]");
+    if (g && can()) { App.setPricesIncludeGst(g.dataset.gstincl === "true"); App.toast("Prices include GST: " + (App.pricesIncludeGst() ? "Yes" : "No"), "success"); render(); return; }
     var t = e.target.closest("[data-stab],[data-sr]"); if (!t) return;
     if (t.dataset.stab) { S.tab = t.dataset.stab; S.adding = false; S.err = ""; render(); return; }
     var a = t.dataset.sr;

@@ -1040,3 +1040,14 @@ no longer calls renderSidebar (was: "reading 'classList'"). Settings › Package
 New test suite "console" opens every page as 4 roles at 1280 / 900 and fails on any page error or console.error.
 (4) Collections: searchable Branch / Collected by dropdowns, a search box (name, mobile, receipt / refund no., reference),
 colours: money in green, money out red, net blue (red when negative), method cards neutral.
+
+144. Part 15 — GST (India GST 2.0). Replaces the tax-category master (#49, #78 rates). Slabs: 0 / 5 / 18 / 40 %, fixed.
+Every package and every item has a "GST rate" setting (dropdown of the slabs). Defaults: services (membership, PT, paid trial,
+add-ons) 5%; accessories 18%; key fob deposit 0% as a default only (deposit GST still to be confirmed with the CA; it is a
+normal editable setting on the Key fob item); 40% is in the list but used by nothing by default. Company setting "Prices
+include GST" Yes / No (default Yes) in Settings › Sales rules: Yes = the entered price is the bill amount and GST is worked out
+backwards; No = the entered price is the taxable value and GST is added on the bill. Bills show each money line as
+"Taxable ₹x · GST r% ₹y" and a GST total per rate; the profile's sale line shows its GST rate (stored at sale). Reports ›
+Collections: the old 18% / 12% assumption is gone; each ledger row carries the GST rate of its own line; deposits and
+deposit refunds use the deposit's rate; other refunds the rate of the line they refund. Items › "Tax categories" tab is now a
+read-only "GST rates" tab.

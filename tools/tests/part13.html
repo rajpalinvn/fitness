@@ -60,7 +60,7 @@ load(PG, function () {
       setSel("cMethod", ""); setSel("cType", "Refund out");
       ok("type filter: refunds are minus", qa("[data-entry]").length === 4 && Array.prototype.every.call(qa("[data-entry]"), function (r) { return /^− ₹/.test(r.children[5].innerText.trim()); }));
       setSel("cType", ""); setSel("cBy", "u7");
-      ok("collected by filter", Array.prototype.every.call(qa("[data-entry]"), function (r) { return /Arjun Nair/.test(r.children[6].innerText); }));
+      ok("collected by filter", Array.prototype.every.call(qa("[data-entry]"), function (r) { return /Arjun Nair/.test(r.children[7].innerText); }));
       setSel("cBy", ""); setSel("cType", "Deposit forfeited");
       ok("deposit kept: no cash, plus amount", qa("[data-entry]").length === 2 && /No cash · kept from deposit/.test(text("[data-entries]")));
       setSel("cMethod", "Card");
@@ -72,7 +72,7 @@ load(PG, function () {
       var r = q("[data-entry]");
       ok("columns", /Date & time.*Receipt \/ refund no\..*Person.*Type.*Method & reference.*Amount.*Collected by.*Branch/.test(text("[data-entries] thead").replace(/\n|\t/g, " ")));
       ok("refund no. RF-…", Array.prototype.some.call(qa("[data-entry] td.mono"), function (td) { return /^RF-S(31|65)-\d{4}$/.test(td.innerText.trim()); }));
-      ok("collected by = name + role", /\b(SE|SM|CM|MXM)\b/.test(r.children[6].innerText));
+      ok("collected by = name + role", /\b(SE|SM|CM|MXM)\b/.test(r.children[7].innerText));
       click(r.querySelector("[data-open]"));
       ok("person link opens the profile drawer", q("#profileDrawer") && q("#profileDrawer").classList.contains("open"));
       A().closeProfile && A().closeProfile();
@@ -80,7 +80,7 @@ load(PG, function () {
     });
     step("E: CSV", function () {
       var csv = A().CollectionsCsv(), lines = csv.split("\n");
-      ok("header + one line per entry", lines.length === D().collections.length + 1 && /^Date,Time,Receipt \/ refund no\.,Person,Type,Method,Reference,Amount,GST included,Collected by,Role,Branch,Note$/.test(lines[0]), lines[0]);
+      ok("header + one line per entry", lines.length === D().collections.length + 1 && /^Date,Time,Receipt \/ refund no\.,Person,Type,Method,Reference,Amount,GST rate,GST included,Collected by,Role,Branch,Note$/.test(lines[0]), lines[0]);
       ok("refund amounts are negative in CSV", lines.some(function (l) { return /,Refund out,.*,-\d+/.test(l); }));
       setSel("cMethod", "UPI");
       ok("CSV follows the current filter", A().CollectionsCsv().split("\n").length - 1 === qa("[data-entry]").length);

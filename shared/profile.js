@@ -915,6 +915,13 @@
     return '<span class="badge ' + (st.cls === "amber" ? "badge-warning" : st.cls === "red" ? "badge-danger" : "badge-success") + '">' + esc(st.text) + "</span>";
   }
   var CAT_TXT = { membership: "Membership", pt: "PT", premium: "Premium PT" };
+  // #144: GST rate per sale line = the rate stored at sale, else the package's current rate.
+  function gstKv(line) {
+    var k = App.byId(D.packages, line.packageId), rate = typeof line.gstRate === "number" ? line.gstRate : k && typeof k.gstRate === "number" ? k.gstRate : null;
+    if (rate == null) return "";
+    var g = App.gstSplit(line.finalPrice != null ? line.finalPrice : line.price || 0, rate);
+    return '<dt>GST</dt><dd data-gst-kv>' + rate + "% · " + App.fmtMoney2(g.gst) + ' <span class="cell-sub">taxable ' + App.fmtMoney2(g.base) + "</span></dd>";
+  }
   function pkgCard(p, x) {
     var l = x.line, pt = x.cat === "pt";
     var dates = x.kind === "nextPt" ? "Starts when the current PT finishes" : App.fmtDate(l.start) + " – " + App.fmtDate(l.end);
@@ -987,7 +994,7 @@
       '<dl class="kv kv-wide">' + kv("Package", m.package) + "<dt>Sale type</dt><dd><span class=\"badge badge-info\">" + esc(m.saleType) + "</span></dd>" +
         kv("Start", App.fmtDate(m.start)) + kv("End", App.fmtDate(m.end)) + kv("Price", App.fmtMoney(m.price)) +
         (m.discount ? kv("Discount", App.fmtMoney(m.discount) + " · " + App.empty(m.discountReason)) : "") +
-        kv("Final price", App.fmtMoney(m.finalPrice != null ? m.finalPrice : m.price)) +
+        kv("Final price", App.fmtMoney(m.finalPrice != null ? m.finalPrice : m.price)) + gstKv(m) +
         kv("Sales rep", m.salesRepUserId ? App.userName(m.salesRepUserId) : m.incentive === "No incentive" ? "No incentive (Premium PT membership line)" : "Not set yet") + kv("Client no", p.clientNo) +
         ((m.freeItems || []).length ? "<dt>Free items</dt><dd>" + m.freeItems.map(function (f) {
           var b = f.status === "Issued" ? "badge-success" : f.status === "Pending issue" ? "badge-warning" : "";

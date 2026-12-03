@@ -19,7 +19,7 @@ person (name, mobile, branch) · package line (price) · discount + reason (+ "P
 free items (Free; **Issue now / Later**, default Issue now when in stock, out of stock forced Later = Pending issue; Skipped (already received) as is — #70) ·
 **+ Add item** (search active accessories; qty; price locked from the item master; branch stock shown; out of stock disabled; **Free** switch = complimentary, needs a reason — #71; the picker list scrolls inside its own box (max 220 px) with search, long list seeded in Part 12 — #141) ·
 key fob deposit, "Key fob · Pending", or "Key fob · Complimentary ₹0" (#75) ·
-totals: Package after discount, Accessories (paid), Key fob deposit, **GST included** (each line at its tax category), **Total to pay**.
+totals: Package after discount, Accessories (paid), Key fob deposit, **GST included** (each line at its own GST rate; every money line shows "Taxable ₹x · GST r% ₹y", #144), **Total to pay**.
 Before a package is chosen: "Choose a package to see the bill." Tablet: the bill moves below the steps.
 
 ## 2. Flow
@@ -125,7 +125,7 @@ Rules: Paid now can't be more than the total. **Allocation** (#85, #93): accesso
 **PT sessions** (#83): per-session price = (PT line − its discount) / sessions; unlocked = floor(paid towards the PT line / per-session
 price). Premium PT bill shows "PT sessions unlocked 1 of 12" live (₹10,000 paid on ₹27,000: membership ₹7,200 first, ₹2,800 reaches PT).
 Leads can't buy a PT-only package (needs an active membership), so that dummy case is on an existing client (Kabir Malhotra).
-**GST** (#78): each line at its own tax category; bill shows "GST included ₹1,196.10" and a line per rate
+**GST** (#78, #144): each line at its own GST rate (package / item gstRate; key fob deposit uses the fob item's rate); each line shows taxable value + GST rate + GST; bill shows "GST included ₹1,196.10" and a line per rate
 ("GST 5% ₹1,142.86", "GST 18% ₹53.24"), always 2 decimals.
 
 ### Bill · added items (decision #71)

@@ -33,7 +33,7 @@ load(PK, function () {
       click(q('[data-cat="Add-on"]')); ok("Add-on tab shows Transfer only", rows() === 1 && /Branch transfer/.test(text("#rows")));
       click(q('[data-cat="all"]'));
       ok("future price shown on Monthly", /₹3,300 from/.test(text('#rows tr[data-id="pk4"]')));
-      ok("Monthly current price ₹3,000 + Gym services GST", /₹3,000/.test(text('#rows tr[data-id="pk4"]')) && /Gym services · GST ₹142\.86/.test(text('#rows tr[data-id="pk4"]')), text('#rows tr[data-id="pk4"]'));
+      ok("Monthly current price ₹3,000 + GST 5% (#144)", /₹3,000/.test(text('#rows tr[data-id="pk4"]')) && /GST 5% · ₹142\.86 included/.test(text('#rows tr[data-id="pk4"]')), text('#rows tr[data-id="pk4"]'));
       ok("inactive package shows Inactive", /Inactive/.test(text('#rows tr[data-id="pk15"]')));
       ok("buddy PT tags (#135)", /Buddy/.test(text('#rows tr[data-id="pk12"]')) && /Needs membership/.test(text('#rows tr[data-id="pk12"]')));
       ok("list: no sub-type line (#123); Add-on keeps its kind", !/No sub-type|Regular|One-on-one/.test(text("#rows")) && /Transfer/.test(text('#rows tr[data-id="pk13"]')));
@@ -71,7 +71,7 @@ load(PK, function () {
       ok("trial + 0 = Free trial stays a Lead", /Free trial/.test(text("[data-result]")) && /stays a Lead/.test(text("[data-result]")));
       type("#pkPrice", "1050");
       ok("trial + price = Paid trial", /Paid trial/.test(text("[data-result]")));
-      ok("GST worked out backwards (5%)", /Includes GST ₹50 \(5%\) · base ₹1,000/.test(text("[data-gst]")), text("[data-gst]"));
+      ok("GST worked out backwards (5%)", /Includes GST ₹50 \(5%\) · taxable ₹1,000/.test(text("[data-gst]")), text("[data-gst]"));
       type("#pkName", "Trial Paid 10 Days");
       ok("trial: free items hidden (trials give nothing extra, #93)", !q("#pkgDrawer [data-fi-add]") && /Trials give nothing extra/.test(text("#pkgDrawer")));
       seg("isTrial", "false"); click(q("#pkgDrawer [data-fi-add]"));
@@ -205,15 +205,11 @@ load(PK, function () {
             ok("refund button gone when nothing left", !q('[data-act="refund"][data-id="KF-S65-0102"]'));
             scan("fobs");
           });
-          step("tax categories", function () {
+          step("GST rates (#144)", function () {
             click(q('[data-itab="tax"]'));
-            ok("4 tax categories, Gym services 5%", qa("#panel tbody tr").length === 4 && /Gym services\s*5%/.test(text("#panel")));
-            click(q('#headActions [data-act="tax"]')); type("#txName", "Exempt"); type("#txRate", "0"); click(q("#taxModal [data-save]"));
-            ok("duplicate tax name blocked", /already exists/.test(text("#taxModal")));
-            type("#txName", "Goods 5%"); type("#txRate", "5"); click(q("#taxModal [data-save]"));
-            ok("tax added", D().taxCategories.length === 5);
-            click(q('[data-act="tax"][data-id="tx1"]')); type("#txRate", "18"); click(q("#taxModal [data-save]"));
-            ok("rate change flows to GST split (no hardcoded rate)", W().App.gstSplit(1180, "tx1").gst === 180);
+            ok("4 fixed GST 2.0 slabs 0 / 5 / 18 / 40, no add / edit", qa("#panel tbody tr").length === 4 && ["0", "5", "18", "40"].every(function (r) { return !!q('[data-slab="' + r + '"]'); }) && !q('#headActions [data-act="tax"]'));
+            ok("defaults: services 5%, accessories 18%, fob 0%, 40% unused", /Services/.test(text('[data-slab="5"]')) && /Accessories/.test(text('[data-slab="18"]')) && /Key fob/.test(text('[data-slab="0"]')) && /Nothing by default/.test(text('[data-slab="40"]')));
+            ok("rate comes from the line (no hardcoded rate)", W().App.gstSplit(1180, 18).gst === 180 && W().App.gstSplit(1050, { gstRate: 5 }).gst === 50);
             scan("tax");
           });
           step("stock access (grid)", function () {

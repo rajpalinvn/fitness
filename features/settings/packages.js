@@ -36,12 +36,12 @@
     return t.join(" ") || '<span class="muted">—</span>';
   }
   function row(p) {
-    var info = App.priceInfo(p), split = App.gstSplit(info.price, p.taxCategoryId), tx = App.tax(p.taxCategoryId);
+    var info = App.priceInfo(p), split = App.gstOfEntered(info.price, p.gstRate);
     return '<tr data-id="' + p.id + '"' + (p.active ? "" : ' class="row-muted"') + ">" +
       "<td><strong>" + esc(p.name) + "</strong>" + (p.category === "Add-on" && p.subType ? '<div class="cell-sub">' + esc(p.subType) + "</div>" : "") + "</td>" +
       "<td>" + esc(p.category) + "</td><td>" + esc(lengthText(p)) + "</td>" +
       "<td><strong>" + (info.price ? App.fmtMoney(info.price) : "Free") + "</strong>" + (p.category === "Premium PT" && info.refPrice != null ? '<div class="cell-sub">incl. membership ' + App.fmtMoney(info.refPrice) + " · PT " + App.fmtMoney(info.price - info.refPrice) + "</div>" : "") +
-        '<div class="cell-sub">' + esc(tx ? tx.name + " · GST " + A.money(split.gst) : "No tax category") + "</div>" +
+        '<div class="cell-sub">' + esc("GST " + p.gstRate + "% · " + A.money(split.gst) + (App.pricesIncludeGst() ? " included" : " added on top")) + "</div>" +
         (info.next ? '<div class="cell-sub"><span class="badge badge-warning">' + App.fmtMoney(info.next.price) + " from " + esc(App.fmtDate(info.next.from + "T00:00")) + "</span></div>" : "") + "</td>" +
       '<td><div class="stack">' + tags(p) + "</div></td>" +
       "<td>" + esc(A.branchNames(p.branchIds)) + "</td>" +
@@ -72,7 +72,7 @@
 
   // ---------- form ----------
   function blank(cat) {
-    return { id: null, name: "", category: cat || "Membership", subType: "", isTrial: false, people: 1, days: "", sessions: "", price: "", refPrice: "", taxCategoryId: "tx1",
+    return { id: null, name: "", category: cat || "Membership", subType: "", isTrial: false, people: 1, days: "", sessions: "", price: "", refPrice: "", gstRate: 5,
       priceFrom: App.todayIso(), requiresMembership: cat === "PT", branchIds: D.branches.map(function (b) { return b.id; }), audience: "Both",
       freeItems: [], active: true, soldCount: 0, priceHistory: [] };
   }
@@ -97,8 +97,9 @@
       (parts.length > 1 ? " · " + esc(parts.slice(1).join(" · ")) : "") + extra + "</div>";
   }
   function gstLine() {
-    var pr = Number(F.price) || 0, s = App.gstSplit(pr, F.taxCategoryId);
-    return pr ? "Includes GST " + A.money(s.gst) + " (" + s.rate + "%) · base " + A.money(s.base) : "No GST on a free package.";
+    var pr = Number(F.price) || 0, s = App.gstOfEntered(pr, Number(F.gstRate));
+    return !pr ? "No GST on a free package." : App.pricesIncludeGst() ? "Includes GST " + A.money(s.gst) + " (" + s.rate + "%) · taxable " + A.money(s.base)
+      : "Taxable " + A.money(s.base) + " + GST " + A.money(s.gst) + " (" + s.rate + "%) = bill " + A.money(s.base + s.gst);
   }
   function historyTable() {
     if (!F.id) return "";
@@ -128,7 +129,7 @@
       A.err(errors, "freeItems") + "</div>";
   }
   function formHtml() {
-    var c = F.category, isAdd = c === "Add-on", isPT = c === "PT", prem = c === "Premium PT", taxes = D.taxCategories.filter(function (t) { return t.active || t.id === F.taxCategoryId; });
+    var c = F.category, isAdd = c === "Add-on", isPT = c === "PT", prem = c === "Premium PT";
     return (F.soldCount ? '<div class="callout callout-warn">' + App.icon("key") + "<span><strong>Sold " + F.soldCount + (F.soldCount === 1 ? " time" : " times") +
         ".</strong> Category, trial, people, days and sessions are locked. " + (canEdit() ? '<button type="button" class="link-btn" data-act="copy" data-id="' + F.id + '">Copy as new</button> to change them.' : "") + "</span></div>" : "") +
       (F.copiedFrom ? '<div class="callout">' + App.icon("copy") + "<span>Copy of " + esc(F.copiedFrom) + ". Nothing is saved until you click Save.</span></div>" : "") +
@@ -150,8 +151,8 @@
           '<span class="hint" data-gst>' + esc(gstLine()) + "</span>" + A.err(errors, "price") + "</div>" +
         (prem ? '<div class="field"><label for="pkRef">Reference membership price <span class="req">*</span></label><input class="input input-num' + (errors.refPrice ? " invalid" : "") + '" id="pkRef" type="number" min="0" data-f="refPrice" value="' + esc(F.refPrice) + '"' + dis("") + ">" +
           '<span class="hint">Membership part of the price (incl. GST), 0 or more and less than the price; ₹0 = membership free (still a ₹0 line on the bill: it drives client status and renewal). At sale: Membership line = this (never discounted), PT line = the rest (discount applies here). Part of each price entry.</span>' + A.err(errors, "refPrice") + "</div>" : "") +
-        '<div class="field"><label for="pkTax">GST category <span class="req">*</span></label><select class="input" id="pkTax" data-f="taxCategoryId"' + dis("") + ">" + taxes.map(function (t) {
-          return '<option value="' + t.id + '"' + (t.id === F.taxCategoryId ? " selected" : "") + ">" + esc(t.name) + " · " + t.rate + "%</option>"; }).join("") + "</select></div>" +
+        '<div class="field"><label for="pkTax">GST rate <span class="req">*</span></label><select class="input" id="pkTax" data-f="gstRate"' + dis("") + ">" + App.gstSlabs().map(function (r) {
+          return '<option value="' + r + '"' + (Number(F.gstRate) === r ? " selected" : "") + ">" + r + "%</option>"; }).join("") + "</select><span class=\"hint\">GST 2.0 slabs. Services default 5%.</span></div>" +
         '<div class="field"><label for="pkFrom">Price effective from <span class="req">*</span></label><input class="input' + (errors.priceFrom ? " invalid" : "") + '" id="pkFrom" type="date" data-f="priceFrom" min="' + (F.id ? App.todayIso() : "") + '" value="' + esc(F.priceFrom) + '"' + dis("") + ">" +
           '<span class="hint">' + (F.id ? "A new price applies from this date. Earlier sales keep their price." : "First price of this package.") + "</span>" + A.err(errors, "priceFrom") + "</div>" +
         '<div class="field"><label>Audience <span class="req">*</span></label>' + A.chipSeg("audience", [["New", "New clients"], ["Renewal", "Renewals"], ["Both", "Both"]], F.audience, !canEdit()) +
@@ -214,11 +215,11 @@
     if (Object.keys(errors).length) { renderForm(); var first = dr.body.querySelector(".invalid") || dr.body.querySelector(".error"); if (first) first.scrollIntoView({ block: "center" }); return; }
     var price = Number(F.price), isNew = !F.id, p = isNew ? { id: "pk" + (Date.now() % 100000), soldCount: 0, priceHistory: [] } : App.byId(D.packages, F.id);
     var oldPrice = isNew ? null : App.priceInfo(p).price, changed = [], newEntry = isNew || priceChanged();
-    ["name", "subType", "taxCategoryId", "audience", "requiresMembership", "active"].forEach(function (k) { if (!isNew && String(p[k] || "") !== String(F[k] || "")) changed.push(k); });
+    ["name", "subType", "gstRate", "audience", "requiresMembership", "active"].forEach(function (k) { if (!isNew && String(p[k] || "") !== String(F[k] || "")) changed.push(k); });
     var prem = F.category === "Premium PT", trial = F.category !== "Add-on" && !prem && F.isTrial;
     Object.assign(p, { name: F.name.trim(), category: F.category, subType: F.category === "Add-on" ? (F.subType || null) : (p.subType || null), isTrial: trial,
       people: F.category === "PT" ? Number(F.people) : (p.people || 1), days: F.category === "Add-on" ? null : Number(F.days),
-      sessions: hasSessions(F.category) ? Number(F.sessions) : null, taxCategoryId: F.taxCategoryId, requiresMembership: F.category === "PT" ? (trial ? !!F.requiresMembership : true) : prem || F.category === "Membership" ? false : F.requiresMembership,
+      sessions: hasSessions(F.category) ? Number(F.sessions) : null, gstRate: Number(F.gstRate), requiresMembership: F.category === "PT" ? (trial ? !!F.requiresMembership : true) : prem || F.category === "Membership" ? false : F.requiresMembership,
       branchIds: F.branchIds.slice(), audience: F.audience, active: F.active,
       freeItems: F.category === "Add-on" || trial ? [] : F.freeItems.map(function (f) { return { itemId: f.itemId, qty: Number(f.qty), rule: f.rule }; }) });
     if (newEntry) {
@@ -269,7 +270,7 @@
     if (t.dataset.fiK) { F.freeItems[Number(t.dataset.fiI)][t.dataset.fiK] = t.value; return; }
     var k = t.dataset.f; if (!k) return;
     F[k] = t.type === "checkbox" ? t.checked : t.value;
-    if (k === "price" || k === "taxCategoryId" || k === "refPrice") {
+    if (k === "price" || k === "gstRate" || k === "refPrice") {
       var g = dr.body.querySelector("[data-gst]"); if (g) g.textContent = gstLine();
       var r = dr.body.querySelector("[data-result]"); if (r) r.outerHTML = resultBox();
     }
