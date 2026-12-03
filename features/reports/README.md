@@ -25,6 +25,7 @@ Scope (grid row `reports.collections`, module Reports): CEO **All**, RM **Branch
 | Method | dropdown | No | — | All methods | Cash / UPI / Card / Bank transfer. |
 | Collected by | dropdown | No | — | Anyone | Staff who appear in the scoped entries; hidden for Own scope. |
 | Type | dropdown | No | — | All types | Sale payment, Due collection, Paid trial, Key fob deposit, Accessories, Refund out, Deposit forfeited. |
+| Search | text | No | — | empty | Name, mobile, receipt / refund no. or reference (#143). Branch and Collected by dropdowns are searchable. |
 
 ### Top cards
 | Card | Value | Notes |
@@ -55,6 +56,8 @@ Scope (grid row `reports.collections`, module Reports): CEO **All**, RM **Branch
 | branchId + date | key | Yes | Yes (per branch per day) | — | |
 | byUserId, at | ref, date-time | Yes | — | me, now | CM of the branch only. |
 | note | text | No | — | — | |
+
+Colours (#143): Money in green, Money out red, Net blue (red when below 0); method cards neutral. Summary: Out in red, Net coloured.
 
 Cash drawer row: cash in, cash out (cash refunds), **net cash to hand over**, Day = "Open" (amber) or "Day closed" (green) by name · time · note.
 

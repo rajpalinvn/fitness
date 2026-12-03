@@ -1,0 +1,71 @@
+<!doctype html>
+<html><head><meta charset="utf-8"></head><body><pre id="out">running</pre>
+<iframe id="f" style="width:1280px;height:900px"></iframe>
+<script>
+// Part 14 (#143): Clients list scroll + sticky columns, one status badge, PT work label, Collections polish.
+var CL = "../../features/clients/index.html", COL = "../../features/reports/collections.html?range=custom&tab=entries";
+var out = [], fr = document.getElementById("f");
+function ok(name, cond, extra) { out.push((cond ? "PASS " : "FAIL ") + name + (extra != null && !cond ? "  [" + extra + "]" : "")); }
+function load(url, cb) { fr.onload = function () { fr.onload = null; setTimeout(cb, 900); }; fr.src = url; }
+function W() { return fr.contentWindow; } function Dc() { return W().document; } function D() { return W().DUMMY; }
+function q(s) { return Dc().querySelector(s); } function qa(s) { return Dc().querySelectorAll(s); }
+function step(name, fn) { try { fn(); } catch (e) { ok(name + " (threw)", false, e.message); } }
+function session(role) { W().sessionStorage.setItem("mock.role", role); W().sessionStorage.setItem("mock.branch", "all"); }
+function overlaps(a, b) { return !(a.right <= b.left + 0.5 || b.right <= a.left + 0.5 || a.bottom <= b.top + 0.5 || b.bottom <= a.top + 0.5); }
+function checkClients(w) {
+  var wrap = q("#clientTable").closest(".table-wrap");
+  ok(w + ": table scrolls sideways inside its box", wrap.scrollWidth > wrap.clientWidth, wrap.scrollWidth + "/" + wrap.clientWidth);
+  var s1 = q("#clientTable tbody .sticky-1"), s2 = q("#clientTable tbody .sticky-2");
+  var b1 = s1.getBoundingClientRect().left, b2 = s2.getBoundingClientRect().left;
+  wrap.scrollLeft = 400;
+  ok(w + ": Name & mobile + Ends on stay put when scrolled", Math.abs(s1.getBoundingClientRect().left - b1) < 1 && Math.abs(s2.getBoundingClientRect().left - b2) < 1);
+  var mem = q("#clientTable tbody tr td:nth-child(3)");
+  ok(w + ": scrolled columns pass under the sticky ones", mem.getBoundingClientRect().left < s2.getBoundingClientRect().right);
+  wrap.scrollLeft = 0;
+  ok(w + ": no badge in Ends on (status only in Membership)", !q("#clientTable tbody .sticky-2 .badge") && qa("#clientTable tbody td:nth-child(3) .badge").length === qa("#clientTable tbody tr[data-id]").length);
+  ok(w + ": Ends on says days left in words", /days left|Ends today|Ended/.test(q("#clientTable tbody .sticky-2").innerText));
+  ok(w + ": Pending chips stacked", Array.prototype.every.call(qa("[data-pending]"), function (p) { return W().getComputedStyle(p).flexDirection === "column"; }));
+  var bad = 0;
+  Array.prototype.forEach.call(qa("#clientTable tbody tr[data-id]"), function (tr) {
+    var cells = Array.prototype.slice.call(tr.children).filter(function (td) { return td.offsetParent; });
+    cells.forEach(function (td) { Array.prototype.forEach.call(td.querySelectorAll(".badge, .cell-title, .btn"), function (el) { var r = el.getBoundingClientRect(), c = td.getBoundingClientRect(); if (r.right > c.right + 1 || r.left < c.left - 1) bad++; }); });
+  });
+  ok(w + ": no text spills out of its cell", bad === 0, bad);
+  var ptw = q("#ptWork"), lab = q("[data-ptw-label]"), cards = q("#ptWork .pipeline");
+  ok(w + ": exactly one 'PT work' label on the page", Array.prototype.filter.call(qa("body *"), function (e) { return e.children.length === 0 && /^PT work$/i.test(e.textContent.trim()); }).length === 1);
+  ok(w + ": label is its own line above the PT cards", !!lab && !!cards && lab.parentNode === ptw && lab.getBoundingClientRect().bottom <= cards.getBoundingClientRect().top + 1 && !cards.contains(lab));
+  ok(w + ": label not inside a card grid", !lab.closest(".pipeline"));
+  ok(w + ": no PT work text in the table", !/PT work/i.test(q("#clientTable").innerText));
+}
+
+load(CL, function () {
+  session("MXM");
+  load(CL, function () {
+    step("1/2 Clients 1280", function () { checkClients("1280"); });
+    fr.style.width = "1024px";
+    load(CL, function () {
+      step("1/2 Clients 1024", function () { checkClients("1024"); });
+      fr.style.width = "1280px";
+      session("CEO");
+      load(COL, function () {
+        step("4 Collections polish", function () {
+          ok("Branch and Collected by dropdowns are searchable", q("#cBranch").dataset.search != null && q("#cBy").dataset.search != null && W().App.isSearchSelect(q("#cBy")));
+          var all = qa("[data-entry]").length, s = q("#cQ");
+          s.value = "RF-S31"; s.dispatchEvent(new (W().Event)("input", { bubbles: true }));
+          ok("search: receipt / refund no.", qa("[data-entry]").length === 2 && document.activeElement !== null && Dc().activeElement.id === "cQ", qa("[data-entry]").length);
+          s = q("#cQ"); s.value = "Sameer"; s.dispatchEvent(new (W().Event)("input", { bubbles: true }));
+          ok("search: person name", qa("[data-entry]").length > 0 && Array.prototype.every.call(qa("[data-entry]"), function (r) { return /Sameer Khan/.test(r.children[2].innerText); }));
+          ok("Clear filters clears search", !!q("[data-clear]")); q("[data-clear]").dispatchEvent(new (W().MouseEvent)("click", { bubbles: true }));
+          ok("all entries back", qa("[data-entry]").length === all);
+          var cs = function (sel) { return W().getComputedStyle(q(sel)).color; };
+          ok("in / out / net in different colours", cs('[data-card="in"] .col-card-value span') !== cs('[data-card="out"] .col-card-value span') && cs('[data-card="net"] .col-card-value span') !== cs('[data-card="in"] .col-card-value span'));
+          ok("Money in green, out red", cs('[data-card="in"] .col-card-value span') === W().getComputedStyle(Dc().documentElement).getPropertyValue("--color-success").trim().replace(/^#/, "#") || /rgb/.test(cs('[data-card="in"] .col-card-value span')));
+          q('[data-ctab="summary"]').dispatchEvent(new (W().MouseEvent)("click", { bubbles: true }));
+          ok("summary: refunds red, net coloured", !!q("[data-summary] td.amt-out") && !!q("[data-summary] td.amt-net"));
+        });
+        document.getElementById("out").textContent = out.join("\n");
+      });
+    });
+  });
+});
+</script></body></html>

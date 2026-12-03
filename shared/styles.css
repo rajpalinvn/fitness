@@ -926,7 +926,8 @@ a.soon-card:hover { border-color: var(--color-primary); }
 .ref-field { position: relative; }
 .ref-sugg { top: 100%; left: 0; right: auto; min-width: 100%; margin-top: calc(-1 * var(--space-4)); }
 .mb-2 { margin-bottom: var(--space-2); }
-.pt-work { align-items: center; margin-top: calc(-1 * var(--space-2)); }
+.pt-work { margin-top: calc(-1 * var(--space-2)); }
+.pt-work .pt-work-label { display: block; margin: 0 0 var(--space-2); }
 .pt-work-label { font-size: var(--font-size-xs); font-weight: var(--font-weight-bold); color: var(--color-group-label); text-transform: uppercase; letter-spacing: .05em; margin-right: var(--space-2); }
 .cross-card { padding: var(--space-2) 0; border-top: 1px solid var(--color-border); }
 .pal-cross { padding: var(--space-2); }
@@ -1112,3 +1113,23 @@ tr.dragging { opacity: .5; }
 .amt-in { color: var(--color-success); }
 .amt-out { color: var(--color-danger); }
 @media (max-width: 1279px) { .col-cards { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
+/* #143 Clients list: horizontal scroll; Name & mobile + Ends on sticky on the left; text wraps inside each cell (no overlap). */
+.table.table-scrollx { min-width: 1360px; table-layout: fixed; }
+.table.table-scrollx td { white-space: normal; vertical-align: top; overflow-wrap: break-word; }
+.table.table-scrollx .sticky-1 { width: 210px; min-width: 210px; }
+.table.table-scrollx .sticky-2 { left: 210px; width: 170px; min-width: 170px; box-shadow: 4px 0 6px -4px var(--color-overlay); }
+.table.table-scrollx th:nth-child(3) { width: 190px; } .table.table-scrollx th:nth-child(4) { width: 190px; }
+.table.table-scrollx th:nth-child(5) { width: 150px; } .table.table-scrollx th:nth-child(6) { width: 160px; }
+.table.table-scrollx th:nth-child(7) { width: 150px; } .table.table-scrollx th:nth-child(8) { width: 120px; }
+.table.table-scrollx th:nth-child(9) { width: 190px; }
+.table.table-scrollx .pend-stack { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-1); }
+.table.table-scrollx .badge { white-space: normal; max-width: 100%; line-height: 1.3; }
+.table.table-scrollx.hide-branch .col-branch { display: none; }
+/* #143 Collections colours: in = green, out = red, net = primary (red when negative); method cards neutral. */
+.amt-net { color: var(--color-primary); }
+.col-card.tone-success { background: var(--color-success-soft); }
+.col-card.tone-danger { background: var(--color-danger-soft); }
+.col-card.tone-primary { background: var(--color-primary-soft); }
+.col-card.tone-method { border-left-color: var(--color-neutral); }
+.col-filters .col-q { flex: 1; min-width: 220px; }

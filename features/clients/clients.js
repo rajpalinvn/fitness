@@ -96,10 +96,11 @@
   function renderPtWork(list) {
     var box = $("ptWork"), on = App.can("pt.quote") !== "None";
     box.hidden = !on; if (!on) { box.innerHTML = ""; return; }
-    box.innerHTML = '<span class="pt-work-label">PT work</span>' + App.Assess.CARDS.map(function (c) {
+    // #143: the label is its own line ABOVE the cards. It used to be a grid child of .pipeline, so it took a card slot.
+    box.innerHTML = '<div class="pt-work-label" data-ptw-label>PT work</div><div class="pipeline pt-work-cards">' + App.Assess.CARDS.map(function (c) {
       var n = list.filter(function (p) { return App.Assess.work(p) === c[0]; }).length, sel = S.ptw === c[0];
       return '<button class="pipe-card' + (sel ? " selected" : "") + '" data-ptw="' + c[0] + '" aria-pressed="' + sel + '"><span class="count">' + n + '</span><span class="label">' + c[1] + ' <span class="cell-sub">· ' + c[2] + "</span></span></button>";
-    }).join("");
+    }).join("") + "</div>";
   }
   function renderActiveFilters() {
     var t = [];
@@ -112,7 +113,7 @@
     if (S.to) t.push(["to", "Joined to " + App.fmtIsoDate(S.to)]);
     if (S.pt) t.push(["pt", "Has PT"]);
     if (S.bal) t.push(["bal", "Balance due"]);
-    if (S.ptw) t.push(["ptw", "PT work: " + App.Assess.CARDS.filter(function (c) { return c[0] === S.ptw; })[0][1]]);
+    if (S.ptw) t.push(["ptw", "PT · " + App.Assess.CARDS.filter(function (c) { return c[0] === S.ptw; })[0][1]]);
     $("activeFilters").innerHTML = t.length ? '<span class="muted">Filtered by:</span>' + t.map(function (x) {
       return '<button class="filter-tag" data-clear="' + x[0] + '" aria-label="Remove filter ' + esc(x[1]) + '">' + esc(x[1]) + App.icon("x", "ico-sm") + "</button>";
     }).join("") : "";
@@ -121,9 +122,10 @@
   // ---------- rows ----------
   function endsCell(p) {
     var st = status(p), left = st.left, end = App.lastPackageEnd(p);
-    return '<div class="when">' + esc(App.fmtDate(end)) + "</div>" + (st.key === "ex" ? '<span class="badge">Ex-client · ended ' + (-left) + " days ago</span>" :
-      (st.key === "renewal" ? st.due.map(function (x) { return '<span class="badge badge-warning" data-renew="' + x.what + '">' + esc(x.label) + "</span>"; }).join(" ") :
-      '<span class="badge ' + st.badge + '">' + (left < 0 ? "Expired " + (-left === 1 ? "1 day" : -left + " days") + " ago" : left === 0 ? "Ends today" : left + (left === 1 ? " day" : " days") + " left") + "</span>")) +
+    // #143: plain text here; the status badge shows only in the Membership column.
+    return '<div class="when">' + esc(App.fmtDate(end)) + "</div>" + (st.key === "ex" ? '<div class="cell-sub" data-left>Ended ' + (-left) + " days ago</div>" :
+      (st.key === "renewal" ? st.due.map(function (x) { return '<div class="cell-sub" data-left data-renew="' + x.what + '">' + esc(x.label) + "</div>"; }).join("") :
+      '<div class="cell-sub" data-left>' + (left < 0 ? "Ended " + (-left === 1 ? "1 day" : -left + " days") + " ago" : left === 0 ? "Ends today" : left + (left === 1 ? " day" : " days") + " left") + "</div>")) +
       (p.pt && p.pt.end && p.membership && p.membership.end && p.pt.end !== p.membership.end ? '<div class="cell-sub">Membership ' + esc(App.fmtDate(p.membership.end)) + " · PT " + esc(App.fmtDate(p.pt.end)) + "</div>" : "");
   }
   function ptCell(p) {

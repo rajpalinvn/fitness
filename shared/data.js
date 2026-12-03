@@ -1,5 +1,12 @@
 /* ONE shared dummy data set for every screen. All names/numbers are fake.
    Dates are relative to the day the page is opened, so "overdue" stays overdue. */
+// #143: collect page errors + console.error so tools/tests/console.html can fail on any of them (no UI, no effect on screens).
+(function () {
+  var E = window.__mockErrors = [];
+  window.addEventListener("error", function (e) { E.push((e.message || "error") + (e.error && e.error.stack ? " | " + String(e.error.stack).split(String.fromCharCode(10)).slice(0, 3).join(" ") : "")); });
+  window.addEventListener("unhandledrejection", function (e) { E.push("Unhandled: " + (e.reason && e.reason.message || e.reason)); });
+  var ce = console.error; console.error = function () { E.push("console.error: " + Array.prototype.join.call(arguments, " ")); return ce.apply(console, arguments); };
+})();
 (function () {
   function day(offset, hh, mm) {
     var d = new Date(); d.setDate(d.getDate() + offset);

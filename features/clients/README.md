@@ -46,7 +46,7 @@ There are two levels of status:
 | Column | Shows |
 |---|---|
 | Name & mobile (pinned) | Name, a Meta badge if synced, mobile · client no. |
-| Ends on (pinned, sentence case #124, most prominent) | Last package end ("12 Nov 2026", #86) plus a badge: "N days left" / "Ends today" / the per-package renewal badges / "Expired N days ago" / "Ex-client · ended N days ago". When membership and PT end on different days, a second line shows "Membership 6 Dec 2026 · PT 4 Feb 2027". |
+| Ends on (pinned, sentence case #124, most prominent) | Last package end ("12 Nov 2026", #86) plus plain words (no badge, #143: the status badge is only in the Membership column): "N days left" / "Ends today" / the per-package renewal lines / "Ended N days ago". Name & mobile and Ends on stay sticky while the other columns scroll sideways. When membership and PT end on different days, a second line shows "Membership 6 Dec 2026 · PT 4 Feb 2027". |
 | Membership | Package name. Premium PT clients show "<package> · Membership (included)". |
 | PT | "PT 12 Sessions" + "5 of 12 unlocked · 5 usable now" (#83). On hold: "PT on hold · membership expired · 12 of 12 unlocked". No PT: "—". |
 | Balance due | "₹6,600 by 17 Nov 2026" (with "· PT" for a PT balance), or "—". |

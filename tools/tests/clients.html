@@ -49,7 +49,7 @@ load(TODAY, function () {
       });
       step("cards filter", function () {
         click(q('[data-card="expired"]'));
-        ok("Expired card shows the 1 expired client (p21)", ids().length === 1 && /Expired 5 days ago/.test(text('#rows tr[data-id="p21"]')) && !/Trial ended/.test(text("#rows")));
+        ok("Expired card shows the 1 expired client (p21)", ids().length === 1 && /Ended 5 days ago/.test(text('#rows tr[data-id="p21"] .sticky-2')) && /Expired/.test(text('#rows tr[data-id="p21"] td:nth-child(3) .badge')) && !/Trial ended/.test(text("#rows")));
         click(q('[data-card="expired"]')); ok("click again clears", !q('[data-card].selected') && !rowOf("p22"));
       });
       step("row actions (max 3, switch)", function () {

@@ -123,7 +123,7 @@ load(LEADS, function () {
         ok("status by the last package end", A().clientStatus(person("p21")).key === "expired" && A().clientStatus(person("p39")).key === "ex" && A().clientStatus(person("p22")).key === "ex" && A().clientStatus(person("p40")).key === "active");
         ok("Ex-client card counts 2", /2/.test(text('[data-card="ex"] .count')));
         click(q('[data-card="ex"]'));
-        ok("Ex-client filter: p22 + p39, badge 'Ex-client · ended'", qa("#rows tr[data-id]").length === 2 && !!q('#rows tr[data-id="p39"]') && /Ex-client · ended 45 days ago/.test(text('#rows tr[data-id="p39"]')));
+        ok("Ex-client filter: p22 + p39, Ends on 'Ended 45 days ago' (badge only in Membership)", qa("#rows tr[data-id]").length === 2 && !!q('#rows tr[data-id="p39"]') && /Ended 45 days ago/.test(text('#rows tr[data-id="p39"] .sticky-2')));
         click(q('[data-card="ex"]'));
         ok("PT outlives membership: p40 Active, shows both ends", !!q('#rows tr[data-id="p40"]') && /PT/.test(text('#rows tr[data-id="p40"]')));
         A().openProfile("p39", { state: "normal" });

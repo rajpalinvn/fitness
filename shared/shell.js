@@ -237,7 +237,7 @@
       m.foot.innerHTML = '<button class="btn btn-primary" data-close>Close</button>';
       App.openModal("newsModal");
       App.WhatsNew.markSeen();
-      renderSidebar();
+      render();
     }
   };
 
@@ -325,7 +325,8 @@
     $(".tb-right", app).replaceWith(tmp.firstChild);
   }
 
-  function render() { renderSidebar(); renderTopbar(); }
+  // #143: "mock:data" can fire before the shell is built (a data sweep at load, or a page with no data-shell) -> nothing to draw yet.
+  function render() { if (!app || !$(".sidebar", app)) return; renderSidebar(); renderTopbar(); }
 
   // ---------- Sidebar collapse ----------
   function setCollapsed(c, remember) {
@@ -547,7 +548,7 @@
   // Read notifications older than 90 days are deleted by a nightly job at 02:00 India time (mockup: once on load).
   App.Bell = {
     REFRESH_MS: 60000, KEEP_READ_DAYS: 90,
-    refresh: function () { if (typeof renderTopbar === "function" && !document.querySelector(".dd-menu:not([hidden])")) renderTopbar(); },
+    refresh: function () { if (app && $(".topbar", app) && !document.querySelector(".dd-menu:not([hidden])")) renderTopbar(); },
     purge: function () {
       var cut = Date.now() - App.Bell.KEEP_READ_DAYS * 864e5, n = DUMMY.notifications.length;
       DUMMY.notifications = DUMMY.notifications.filter(function (x) { return x.unread || new Date(x.at).getTime() >= cut; });

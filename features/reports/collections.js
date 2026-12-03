@@ -5,7 +5,7 @@
   var METHODS = ["Cash", "UPI", "Card", "Bank transfer"];
   var TYPES = ["Sale payment", "Due collection", "Paid trial", "Key fob deposit", "Accessories", "Refund out", "Deposit forfeited"];
   var RANGES = [["today", "Today"], ["yesterday", "Yesterday"], ["week", "This week"], ["month", "This month"], ["custom", "Custom"]];
-  var S = { state: "normal", tab: "summary", range: "today", from: "", to: "", branch: "", method: "", by: "", type: "" };
+  var S = { state: "normal", tab: "summary", range: "today", from: "", to: "", branch: "", method: "", by: "", type: "", q: "" };
   function $(id) { return document.getElementById(id); }
   function iso(d) { return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
   function dayOf(at) { return iso(new Date(at)); }
@@ -34,8 +34,14 @@
     return scoped().filter(function (x) {
       var d = dayOf(x.at);
       return d >= sp[0] && d <= sp[1] && (!S.branch || x.branchId === S.branch) && (!S.method || x.method === S.method) &&
-        (!S.by || x.byUserId === S.by) && (!S.type || x.type === S.type);
+        (!S.by || x.byUserId === S.by) && (!S.type || x.type === S.type) && match(x);
     }).sort(function (a, b) { return a.at < b.at ? 1 : -1; });
+  }
+  // #143: free-text search over person name, receipt / refund no. and payment reference.
+  function match(x) {
+    var q = S.q.trim().toLowerCase(); if (!q) return true;
+    var p = App.byId(D.people, x.personId);
+    return [p && p.name, x.no, x.ref, p && p.mobile].some(function (v) { return v && String(v).toLowerCase().replace(/\s/g, "").indexOf(q.replace(/\s/g, "")) > -1; });
   }
   function branches() { var s = scope(), u = me(); return D.branches.filter(function (b) { return s === "All" || (s !== "None" && u && u.branchIds.indexOf(b.id) > -1); }); }
   function staff() { var ids = []; scoped().forEach(function (x) { if (ids.indexOf(x.byUserId) < 0) ids.push(x.byUserId); }); return ids.map(function (id) { return App.byId(D.users, id); }).filter(Boolean).sort(function (a, b) { return a.name < b.name ? -1 : 1; }); }
@@ -55,6 +61,7 @@
   }
   function fmtDate(d) { return App.fmtDay(d + "T12:00:00"); }
 
+  function filtered() { return !!(S.branch || S.method || S.by || S.type || S.q.trim()); }
   // ---------- Filters ----------
   function opt(v, label, cur) { return '<option value="' + esc(v) + '"' + (v === cur ? " selected" : "") + ">" + esc(label) + "</option>"; }
   function renderFilters() {
@@ -63,11 +70,12 @@
       '<div class="chips" role="radiogroup" aria-label="Date range">' + RANGES.map(function (r) {
         return '<button type="button" class="chip' + (S.range === r[0] ? " selected" : "") + '" role="radio" aria-checked="' + (S.range === r[0]) + '" data-range="' + r[0] + '">' + r[1] + "</button>"; }).join("") + "</div>" +
       (S.range === "custom" ? '<label class="sr-only" for="cFrom">From</label><input class="input" type="date" id="cFrom" value="' + esc(S.from || sp[0]) + '" max="' + App.todayIso() + '"><span class="muted">to</span><label class="sr-only" for="cTo">To</label><input class="input" type="date" id="cTo" value="' + esc(S.to || sp[1]) + '" max="' + App.todayIso() + '">' : "") +
-      (br.length > 1 ? '<select class="input" id="cBranch" aria-label="Branch">' + opt("", "All branches", S.branch) + br.map(function (b) { return opt(b.id, b.name, S.branch); }).join("") + "</select>" : "") +
+      (br.length > 1 ? '<select class="input" id="cBranch" data-search aria-label="Branch">' + opt("", "All branches", S.branch) + br.map(function (b) { return opt(b.id, b.name, S.branch); }).join("") + "</select>" : "") +
       '<select class="input" id="cMethod" aria-label="Method">' + opt("", "All methods", S.method) + METHODS.map(function (m) { return opt(m, m, S.method); }).join("") + "</select>" +
-      (scope() !== "Own" ? '<select class="input" id="cBy" aria-label="Collected by">' + opt("", "Anyone", S.by) + staff().map(function (u) { return opt(u.id, u.name + " · " + App.roleShort(u), S.by); }).join("") + "</select>" : "") +
+      (scope() !== "Own" ? '<select class="input" id="cBy" data-search aria-label="Collected by">' + opt("", "Anyone", S.by) + staff().map(function (u) { return opt(u.id, u.name + " · " + App.roleShort(u), S.by); }).join("") + "</select>" : "") +
       '<select class="input" id="cType" aria-label="Type">' + opt("", "All types", S.type) + TYPES.map(function (t) { return opt(t, t, S.type); }).join("") + "</select>" +
-      (S.branch || S.method || S.by || S.type ? '<button class="btn btn-ghost" data-clear>Clear filters</button>' : "") + "</div>";
+      '<label class="sr-only" for="cQ">Search</label><input class="input col-q" type="search" id="cQ" value="' + esc(S.q) + '" placeholder="Name, mobile, receipt or reference" autocomplete="off">' +
+      (filtered() ? '<button class="btn btn-ghost" data-clear>Clear filters</button>' : "") + "</div>";
     Array.prototype.forEach.call($("filters").querySelectorAll("select"), function (s) { App.enhanceSelect(s); });
     Array.prototype.forEach.call($("filters").querySelectorAll('input[type="date"]'), App.enhanceDate);
   }
@@ -76,10 +84,10 @@
   function renderCards(list) {
     var t = totals(list);
     $("cards").innerHTML = '<div class="col-cards" data-cards>' +
-      card("in", "Money in", App.fmtMoney(t.in), "GST included " + money2(t.gst), "success") +
-      card("out", "Money out (refunds)", t.out ? "− " + App.fmtMoney(t.out) : App.fmtMoney(0), "Refunds paid back", "danger") +
-      card("net", "Net", money(t.net), t.kept ? "+ " + App.fmtMoney(t.kept) + " deposits kept (no cash)" : "Money in − money out", "primary") +
-      METHODS.map(function (m) { return card("m-" + m, m, App.fmtMoney(t.m[m]), "In by " + m, ""); }).join("") + "</div>";
+      card("in", "Money in", '<span class="amt-in">' + App.fmtMoney(t.in) + "</span>", "GST included " + money2(t.gst), "success") +
+      card("out", "Money out (refunds)", '<span class="amt-out">' + (t.out ? "− " + App.fmtMoney(t.out) : App.fmtMoney(0)) + "</span>", "Refunds paid back", "danger") +
+      card("net", "Net", '<span class="' + (t.net < 0 ? "amt-out" : "amt-net") + '">' + money(t.net) + "</span>", t.kept ? "+ " + App.fmtMoney(t.kept) + " deposits kept (no cash)" : "Money in − money out", "primary") +
+      METHODS.map(function (m) { return card("m-" + m, m, App.fmtMoney(t.m[m]), "In by " + m, "method"); }).join("") + "</div>";
   }
   function card(k, label, value, sub, tone) {
     return '<div class="col-card' + (tone ? " tone-" + tone : "") + '" data-card="' + esc(k) + '"><div class="col-card-label">' + esc(label) + '</div><div class="col-card-value">' + value + '</div><div class="cell-sub">' + sub + "</div></div>";
@@ -99,7 +107,7 @@
       groups.map(function (g) { var t = totals(g.list);
         return '<tr data-day="' + g.date + '">' + "<td>" + esc(fmtDate(g.date)) + "</td>" + (multi ? "<td>" + esc(App.branchName(g.branchId)) + "</td>" : "") +
           METHODS.map(function (m) { return '<td class="num">' + App.fmtMoney(t.m[m]) + "</td>"; }).join("") +
-          '<td class="num">' + (t.out ? "− " + App.fmtMoney(t.out) : App.fmtMoney(0)) + '</td><td class="num"><strong>' + money(t.net) + "</strong></td></tr>"; }).join("") +
+          '<td class="num' + (t.out ? " amt-out" : "") + '">' + (t.out ? "− " + App.fmtMoney(t.out) : App.fmtMoney(0)) + '</td><td class="num ' + (t.net < 0 ? "amt-out" : "amt-net") + '"><strong>' + money(t.net) + "</strong></td></tr>"; }).join("") +
       '</tbody><tfoot><tr data-total><td><strong>Total</strong></td>' + (multi ? "<td></td>" : "") + METHODS.map(function (m) { return '<td class="num"><strong>' + App.fmtMoney(all.m[m]) + "</strong></td>"; }).join("") +
       '<td class="num"><strong>' + (all.out ? "− " + App.fmtMoney(all.out) : App.fmtMoney(0)) + '</strong></td><td class="num"><strong>' + money(all.net) + "</strong></td></tr></tfoot></table></div>";
   }
@@ -147,9 +155,9 @@
     Array.prototype.forEach.call(document.querySelectorAll("[data-ctab]"), function (b) { var on = b.dataset.ctab === S.tab; b.classList.toggle("active", on); b.setAttribute("aria-selected", on); });
     $("exportBtn").disabled = !list.length;
     if (!list.length) {
-      var any = scoped().length, filtered = S.branch || S.method || S.by || S.type;
-      $("panel").innerHTML = '<div class="state" data-empty>' + icon("collections") + "<h3>" + (!any ? "No collections yet" : filtered ? "No entries match these filters" : "No collections in this period") + "</h3><p>" +
-        (!any ? "Payments and refunds show here as soon as they are saved." : filtered ? "Change or clear the filters." : "Pick another date range.") + "</p>" + (filtered ? '<button class="btn" data-clear>Clear filters</button>' : "") + "</div>";
+      var any = scoped().length, flt = filtered();
+      $("panel").innerHTML = '<div class="state" data-empty>' + icon("collections") + "<h3>" + (!any ? "No collections yet" : flt ? "No entries match these filters" : "No collections in this period") + "</h3><p>" +
+        (!any ? "Payments and refunds show here as soon as they are saved." : flt ? "Change or clear the filters." : "Pick another date range.") + "</p>" + (flt ? '<button class="btn" data-clear>Clear filters</button>' : "") + "</div>";
       return;
     }
     $("panel").innerHTML = S.tab === "cash" ? cash(list) : S.tab === "entries" ? entries(list) : summary(list);
@@ -195,7 +203,7 @@
     var t;
     if ((t = e.target.closest("[data-range]"))) { S.range = t.dataset.range; if (S.range === "custom" && !S.from) { S.from = plus(-6); S.to = App.todayIso(); } render(); return; }
     if ((t = e.target.closest("[data-ctab]"))) { S.tab = t.dataset.ctab; render(); return; }
-    if (e.target.closest("[data-clear]")) { S.branch = S.method = S.by = S.type = ""; render(); return; }
+    if (e.target.closest("[data-clear]")) { S.branch = S.method = S.by = S.type = S.q = ""; render(); return; }
     if ((t = e.target.closest("[data-open]"))) { e.preventDefault(); App.openProfile(t.dataset.open); return; }
     if ((t = e.target.closest("[data-close-day]"))) { closeDay(t.dataset.closeDay); return; }
     if (e.target.closest("[data-export]")) { exportCsv(); return; }
@@ -206,6 +214,11 @@
     if (id === "cBranch") S.branch = e.target.value; else if (id === "cMethod") S.method = e.target.value; else if (id === "cBy") S.by = e.target.value;
     else if (id === "cType") S.type = e.target.value; else if (id === "cFrom") S.from = e.target.value; else if (id === "cTo") S.to = e.target.value; else return;
     render();
+  });
+  document.addEventListener("input", function (e) {
+    if (e.target.id !== "cQ") return;
+    S.q = e.target.value; render();
+    var q = document.getElementById("cQ"); if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
   });
   document.addEventListener("mock:context", function () { S.branch = S.by = ""; render(); });
   document.addEventListener("DOMContentLoaded", function () {

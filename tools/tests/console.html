@@ -1,0 +1,37 @@
+<!doctype html>
+<html><head><meta charset="utf-8"></head><body><pre id="out">running</pre>
+<iframe id="f" style="width:1280px;height:900px"></iframe>
+<script>
+// #143: every page, as several roles, at 1280 and 900: fails on ANY page error or console.error (collected by shared/data.js).
+var ROOT = "../../";
+var PAGES = ["index.html", "features/today/index.html", "features/followups/index.html", "features/leads/index.html", "features/clients/index.html",
+  "features/profile/index.html", "features/reports/collections.html", "features/settings/index.html", "features/settings/branches.html",
+  "features/settings/followups.html", "features/settings/items.html", "features/settings/packages.html", "features/settings/pt-sessions.html",
+  "features/settings/roles.html", "features/settings/sales.html", "features/settings/values.html", "features/trainer-app/index.html",
+  "features/trainer-app/index.html?as=u13", "features/client-app/index.html", "features/client-app/index.html?as=p24", "features/clients/index.html?debug", "tools/tests/early-data.html"];
+var ROLES = ["CEO", "MXM", "Sales Executive", "Club Manager"], WIDTHS = [1280, 900];
+var out = [], fr = document.getElementById("f"), jobs = [];
+ROLES.forEach(function (r) { WIDTHS.forEach(function (w) { PAGES.forEach(function (p) { jobs.push([r, w, p]); }); }); });
+function ok(name, cond, extra) { out.push((cond ? "PASS " : "FAIL ") + name + (extra != null && !cond ? "  [" + extra + "]" : "")); }
+function next(i) {
+  if (i >= jobs.length) { document.getElementById("out").textContent = out.join("\n"); return; }
+  var j = jobs[i];
+  try { sessionStorage.setItem("mock.role", j[0]); sessionStorage.setItem("mock.branch", "all"); } catch (e) {}
+  fr.style.width = j[1] + "px";
+  fr.onload = function () {
+    fr.onload = null;
+    setTimeout(function () {
+      var w = fr.contentWindow, errs = w.__mockErrors ? w.__mockErrors.slice() : ["error collector missing (shared/data.js did not run)"];
+      try { if (w.App && w.App.dataChanged) w.App.dataChanged(); } catch (e) { errs.push("dataChanged: " + e.message); }
+      try { w.dispatchEvent(new w.Event("resize")); } catch (e) {}
+      setTimeout(function () {
+        errs = errs.concat(w.__mockErrors || []).filter(function (x, k, a) { return a.indexOf(x) === k; });
+        ok("no console errors · " + j[2] + " · " + j[0] + " · " + j[1], !errs.length, errs.join(" || "));
+        next(i + 1);
+      }, 150);
+    }, 700);
+  };
+  fr.src = ROOT + j[2];
+}
+next(0);
+</script></body></html>

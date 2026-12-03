@@ -1030,3 +1030,13 @@ Cards: Money in (GST included under it), Money out (refunds), Net, one per metho
 more than one), Cash drawer (per branch per day: cash in, cash refunds, net to hand over; CM "Close day" with note), All
 entries. Export CSV of the current filter. A deposit kept (forfeited) moves no money: shown as "+ deposits kept (no cash)"
 under Net and not in Money in. Screens only: a seeded ledger (D.collections) for a week across Sec 31 + Sec 65.
+
+143. Part 14 fixes. (1) Clients list scrolls sideways inside its box again; Name & mobile and Ends on stay sticky on the left;
+cells wrap inside fixed column widths (no overlap); Pending chips stay stacked. The status badge shows only in the Membership
+column; Ends on shows the date + plain words ("324 days left", "Ended 5 days ago", renewal lines). (2) "PT work" is one label
+on its own line above the PT cards (it was a child of the 6-column card grid, so it took a card slot); the active-filter chip
+now reads "PT · <card>". (3) Shell: a data change before the shell is built ("mock:data" at load, or pages without the shell)
+no longer calls renderSidebar (was: "reading 'classList'"). Settings › Packages no longer errors for roles without access.
+New test suite "console" opens every page as 4 roles at 1280 / 900 and fails on any page error or console.error.
+(4) Collections: searchable Branch / Collected by dropdowns, a search box (name, mobile, receipt / refund no., reference),
+colours: money in green, money out red, net blue (red when negative), method cards neutral.

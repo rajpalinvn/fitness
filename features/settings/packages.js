@@ -278,7 +278,7 @@
   document.addEventListener("change", onField);
 
   document.addEventListener("DOMContentLoaded", function () {
-    var fb = document.getElementById("fBranch");
+    var fb = document.getElementById("fBranch"); if (!fb) return;   // #143: no-access roles get a page without the filters
     fb.innerHTML = '<option value="">All branches</option>' + D.branches.map(function (b) { return '<option value="' + b.id + '">' + esc(b.name) + "</option>"; }).join("");
     App.enhanceSelect(fb); App.enhanceSelect(document.getElementById("fStatus"));
     document.getElementById("fSearch").addEventListener("input", function () { S.q = this.value; render(); });
