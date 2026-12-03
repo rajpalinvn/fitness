@@ -424,7 +424,7 @@
       '<input class="input" id="cvPkgQ" type="search" data-k="pkgQ" autocomplete="off" placeholder="Search packages by name…" value="' + esc(C.pkgQ) + '"></div>' +
       '<div data-pkglist>' + pkgList(p) + "</div>" + err("pkg");
     if (qs.length) html += '<div class="acc open" data-quotes><div class="acc-head"><span class="acc-title">PT quotes</span><span class="badge">' + qs.length + '</span></div><div class="pkg-grid acc-body">' + qs.map(quoteCard).join("") + "</div></div>";
-    else if (App.can("sales.sellPTDirect") !== true) html += '<p class="hint" data-no-quotes>PT / Premium PT: ask the CM / MXM for a PT quote ("Request PT quote" on the profile); you then bill it here.</p>';
+    else if (App.can("sales.sellPTDirect") !== true) html += '<p class="hint" data-no-quotes>PT / Premium PT: send "PT interest" from the profile; the MXM books a PT trial and sends the quote, then you bill it here.</p>';
     html += '<p class="hint">Trials are booked with "Book trial", never here. Membership and Premium PT only.</p>';
     if (k && k.people === 2) html += '<p class="hint">Converts this person only. Adding the partner comes later.</p>';
     html += "</section>";
