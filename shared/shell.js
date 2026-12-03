@@ -77,6 +77,8 @@
     alert: '<path d="M12 3l9 16H3z"/><path d="M12 10v4M12 17h.01"/>',
     lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
     shield: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>',
+    collections: '<rect x="2" y="6" width="20" height="13" rx="2"/><circle cx="12" cy="12.5" r="2.5"/><path d="M6 10v5M18 10v5"/>',
+    download: '<path d="M12 4v12M7 11l5 5 5-5M4 20h16"/>',
     history: '<path d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5"/><path d="M12 7v5l3 2"/>'
   };
   App.icon = function (name, cls) {
@@ -165,7 +167,10 @@
       { key: "tasks", label: "Tasks", path: "features/tasks/index.html", badge: "openTasks" }] },
     { label: "CRM", items: [
       { key: "leads", label: "Leads", path: "features/leads/index.html" },
-      { key: "clients", label: "Clients", path: "features/clients/index.html" }] }
+      { key: "clients", label: "Clients", path: "features/clients/index.html" }] },
+    // #142: Reports group, shown only when a report's grid row is not None.
+    { label: "Reports", perm: "reports.collections", items: [
+      { key: "collections", label: "Collections", path: "features/reports/collections.html", perm: "reports.collections" }] }
   ];
   var SETTINGS = { key: "settings", label: "Settings", path: "features/settings/index.html" };
   var BADGE = {
@@ -173,7 +178,7 @@
     dueToday: { cls: "amber", say: "follow-ups due today" },
     openTasks: { cls: "neutral", say: "open tasks" }
   };
-  App.built = ["today", "leads", "clients", "settings"]; // screens that exist; others show a toast instead of a broken link
+  App.built = ["today", "leads", "clients", "settings", "collections"]; // screens that exist; others show a toast instead of a broken link
 
   var app, root, active, isTablet = window.matchMedia("(max-width: 1024px)");
 
@@ -195,7 +200,7 @@
     $(".sidebar", app).innerHTML =
       '<div class="sb-brand"><div class="sb-logo" aria-hidden="true">FL</div><div class="sb-text">' +
         '<div class="sb-name">Fitness Labs</div><div class="sb-branch">' + esc(App.branchName(App.state.branchId)) + "</div></div></div>" +
-      '<nav class="sb-nav" aria-label="Main">' + GROUPS.map(function (g) {
+      '<nav class="sb-nav" aria-label="Main">' + GROUPS.filter(function (g) { var s = g.perm && App.can(g.perm); return !g.perm || (s && s !== "None"); }).map(function (g) {
         return '<div class="sb-group"><div class="sb-group-label">' + g.label + "</div>" +
           g.items.map(function (n) { return navItem(n, counts); }).join("") + "</div>";
       }).join("") + "</nav>" +

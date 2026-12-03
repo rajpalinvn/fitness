@@ -1021,3 +1021,12 @@ make an added accessory Free or a key fob "Free (no deposit)" with a reason (unc
 the sale shows in Today › "Complimentary to acknowledge" for the Club Manager / Regional Manager of the branch, like a flagged
 payment. Acknowledge = optional note; the row leaves Today; timeline + event ComplimentaryAcknowledged. Worth = item selling
 price × qty, or the fob deposit. (3) Plans tab keeps the compact two-column package cards (#138 / #139); the app follows them.
+
+142. Part 13: Reports › Collections (new "Reports" menu). Grid row reports.collections (scope): CEO All, RM Branch (own
+region), CM Branch, SE Own (only what they collected); others None (no menu). Filters: date range (default Today; Today /
+Yesterday / This week (Mon start) / This month / Custom), branch (by scope), method (Cash / UPI / Card / Bank transfer),
+collected by, type (Sale payment, Due collection, Paid trial, Key fob deposit, Accessories, Refund out, Deposit forfeited).
+Cards: Money in (GST included under it), Money out (refunds), Net, one per method. Tabs: Summary (per day, per branch when
+more than one), Cash drawer (per branch per day: cash in, cash refunds, net to hand over; CM "Close day" with note), All
+entries. Export CSV of the current filter. A deposit kept (forfeited) moves no money: shown as "+ deposits kept (no cash)"
+under Net and not in Money in. Screens only: a seeded ledger (D.collections) for a week across Sec 31 + Sec 65.

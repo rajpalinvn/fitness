@@ -148,6 +148,8 @@
     { key: "sales.rep",             module: "Sales",    label: "Can be sales rep",                                      type: "tick",   defaults: { SE: true, SM: true, CM: true, RM: true, CEO: true } },
     { key: "sales.sellCrossBranch", module: "Sales",    label: "\"Sell here\" on another branch's lead (needs the cross-branch follow-up row)", type: "tick", defaults: { SE: true, SM: true, CM: true, RM: true, CEO: true }, requires: "leads.crossBranchFollowUp" },
     { key: "sales.backDate",        module: "Sales",    label: "Back-date a sale start (current month only)",     type: "tick",   defaults: {} },
+    // #142: Reports › Collections. Own = only what I collected; Branch = my branches (RM: own region); All = every branch.
+    { key: "reports.collections",   module: "Reports",  label: "Collections report (money in / out, cash drawer)",  type: "scope",  defaults: { SE: "Own", CM: "Branch", RM: "Branch", CEO: "All" } },
     { key: "payments.refund",       module: "Payments", label: "Refund / cancel a payment (no screen yet)",       type: "tick",   defaults: {} },
     { key: "clients.view",          module: "Clients",  label: "View clients",                                          type: "scope",  defaults: { SE: "Branch", SM: "Branch", CM: "Branch", RM: "Branch", MXM: "Branch", CEO: "All" } },
     // #126: edit client Details + add / log client follow-ups. FF ID is NOT here (clients.issueItems, only while empty).
@@ -1101,6 +1103,69 @@
     D.clientNotices = [
       { id: "cn1", personId: "p24", kind: "reminder", text: "Reminder: PT with Sanjay in 2 hours", at: day(0, 16), unread: true },
       { id: "cn2", personId: "p24", kind: "done", text: "Session 3 of 24 done", at: day(-10, 18, 46), unread: false }
+    ];
+  })(window.DUMMY);
+  // ---------- #142 Part 13 seed: collections ledger (a week, Sec 31 + Sec 65) + cash drawer day closes ----------
+  // In the real app every receipt / refund writes one ledger row. amount: + money in, − money out. noCash: deposit kept (no money moves).
+  (function (D) {
+    function at(o, h, m) { var d = new Date(); d.setDate(d.getDate() + o); d.setHours(h, m || 0, 0, 0); return d.toISOString(); }
+    function dd(o) { var d = new Date(); d.setDate(d.getDate() + o); return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
+    var GST = { "Sale payment": 18, "Due collection": 18, "Paid trial": 18, "Accessories": 12, "Key fob deposit": 0, "Refund out": 0, "Deposit forfeited": 0 };
+    var seq = { b1: 900, b2: 400 }, rseq = { b1: 10, b2: 4 }, pre = { b1: "S31", b2: "S65" };
+    // [day, hour, min, branch, person, type, method, ref, amount, by]
+    var rows = [
+      [-6, 10, 5, "b1", "p7",  "Sale payment",    "UPI",           "UPI-41500101", 8000,  "u6"],
+      [-6, 12, 40, "b1", "p12", "Due collection",  "Cash",          "",             3000,  "u5"],
+      [-6, 18, 10, "b2", "p13", "Sale payment",    "Card",          "4821",         14000, "u7"],
+      [-6, 19, 0,  "b2", "p20", "Accessories",     "Cash",          "",             749,   "u7"],
+      [-5, 9, 30,  "b1", "p18", "Paid trial",      "UPI",           "UPI-41500102", 999,   "u6"],
+      [-5, 11, 15, "b1", "p39", "Key fob deposit", "Cash",          "",             1200,  "u6"],
+      [-5, 17, 45, "b2", "p64", "Due collection",  "Bank transfer", "UTR-88120011", 6000,  "u18"],
+      [-5, 18, 20, "b2", "p65", "Refund out",      "Cash",          "",             -600,  "u18", "Key fob returned · strap damaged"],
+      [-4, 10, 0,  "b1", "p19", "Sale payment",    "Card",          "7310",         21600, "u4"],
+      [-4, 16, 30, "b1", "p22", "Accessories",     "UPI",           "UPI-41500103", 1099,  "u6"],
+      [-4, 19, 5,  "b2", "p13", "Paid trial",      "Cash",          "",             1499,  "u14"],
+      [-3, 9, 50,  "b1", "p40", "Refund out",      "UPI",           "UPI-41500104", -1200, "u4", "Key fob returned · full deposit"],
+      [-3, 11, 10, "b1", "p51", "Deposit forfeited", "",            "",             1200,  "u4", "Key fob KF-S31-0009 lost"],
+      [-3, 18, 0,  "b2", "p20", "Sale payment",    "UPI",           "UPI-52200105", 8000,  "u7"],
+      [-3, 18, 40, "b2", "p64", "Key fob deposit", "Card",          "1194",         1200,  "u7"],
+      [-2, 10, 20, "b1", "p7",  "Due collection",  "Cash",          "",             4500,  "u6"],
+      [-2, 12, 0,  "b1", "p12", "Sale payment",    "Bank transfer", "UTR-77120021", 24000, "u5"],
+      [-2, 17, 10, "b2", "p65", "Accessories",     "Card",          "3307",         549,   "u7"],
+      [-2, 19, 30, "b2", "p13", "Refund out",      "Bank transfer", "UTR-88120022", -2000, "u18", "Paid trial refund · medical"],
+      [-1, 9, 15,  "b1", "p18", "Sale payment",    "Cash",          "",             3000,  "u6"],
+      [-1, 11, 45, "b1", "p39", "Paid trial",      "Card",          "6650",         1499,  "u5"],
+      [-1, 16, 0,  "b1", "p19", "Accessories",     "Cash",          "",             499,   "u6"],
+      [-1, 18, 25, "b2", "p20", "Due collection",  "UPI",           "UPI-52200106", 5000,  "u7"],
+      [-1, 19, 10, "b2", "p64", "Deposit forfeited", "",            "",             1200,  "u18", "Key fob not returned in 30 days"],
+      [0, 7, 30,   "b1", "p22", "Sale payment",    "UPI",           "UPI-41500107", 8000,  "u6"],
+      [0, 8, 15,   "b1", "p51", "Due collection",  "Cash",          "",             2500,  "u6"],
+      [0, 8, 40,   "b1", "p40", "Accessories",     "Cash",          "",             249,   "u5"],
+      [0, 9, 0,    "b1", "p12", "Refund out",      "Cash",          "",             -500,  "u4", "Double charge on accessories"],
+      [0, 7, 45,   "b2", "p13", "Sale payment",    "Card",          "9021",         14000, "u7"],
+      [0, 8, 50,   "b2", "p65", "Key fob deposit", "Cash",          "",             1200,  "u7"],
+      [0, 9, 10,   "b2", "p20", "Paid trial",      "UPI",           "UPI-52200108", 999,   "u14"]
+    ];
+    D.collections = rows.map(function (r, i) {
+      var out = r[8] < 0, b = r[3];
+      var no = out ? "RF-" + pre[b] + "-" + ("000" + (++rseq[b])).slice(-4) : r[5] === "Deposit forfeited" ? "DK-" + pre[b] + "-" + ("000" + (i + 1)).slice(-4) : pre[b] + "-" + ("000000" + (++seq[b])).slice(-6);
+      var g = GST[r[5]];
+      return { id: "col" + (i + 1), no: no, at: at(r[0], r[1], r[2]), branchId: b, personId: r[4], type: r[5], method: r[6] || null, ref: r[6] === "Cash" ? no : (r[7] || null),
+        amount: r[8], gst: g ? Math.round(r[8] * g / (100 + g) * 100) / 100 : 0, byUserId: r[9], note: r[10] || null, noCash: r[5] === "Deposit forfeited" };
+    });
+    // Cash drawer: a CM closes a branch day with an optional note. Today is open; one past day (Sec 65, yesterday) left open on purpose.
+    D.cashDays = [
+      { branchId: "b1", date: dd(-6), byUserId: "u4", at: at(-6, 21, 5), note: "All counted" },
+      { branchId: "b1", date: dd(-5), byUserId: "u4", at: at(-5, 21, 0), note: null },
+      { branchId: "b1", date: dd(-4), byUserId: "u4", at: at(-4, 21, 10), note: "₹100 short, found next morning" },
+      { branchId: "b1", date: dd(-3), byUserId: "u4", at: at(-3, 21, 0), note: null },
+      { branchId: "b1", date: dd(-2), byUserId: "u4", at: at(-2, 21, 0), note: null },
+      { branchId: "b1", date: dd(-1), byUserId: "u4", at: at(-1, 21, 15), note: "Handed to bank pickup" },
+      { branchId: "b2", date: dd(-6), byUserId: "u18", at: at(-6, 21, 30), note: null },
+      { branchId: "b2", date: dd(-5), byUserId: "u18", at: at(-5, 21, 0), note: null },
+      { branchId: "b2", date: dd(-4), byUserId: "u18", at: at(-4, 21, 0), note: null },
+      { branchId: "b2", date: dd(-3), byUserId: "u18", at: at(-3, 21, 0), note: null },
+      { branchId: "b2", date: dd(-2), byUserId: "u18", at: at(-2, 21, 0), note: null }
     ];
   })(window.DUMMY);
   packages.forEach(function (p) { p.tenantId = "t1"; });
