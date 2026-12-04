@@ -54,13 +54,18 @@ Scope (grid row `reports.collections`, module Reports): CEO **All**, RM **Branch
 ### Cash drawer day (`D.cashDays`)
 | Field | Type | Required | Unique | Default | Notes |
 |---|---|---|---|---|---|
+| opening | money | Yes | — | previous closed day's counted, else branch float (₹2,000) | |
+| cashIn / cashOut / expected | money | Yes | — | from the ledger | expected = opening + in − out |
+| counted | money | Yes | — | — | Typed at Close day. |
+| diff | money | — | — | counted − expected | |
+| reason | text | when diff ≠ 0 | — | — | "A reason is needed when the count doesn't match." |
 | branchId + date | key | Yes | Yes (per branch per day) | — | |
 | byUserId, at | ref, date-time | Yes | — | me, now | CM of the branch only. |
 | note | text | No | — | — | |
 
 Colours (#143): Money in green, Money out red, Net blue (red when below 0); method cards neutral. Summary: Out in red, Net coloured.
 
-Cash drawer row: cash in, cash out (cash refunds), **net cash to hand over**, Day = "Open" (amber) or "Day closed" (green) by name · time · note.
+Cash drawer (#146): per branch per day Opening · Cash in · Cash out · Expected · Counted · Difference · Day ("Open" + Close day, or "Closed · locked" by Name ROLE · time · reason · note). Grid rows reports.cashView (CEO All, RM / CM Branch) and reports.cashClose (CEO All, CM Branch). Days close in order. Finance: Collections All, no cash drawer by default.
 
 ### CSV columns
 Date, Time, Receipt / refund no., Person, Type, Method, Reference, Amount (− for refunds), GST rate, GST included, Collected by, Role, Branch, Note.

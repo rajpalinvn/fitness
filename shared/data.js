@@ -156,7 +156,10 @@
     { key: "sales.sellCrossBranch", module: "Sales",    label: "\"Sell here\" on another branch's lead (needs the cross-branch follow-up row)", type: "tick", defaults: { SE: true, SM: true, CM: true, RM: true, CEO: true }, requires: "leads.crossBranchFollowUp" },
     { key: "sales.backDate",        module: "Sales",    label: "Back-date a sale start (current month only)",     type: "tick",   defaults: {} },
     // #142: Reports › Collections. Own = only what I collected; Branch = my branches (RM: own region); All = every branch.
-    { key: "reports.collections",   module: "Reports",  label: "Collections report (money in / out, cash drawer)",  type: "scope",  defaults: { SE: "Own", CM: "Branch", RM: "Branch", CEO: "All" } },
+    { key: "reports.collections",   module: "Reports",  label: "Collections report (money in / out)",                type: "scope",  defaults: { SE: "Own", CM: "Branch", RM: "Branch", CEO: "All", FIN: "All" } },
+    // #146: Cash drawer tab (view) and Close day (count + lock). RM views own region.
+    { key: "reports.cashView",      module: "Reports",  label: "View cash drawer",                                    type: "scope",  defaults: { CM: "Branch", RM: "Branch", CEO: "All" } },
+    { key: "reports.cashClose",     module: "Reports",  label: "Close day (count cash, lock the day)",                type: "scope",  defaults: { CM: "Branch", CEO: "All" } },
     { key: "payments.refund",       module: "Payments", label: "Refund / cancel a payment (no screen yet)",       type: "tick",   defaults: {} },
     { key: "clients.view",          module: "Clients",  label: "View clients",                                          type: "scope",  defaults: { SE: "Branch", SM: "Branch", CM: "Branch", RM: "Branch", MXM: "Branch", CEO: "All" } },
     // #126: edit client Details + add / log client follow-ups. FF ID is NOT here (clients.issueItems, only while empty).
@@ -767,8 +770,8 @@
 
   // ---------- Masters (decisions #49–#56) ----------
   // GST 2.0 (#144): fixed slabs. Every package and item has its own gstRate (one of these). No other rates in logic.
-  // Defaults: services (membership, PT, paid trial, add-ons) 5%; accessories 18%; key fob deposit 0% (to confirm with the CA, editable);
-  // 40% is in the list but used by nothing by default.
+  // Defaults: services (membership, PT, paid trial, add-ons) 5%; accessories 18%; key fob deposit 18% (#145, was 0% until 1 Dec 2026);
+  // 40% is in the list but used by nothing by default. Each package / item keeps a gstHistory (rate, from, who, when); gstRate = the rate valid today.
   var gstSlabs = [0, 5, 18, 40];
   var membershipSubTypes = ["Regular", "Student", "Corporate"];   // admin list ("Premium" removed, decision #92)
   var ptSubTypes = ["One-on-one", "Group"];                                     // admin list
@@ -777,7 +780,7 @@
   // ONE item list: accessories, free items and the key fob (decision #53).
   // sellingPrice is incl. GST and admin-only. Key fob sellingPrice = refundable deposit.
   var items = [
-    { id: "it1", name: "Key fob",        kind: "Key fob",   costPrice: 150, sellingPrice: 1200, gstRate: 0, active: true },
+    { id: "it1", name: "Key fob",        kind: "Key fob",   costPrice: 150, sellingPrice: 1200, gstRate: 18, active: true },
     { id: "it2", name: "T-shirt",        kind: "Accessory", costPrice: 220, sellingPrice: 599,  gstRate: 18, active: true },
     { id: "it3", name: "Shaker bottle",  kind: "Accessory", costPrice: 120, sellingPrice: 349,  gstRate: 18, active: true },
     { id: "it4", name: "Gym towel",      kind: "Accessory", costPrice: 90,  sellingPrice: 249,  gstRate: 18, active: true },
@@ -1073,7 +1076,7 @@
     D.ptQuotes.push({ id: "q60", personId: "p66", packageId: "pk9", package: "PT 12 Sessions", trainerUserId: "u13", price: 12000, refPrice: 0, discount: 0, discountReason: null, discountReasonOther: null,
       validTill: dd(1), note: "Sports conditioning", status: "Open", createdByUserId: "u9", createdAt: day(-6, 9), requestId: null, usedAt: null, usedByUserId: null });
     // L. PT session policy: ONE for all branches, VERSIONED. A booking stores only the version number.
-    var base = { whoCanBook: "Client and trainer", freeCancelHours: 6, graceMinutes: 15, noShowUses: true, noShowPays: true, trainerMissPays: false, disputeHours: 24, reminderHours: 2, pinLength: 4,
+    var base = { whoCanBook: "Client and trainer", freeCancelHours: 6, graceMinutes: 15, noShowUses: true, disputeHours: 24, pinLockAfter: 5, reminderHours: 2, pinLength: 4,
       channels: { popup: true, whatsapp: false, sms: false, email: false } };
     D.ptPolicyVersions = [
       { v: 1, at: day(-60, 11), byUserId: "u2", changes: "First version", values: base },
@@ -1100,7 +1103,9 @@
       S("ps12", "p24", "u13", 2, "18:00", "Requested", { requestedBy: "client", createdAt: day(0, 9) }),
       S("ps13", "p50", "u13", s2.o, s2.t, "Booked", { pin: "9035", acceptedAt: day(-1, 10), requestedBy: "trainer" }),
       S("ps14", "p50", "u13", -2, "07:00", "Done", { doneAt: day(-2, 7, 55), pin: "1288" }),
-      S("ps15", "p50", "u13", s4.o, s4.t, "Booked", { pin: "6402", acceptedAt: day(0, 8), bookedByUserId: "u9", requestedBy: "mxm" })   // MXM backup booking
+      S("ps15", "p50", "u13", s4.o, s4.t, "Booked", { pin: "6402", acceptedAt: day(0, 8), bookedByUserId: "u9", requestedBy: "mxm" }),   // MXM backup booking
+      // #145 EDGE: wrong PIN 5 times -> PIN locked, waiting for the MXM (Today › PT session issues).
+      S("ps16", "p50", "u13", soon(1).o, soon(1).t, "Booked", { pin: "7731", acceptedAt: day(0, 7), pinFails: 5, pinLocked: { at: day(0, 9) } })
     ];
     // Key fobs of the Part 11 clients are in stock records as Assigned.
     ["p60", "p61", "p62", "p63", "p66", "p68", "p69", "p64", "p65"].forEach(function (id) { var p = P(id); if (p && p.keyFob) D.keyFobs.push({ no: p.keyFob, branchId: p.branchId, status: "Assigned", personId: p.id, deposit: null, history: [] }); });
@@ -1109,16 +1114,31 @@
       { id: "cn2", personId: "p24", kind: "done", text: "Session 3 of 24 done", at: day(-10, 18, 46), unread: false }
     ];
   })(window.DUMMY);
+  // ---------- #145 GST rate history: every package / item starts at its rate from 22 Sep 2025 (GST 2.0).
+  // Key fob deposit 0% -> 18% from 1 Dec 2026 (CEO). Protein bar 18% -> 5% from 1 Jan 2027 (a FUTURE change, shown as "from 1 Jan 2027").
+  (function (D) {
+    function at(o, h) { var d = new Date(); d.setDate(d.getDate() + o); d.setHours(h, 0, 0, 0); return d.toISOString(); }
+    var START = "2025-09-22";
+    D.packages.concat(D.items).forEach(function (x) { x.gstHistory = [{ rate: x.gstRate, from: START, byUserId: "u2", at: "2025-09-20T10:00:00.000Z", prev: null }]; });
+    var fob = D.items.filter(function (i) { return i.kind === "Key fob"; })[0];
+    fob.gstHistory = [{ rate: 0, from: START, byUserId: "u2", at: "2025-09-20T10:00:00.000Z", prev: null },
+      { rate: 18, from: "2026-12-01", byUserId: "u2", at: "2026-11-28T11:30:00.000Z", prev: 0, note: "Deposit GST 18% (CA decision, #145)" }];
+    var bar = D.items.filter(function (i) { return i.id === "it14"; })[0];
+    bar.gstHistory.push({ rate: 5, from: "2027-01-01", byUserId: "u2", at: at(-1, 15), prev: 18 });
+  })(window.DUMMY);
+
   // ---------- #142 Part 13 seed: collections ledger (a week, Sec 31 + Sec 65) + cash drawer day closes ----------
   // In the real app every receipt / refund writes one ledger row. amount: + money in, − money out. noCash: deposit kept (no money moves).
   (function (D) {
     function at(o, h, m) { var d = new Date(); d.setDate(d.getDate() + o); d.setHours(h, m || 0, 0, 0); return d.toISOString(); }
     function dd(o) { var d = new Date(); d.setDate(d.getDate() + o); return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
     // #144: GST comes from each line's own rate (package / item gstRate). Deposits and deposit refunds use the key fob item's rate.
-    function rateOf(kind) {
-      if (kind === "deposit") return D.items.filter(function (i) { return i.kind === "Key fob"; })[0].gstRate;
-      if (kind === "accessory") return D.items.filter(function (i) { return i.kind === "Accessory"; })[0].gstRate;
-      return D.packages.filter(function (k) { return k.category === "Membership"; })[0].gstRate;   // service lines
+    // #145: the rate valid ON THE ENTRY'S DATE (rate history), so old entries keep their rate.
+    function rateOn(x, date) { var r = x.gstRate; (x.gstHistory || []).slice().sort(function (a, b) { return a.from < b.from ? -1 : 1; }).forEach(function (h) { if (h.from <= date) r = h.rate; }); return r; }
+    function rateOf(kind, date) {
+      if (kind === "deposit") return rateOn(D.items.filter(function (i) { return i.kind === "Key fob"; })[0], date);
+      if (kind === "accessory") return rateOn(D.items.filter(function (i) { return i.kind === "Accessory"; })[0], date);
+      return rateOn(D.packages.filter(function (k) { return k.category === "Membership"; })[0], date);   // service lines
     }
     var LINE = { "Sale payment": "service", "Due collection": "service", "Paid trial": "service", "Accessories": "accessory", "Key fob deposit": "deposit", "Deposit forfeited": "deposit" };
     var seq = { b1: 900, b2: 400 }, rseq = { b1: 10, b2: 4 }, pre = { b1: "S31", b2: "S65" };
@@ -1159,15 +1179,17 @@
     D.collections = rows.map(function (r, i) {
       var out = r[8] < 0, b = r[3];
       var no = out ? "RF-" + pre[b] + "-" + ("000" + (++rseq[b])).slice(-4) : r[5] === "Deposit forfeited" ? "DK-" + pre[b] + "-" + ("000" + (i + 1)).slice(-4) : pre[b] + "-" + ("000000" + (++seq[b])).slice(-6);
-      var g = rateOf(r[11] || LINE[r[5]]);   // refunds carry the kind of line they refund
+      var g = rateOf(r[11] || LINE[r[5]], dd(r[0]));   // refunds carry the kind of line they refund
       return { id: "col" + (i + 1), no: no, at: at(r[0], r[1], r[2]), branchId: b, personId: r[4], type: r[5], method: r[6] || null, ref: r[6] === "Cash" ? no : (r[7] || null),
         amount: r[8], gstRate: g, gst: g ? Math.round(r[8] * g / (100 + g) * 100) / 100 : 0, byUserId: r[9], note: r[10] || null, noCash: r[5] === "Deposit forfeited" };
     });
     // Cash drawer: a CM closes a branch day with an optional note. Today is open; one past day (Sec 65, yesterday) left open on purpose.
+    // #146: opening cash of a day = the counted cash of the branch's previous closed day (first day: the float below).
+    D.cashFloat = { b1: 2000, b2: 2000, b3: 2000 };
     D.cashDays = [
       { branchId: "b1", date: dd(-6), byUserId: "u4", at: at(-6, 21, 5), note: "All counted" },
       { branchId: "b1", date: dd(-5), byUserId: "u4", at: at(-5, 21, 0), note: null },
-      { branchId: "b1", date: dd(-4), byUserId: "u4", at: at(-4, 21, 10), note: "₹100 short, found next morning" },
+      { branchId: "b1", date: dd(-4), byUserId: "u4", at: at(-4, 21, 10), note: null, short: -100, reason: "₹100 short · change given twice, staff will repay" },
       { branchId: "b1", date: dd(-3), byUserId: "u4", at: at(-3, 21, 0), note: null },
       { branchId: "b1", date: dd(-2), byUserId: "u4", at: at(-2, 21, 0), note: null },
       { branchId: "b1", date: dd(-1), byUserId: "u4", at: at(-1, 21, 15), note: "Handed to bank pickup" },
@@ -1177,6 +1199,17 @@
       { branchId: "b2", date: dd(-3), byUserId: "u18", at: at(-3, 21, 0), note: null },
       { branchId: "b2", date: dd(-2), byUserId: "u18", at: at(-2, 21, 0), note: null }
     ];
+    // Counted = expected (+ the seeded short) at close; worked out from the ledger so the numbers always add up.
+    (function () {
+      var byB = {};
+      D.cashDays.slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; }).forEach(function (c) {
+        var open = byB[c.branchId] != null ? byB[c.branchId] : D.cashFloat[c.branchId], cin = 0, cout = 0;
+        D.collections.forEach(function (x) { var d = new Date(x.at), k = d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2);
+          if (x.branchId === c.branchId && k === c.date && x.method === "Cash" && !x.noCash) { if (x.amount >= 0) cin += x.amount; else cout -= x.amount; } });
+        c.opening = open; c.cashIn = cin; c.cashOut = cout; c.expected = open + cin - cout; c.counted = c.expected + (c.short || 0); c.diff = c.counted - c.expected;
+        c.reason = c.reason || null; delete c.short; byB[c.branchId] = c.counted;
+      });
+    })();
   })(window.DUMMY);
   packages.forEach(function (p) { p.tenantId = "t1"; });
 })();

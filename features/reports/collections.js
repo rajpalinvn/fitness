@@ -111,19 +111,44 @@
       '</tbody><tfoot><tr data-total><td><strong>Total</strong></td>' + (multi ? "<td></td>" : "") + METHODS.map(function (m) { return '<td class="num"><strong>' + App.fmtMoney(all.m[m]) + "</strong></td>"; }).join("") +
       '<td class="num"><strong>' + (all.out ? "− " + App.fmtMoney(all.out) : App.fmtMoney(0)) + '</strong></td><td class="num"><strong>' + money(all.net) + "</strong></td></tr></tfoot></table></div>";
   }
+  // ---------- Cash drawer (#146) ----------
+  // Grid rows: reports.cashView (CEO All, RM / CM Branch) and reports.cashClose (CEO All, CM Branch).
+  // Per branch per day: opening (= previous closed day's counted cash; first day = the float), cash in, cash out (refunds),
+  // expected = opening + in − out, counted, difference = counted − expected (reason required when not 0). A closed day is locked.
+  function scopeHas(key, b) { var sc = App.can(key), u = me(); return sc === "All" || (sc === "Branch" && !!u && u.branchIds.indexOf(b) > -1); }
+  function cashView() { var sc = App.can("reports.cashView"); return !!sc && sc !== "None"; }
   function closed(b, d) { return D.cashDays.filter(function (c) { return c.branchId === b && c.date === d; })[0] || null; }
-  function canClose(b) { var u = me(); return !!u && u.roleKey === "CLUB_MANAGER" && u.branchIds.indexOf(b) > -1; }
-  function cash(list) {
-    // Cash only; the method / type filters don't change what is in the drawer, the branch / staff filters do.
-    var c = list.filter(function (x) { return x.method === "Cash" && !x.noCash; }), groups = groupDays(c, true);
-    if (!groups.length) return '<div class="state" data-cash-empty>' + icon("collections") + "<h3>No cash in this period</h3><p>Cash payments and cash refunds show here per branch per day.</p></div>";
-    return '<div class="table-wrap"><table class="table" data-cash><thead><tr><th>Date</th><th>Branch</th><th class="num">Cash in</th><th class="num">Cash out (refunds)</th><th class="num">Net cash to hand over</th><th>Day</th></tr></thead><tbody>' +
-      groups.map(function (g) {
-        var cin = 0, cout = 0; g.list.forEach(function (x) { if (x.amount >= 0) cin += x.amount; else cout += -x.amount; });
-        var cl = closed(g.branchId, g.date), day;
-        if (cl) day = '<span class="badge badge-success">Day closed</span><div class="cell-sub">by ' + esc(App.firstName(App.byId(D.users, cl.byUserId))) + " · " + esc(App.fmtTime(cl.at)) + "</div>" + (cl.note ? '<div class="cell-sub">“' + esc(cl.note) + "”</div>" : "");
-        else day = '<span class="badge badge-warning">Open</span>' + (canClose(g.branchId) ? ' <button class="btn btn-sm" data-close-day="' + g.branchId + "|" + g.date + '">Close day</button>' : "");
-        return '<tr data-cash-row="' + g.branchId + "|" + g.date + '"><td>' + esc(fmtDate(g.date)) + "</td><td>" + esc(App.branchName(g.branchId)) + '</td><td class="num">' + App.fmtMoney(cin) + '</td><td class="num">' + (cout ? "− " + App.fmtMoney(cout) : App.fmtMoney(0)) + '</td><td class="num"><strong>' + money(cin - cout) + "</strong></td><td>" + day + "</td></tr>";
+  function canClose(b) { return scopeHas("reports.cashClose", b); }
+  function cashIO(b, d) { var cin = 0, cout = 0; D.collections.forEach(function (x) { if (x.branchId === b && dayOf(x.at) === d && x.method === "Cash" && !x.noCash) { if (x.amount >= 0) cin += x.amount; else cout -= x.amount; } }); return { cin: cin, cout: cout }; }
+  function lastClosedBefore(b, d) { return D.cashDays.filter(function (c) { return c.branchId === b && c.date < d; }).sort(function (a, c) { return a.date < c.date ? 1 : -1; })[0] || null; }
+  function openDayBefore(b, d) {   // an earlier day with cash that is still open -> close that first (days close in order)
+    return D.collections.map(function (x) { return x.branchId === b && x.method === "Cash" && !x.noCash ? dayOf(x.at) : null; }).filter(function (x) { return x && x < d && !closed(b, x); }).sort()[0] || null;
+  }
+  function drawer(b, d) {
+    var cl = closed(b, d); if (cl) return { opening: cl.opening, cin: cl.cashIn, cout: cl.cashOut, expected: cl.expected, counted: cl.counted, diff: cl.diff, cl: cl };
+    var io = cashIO(b, d), prev = lastClosedBefore(b, d), opening = prev ? prev.counted : (D.cashFloat[b] || 0);
+    return { opening: opening, cin: io.cin, cout: io.cout, expected: opening + io.cin - io.cout, counted: null, diff: null, cl: null };
+  }
+  function cash() {
+    if (!cashView()) return '<div class="state" data-noaccess>' + icon("lock") + "<h3>You can't see the cash drawer</h3><p>Ask an admin for the \"View cash drawer\" permission.</p></div>";
+    var sp = span(), keys = {}, list = [];
+    D.collections.forEach(function (x) { var d = dayOf(x.at); if (x.method === "Cash" && !x.noCash && d >= sp[0] && d <= sp[1] && scopeHas("reports.cashView", x.branchId) && (!S.branch || x.branchId === S.branch)) keys[d + "|" + x.branchId] = 1; });
+    D.cashDays.forEach(function (c) { if (c.date >= sp[0] && c.date <= sp[1] && scopeHas("reports.cashView", c.branchId) && (!S.branch || c.branchId === S.branch)) keys[c.date + "|" + c.branchId] = 1; });
+    list = Object.keys(keys).sort().reverse().map(function (k) { var p = k.split("|"); return { date: p[0], b: p[1] }; });
+    if (!list.length) return '<div class="state" data-cash-empty>' + icon("collections") + "<h3>No cash in this period</h3><p>Cash payments and cash refunds show here per branch per day.</p></div>";
+    return '<p class="muted">Cash only, for the whole branch (the method, type and staff filters don\'t apply here). Expected = opening + cash in − cash out. A closed day is locked.</p>' +
+      '<div class="table-wrap"><table class="table" data-cash><thead><tr><th>Date</th><th>Branch</th><th class="num">Opening</th><th class="num">Cash in</th><th class="num">Cash out</th><th class="num">Expected</th><th class="num">Counted</th><th class="num">Difference</th><th>Day</th></tr></thead><tbody>' +
+      list.map(function (g) {
+        var x = drawer(g.b, g.date), cl = x.cl, day;
+        if (cl) day = '<span class="badge badge-success" data-locked>' + icon("lock", "ico-xs") + "Closed · locked</span>" + '<div class="cell-sub">by ' + esc(App.userLabel(cl.byUserId)) + " · " + esc(App.fmtTime(cl.at)) + "</div>" +
+          (cl.reason ? '<div class="cell-sub">Reason: ' + esc(cl.reason) + "</div>" : "") + (cl.note ? '<div class="cell-sub">“' + esc(cl.note) + "”</div>" : "");
+        else {
+          var before = openDayBefore(g.b, g.date);
+          day = '<span class="badge badge-warning">Open</span>' + (canClose(g.b) ? (before ? '<div class="cell-sub">Close ' + esc(fmtDate(before)) + " first</div>" : ' <button class="btn btn-sm" data-close-day="' + g.b + "|" + g.date + '">Close day</button>') : "");
+        }
+        return '<tr data-cash-row="' + g.b + "|" + g.date + '"' + (cl ? ' class="row-locked"' : "") + "><td>" + esc(fmtDate(g.date)) + "</td><td>" + esc(App.branchName(g.b)) + '</td><td class="num">' + App.fmtMoney(x.opening) +
+          '</td><td class="num amt-in">' + App.fmtMoney(x.cin) + '</td><td class="num' + (x.cout ? " amt-out" : "") + '">' + (x.cout ? "− " + App.fmtMoney(x.cout) : App.fmtMoney(0)) + '</td><td class="num"><strong>' + App.fmtMoney(x.expected) + "</strong></td>" +
+          '<td class="num">' + (x.counted == null ? '<span class="muted">—</span>' : App.fmtMoney(x.counted)) + '</td><td class="num' + (x.diff ? " amt-out" : "") + '" data-diff>' + (x.diff == null ? '<span class="muted">—</span>' : x.diff ? (x.diff < 0 ? "− " : "+ ") + App.fmtMoney(Math.abs(x.diff)) : App.fmtMoney(0)) + "</td><td>" + day + "</td></tr>";
       }).join("") + "</tbody></table></div>";
   }
   function methodRef(x) { return x.noCash ? '<span class="muted">No cash · kept from deposit</span>' : esc(x.method) + (x.ref ? '<div class="cell-sub mono">' + esc(x.ref) + "</div>" : ""); }
@@ -152,7 +177,9 @@
     renderFilters();
     var list = rows();
     renderCards(list);
-    Array.prototype.forEach.call(document.querySelectorAll("[data-ctab]"), function (b) { var on = b.dataset.ctab === S.tab; b.classList.toggle("active", on); b.setAttribute("aria-selected", on); });
+    if (S.tab === "cash" && !cashView()) S.tab = "summary";
+    Array.prototype.forEach.call(document.querySelectorAll("[data-ctab]"), function (b) { var on = b.dataset.ctab === S.tab; b.classList.toggle("active", on); b.setAttribute("aria-selected", on); if (b.dataset.ctab === "cash") b.hidden = !cashView(); });
+    if (S.tab === "cash") { $("exportBtn").disabled = !list.length; $("panel").innerHTML = cash(); return; }
     $("exportBtn").disabled = !list.length;
     if (!list.length) {
       var any = scoped().length, flt = filtered();
@@ -160,7 +187,7 @@
         (!any ? "Payments and refunds show here as soon as they are saved." : flt ? "Change or clear the filters." : "Pick another date range.") + "</p>" + (flt ? '<button class="btn" data-clear>Clear filters</button>' : "") + "</div>";
       return;
     }
-    $("panel").innerHTML = S.tab === "cash" ? cash(list) : S.tab === "entries" ? entries(list) : summary(list);
+    $("panel").innerHTML = S.tab === "cash" ? cash() : S.tab === "entries" ? entries(list) : summary(list);
   }
 
   // ---------- Export CSV (current filter) ----------
@@ -180,20 +207,33 @@
     App.toast("Exported " + list.length + (list.length === 1 ? " entry" : " entries") + " · " + name, "success");
   }
 
-  // ---------- Close day (CM) ----------
+  // ---------- Close day (#146): count the cash; difference needs a reason; the day is then locked ----------
   function closeDay(key) {
-    var k = key.split("|"), b = k[0], d = k[1]; if (closed(b, d) || !canClose(b)) return;
-    var c = rows().filter(function (x) { return x.method === "Cash" && x.branchId === b && dayOf(x.at) === d; }), cin = 0, cout = 0;
-    c.forEach(function (x) { if (x.amount >= 0) cin += x.amount; else cout += -x.amount; });
-    var m = App.makeModal("closeDayModal");
-    m.title.textContent = "Close day · " + App.branchName(b);
-    m.body.innerHTML = '<dl class="kv kv-wide"><dt>Date</dt><dd>' + esc(fmtDate(d)) + "</dd><dt>Cash in</dt><dd>" + App.fmtMoney(cin) + "</dd><dt>Cash out (refunds)</dt><dd>" + App.fmtMoney(cout) + "</dd><dt>Net cash to hand over</dt><dd><strong>" + money(cin - cout) + "</strong></dd></dl>" +
-      '<div class="field mt-3"><label for="cdNote">Note</label><textarea class="input" id="cdNote" rows="2" placeholder="Optional, e.g. counted and handed to bank pickup"></textarea></div>';
-    m.foot.innerHTML = '<button class="btn" data-close>Cancel</button><button class="btn btn-primary" data-save>Close day</button>';
+    var k = key.split("|"), b = k[0], d = k[1]; if (closed(b, d) || !canClose(b) || openDayBefore(b, d)) return;
+    var x = drawer(b, d), m = App.makeModal("closeDayModal");
+    m.title.textContent = "Close day · " + App.branchName(b) + " · " + fmtDate(d);
+    m.body.innerHTML = '<dl class="kv kv-wide"><dt>Opening cash</dt><dd>' + App.fmtMoney(x.opening) + "</dd><dt>Cash in</dt><dd>" + App.fmtMoney(x.cin) + "</dd><dt>Cash out (refunds)</dt><dd>" + App.fmtMoney(x.cout) +
+      "</dd><dt>Expected in the drawer</dt><dd><strong data-expected>" + App.fmtMoney(x.expected) + "</strong></dd></dl>" +
+      '<div class="field mt-3"><label for="cdCount">Counted cash <span class="req">*</span></label><input class="input input-num" type="number" min="0" step="1" id="cdCount" placeholder="Count the drawer"><span class="hint" data-cd-diff>Difference: —</span><span class="error" data-cd-err hidden></span></div>' +
+      '<div class="field" data-cd-reason-f hidden><label for="cdReason">Reason for the difference <span class="req">*</span></label><input class="input" id="cdReason" placeholder="e.g. change given twice"><span class="error" data-cd-rerr hidden></span></div>' +
+      '<div class="field"><label for="cdNote">Note</label><textarea class="input" id="cdNote" rows="2" placeholder="Optional, e.g. handed to bank pickup"></textarea></div>' +
+      '<p class="hint">Once closed, the day is locked: it can\'t be edited.</p>';
+    var cnt = m.body.querySelector("#cdCount");
+    function diff() { var v = cnt.value; if (v === "") return null; return Math.round((Number(v) - x.expected) * 100) / 100; }
+    cnt.addEventListener("input", function () {
+      var dv = diff(); m.body.querySelector("[data-cd-diff]").textContent = "Difference: " + (dv == null ? "—" : dv === 0 ? "₹0 · matches" : (dv < 0 ? "− " : "+ ") + App.fmtMoney(Math.abs(dv)) + (dv < 0 ? " short" : " over"));
+      m.body.querySelector("[data-cd-reason-f]").hidden = !dv;
+    });
+    m.foot.innerHTML = '<button class="btn" data-close>Cancel</button><button class="btn btn-primary" data-save>Close and lock day</button>';
     m.foot.querySelector("[data-save]").onclick = function () {
+      var dv = diff(), er = m.body.querySelector("[data-cd-err]"), rr = m.body.querySelector("[data-cd-rerr]"), reason = m.body.querySelector("#cdReason").value.trim();
+      er.hidden = rr.hidden = true;
+      if (dv == null || Number(cnt.value) < 0) { er.textContent = "Enter the counted cash."; er.hidden = false; return; }
+      if (dv && !reason) { rr.textContent = "A reason is needed when the count doesn't match."; rr.hidden = false; return; }
       var note = m.body.querySelector("#cdNote").value.trim();
-      D.cashDays.push({ branchId: b, date: d, byUserId: me().id, at: new Date().toISOString(), note: note || null });
-      App.close(m.el); App.toast("Day closed · " + App.branchName(b) + " · " + fmtDate(d), "success"); render();
+      D.cashDays.push({ branchId: b, date: d, byUserId: me().id, at: new Date().toISOString(), note: note || null, reason: dv ? reason : null,
+        opening: x.opening, cashIn: x.cin, cashOut: x.cout, expected: x.expected, counted: Number(cnt.value), diff: dv });
+      App.close(m.el); App.toast("Day closed and locked · " + App.branchName(b) + " · " + fmtDate(d), "success"); render();
     };
     App.openModal("closeDayModal");
   }

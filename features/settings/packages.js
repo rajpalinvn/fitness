@@ -36,12 +36,12 @@
     return t.join(" ") || '<span class="muted">—</span>';
   }
   function row(p) {
-    var info = App.priceInfo(p), split = App.gstOfEntered(info.price, p.gstRate);
+    var info = App.priceInfo(p), split = App.gstOfEntered(info.price, p.gstRate), up = App.gstUpcoming(p);
     return '<tr data-id="' + p.id + '"' + (p.active ? "" : ' class="row-muted"') + ">" +
       "<td><strong>" + esc(p.name) + "</strong>" + (p.category === "Add-on" && p.subType ? '<div class="cell-sub">' + esc(p.subType) + "</div>" : "") + "</td>" +
       "<td>" + esc(p.category) + "</td><td>" + esc(lengthText(p)) + "</td>" +
       "<td><strong>" + (info.price ? App.fmtMoney(info.price) : "Free") + "</strong>" + (p.category === "Premium PT" && info.refPrice != null ? '<div class="cell-sub">incl. membership ' + App.fmtMoney(info.refPrice) + " · PT " + App.fmtMoney(info.price - info.refPrice) + "</div>" : "") +
-        '<div class="cell-sub">' + esc("GST " + p.gstRate + "% · " + A.money(split.gst) + (App.pricesIncludeGst() ? " included" : " added on top")) + "</div>" +
+        '<div class="cell-sub">' + esc("GST " + p.gstRate + "% · " + A.money(split.gst) + (App.pricesIncludeGst() ? " included" : " added on top")) + (up ? '<div class="cell-sub" data-gst-upcoming>' + esc("GST " + up.rate + "% from " + App.fmtIsoDate(up.from)) + "</div>" : "") + "</div>" +
         (info.next ? '<div class="cell-sub"><span class="badge badge-warning">' + App.fmtMoney(info.next.price) + " from " + esc(App.fmtDate(info.next.from + "T00:00")) + "</span></div>" : "") + "</td>" +
       '<td><div class="stack">' + tags(p) + "</div></td>" +
       "<td>" + esc(A.branchNames(p.branchIds)) + "</td>" +
@@ -152,7 +152,8 @@
         (prem ? '<div class="field"><label for="pkRef">Reference membership price <span class="req">*</span></label><input class="input input-num' + (errors.refPrice ? " invalid" : "") + '" id="pkRef" type="number" min="0" data-f="refPrice" value="' + esc(F.refPrice) + '"' + dis("") + ">" +
           '<span class="hint">Membership part of the price (incl. GST), 0 or more and less than the price; ₹0 = membership free (still a ₹0 line on the bill: it drives client status and renewal). At sale: Membership line = this (never discounted), PT line = the rest (discount applies here). Part of each price entry.</span>' + A.err(errors, "refPrice") + "</div>" : "") +
         '<div class="field"><label for="pkTax">GST rate <span class="req">*</span></label><select class="input" id="pkTax" data-f="gstRate"' + dis("") + ">" + App.gstSlabs().map(function (r) {
-          return '<option value="' + r + '"' + (Number(F.gstRate) === r ? " selected" : "") + ">" + r + "%</option>"; }).join("") + "</select><span class=\"hint\">GST 2.0 slabs. Services default 5%.</span></div>" +
+          return '<option value="' + r + '"' + (Number(F.gstRate) === r ? " selected" : "") + ">" + r + "%</option>"; }).join("") + "</select><span class=\"hint\">GST 2.0 slabs. Services default 5%. A change asks for an effective-from date.</span></div>" +
+        (F.id ? '<div class="field span-2">' + App.GstRate.historyHtml(App.byId(D.packages, F.id)) + "</div>" : "") +
         '<div class="field"><label for="pkFrom">Price effective from <span class="req">*</span></label><input class="input' + (errors.priceFrom ? " invalid" : "") + '" id="pkFrom" type="date" data-f="priceFrom" min="' + (F.id ? App.todayIso() : "") + '" value="' + esc(F.priceFrom) + '"' + dis("") + ">" +
           '<span class="hint">' + (F.id ? "A new price applies from this date. Earlier sales keep their price." : "First price of this package.") + "</span>" + A.err(errors, "priceFrom") + "</div>" +
         '<div class="field"><label>Audience <span class="req">*</span></label>' + A.chipSeg("audience", [["New", "New clients"], ["Renewal", "Renewals"], ["Both", "Both"]], F.audience, !canEdit()) +
@@ -213,13 +214,18 @@
   function save() {
     errors = validate();
     if (Object.keys(errors).length) { renderForm(); var first = dr.body.querySelector(".invalid") || dr.body.querySelector(".error"); if (first) first.scrollIntoView({ block: "center" }); return; }
-    var price = Number(F.price), isNew = !F.id, p = isNew ? { id: "pk" + (Date.now() % 100000), soldCount: 0, priceHistory: [] } : App.byId(D.packages, F.id);
+    var price = Number(F.price), isNew = !F.id, p = isNew ? { id: "pk" + (Date.now() % 100000), soldCount: 0, priceHistory: [] } : App.byId(D.packages, F.id), rate = Number(F.gstRate);
+    // #145: a changed GST rate asks "Effective from" first (default today, future allowed).
+    if (!isNew && rate !== App.rateOn(p) && !F._gstFrom) { App.GstRate.ask(p, rate, p.name, function (from) { F._gstFrom = from; save(); }); return; }
+    var gstMsg = "";
+    if (isNew) p.gstHistory = [{ rate: rate, from: App.todayIso(), byUserId: App.me().id, at: new Date().toISOString(), prev: null }];
+    else if (F._gstFrom) { gstMsg = " · GST " + App.rateOn(p, F._gstFrom) + "% → " + rate + "% from " + App.fmtIsoDate(F._gstFrom); App.GstRate.set(p, rate, F._gstFrom, App.me().id); }
     var oldPrice = isNew ? null : App.priceInfo(p).price, changed = [], newEntry = isNew || priceChanged();
     ["name", "subType", "gstRate", "audience", "requiresMembership", "active"].forEach(function (k) { if (!isNew && String(p[k] || "") !== String(F[k] || "")) changed.push(k); });
     var prem = F.category === "Premium PT", trial = F.category !== "Add-on" && !prem && F.isTrial;
     Object.assign(p, { name: F.name.trim(), category: F.category, subType: F.category === "Add-on" ? (F.subType || null) : (p.subType || null), isTrial: trial,
       people: F.category === "PT" ? Number(F.people) : (p.people || 1), days: F.category === "Add-on" ? null : Number(F.days),
-      sessions: hasSessions(F.category) ? Number(F.sessions) : null, gstRate: Number(F.gstRate), requiresMembership: F.category === "PT" ? (trial ? !!F.requiresMembership : true) : prem || F.category === "Membership" ? false : F.requiresMembership,
+      sessions: hasSessions(F.category) ? Number(F.sessions) : null, gstRate: isNew ? rate : p.gstRate, requiresMembership: F.category === "PT" ? (trial ? !!F.requiresMembership : true) : prem || F.category === "Membership" ? false : F.requiresMembership,
       branchIds: F.branchIds.slice(), audience: F.audience, active: F.active,
       freeItems: F.category === "Add-on" || trial ? [] : F.freeItems.map(function (f) { return { itemId: f.itemId, qty: Number(f.qty), rule: f.rule }; }) });
     if (newEntry) {
@@ -231,7 +237,7 @@
     if (isNew) D.packages.push(p);
     App.close(dr.el);
     var msg = isNew ? p.name + " created" : price !== oldPrice && F.priceFrom > App.todayIso() ? p.name + " · new price " + App.fmtMoney(price) + " from " + App.fmtDate(F.priceFrom + "T00:00") : p.name + " saved";
-    App.toast(msg, "success"); App.dataChanged(); render();
+    App.toast(msg + gstMsg, "success"); App.dataChanged(); render();
   }
 
   // ---------- events ----------

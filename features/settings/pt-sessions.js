@@ -15,9 +15,9 @@
       (S.err[k] ? '<span class="error">' + esc(S.err[k]) + "</span>" : "");
   }
   var HINTS = { whoCanBook: "Who may ask for a session. The other side accepts (any time before the start).", freeCancelHours: "Cancel before this = free. Later = Late cancel (client: counts as a no-show; trainer: Trainer miss).",
-    graceMinutes: "No PIN within this time after the start = No-show.", noShowUses: "A no-show uses one of the client's sessions.", noShowPays: "The trainer is paid for a no-show.",
-    trainerMissPays: "The trainer is paid when they cancel late or didn't come.", disputeHours: "The client may tap \"I was there\" this long after a no-show; the MXM decides.",
-    reminderHours: "Reminder to client and trainer before the start.", pinLength: "The client shows the PIN; the trainer types it to mark the session Done." };
+    graceMinutes: "No PIN within this time after the start = No-show.", noShowUses: "A no-show uses one of the client's sessions.",
+    pinLockAfter: "After this many wrong PINs the session locks and shows in MXM Today; the MXM unlocks it.", disputeHours: "From the start of the session: the client may tap \"I was there\" (no-show) or \"Trainer didn't come\"; the MXM decides.",
+    reminderHours: "Reminder to client and trainer before the start.", pinLength: "The client shows the PIN; only the trainer types it to mark the session Done (clients can't mark Done)." };
   function render() {
     var panel = $("panel"), bar = $("ptBar"), cur = PT.policy(), ro = !canEdit();
     $("banner").hidden = S.state !== "error";
@@ -34,6 +34,10 @@
           var later = c[0] !== "popup";
           return '<label class="check"><input type="checkbox" data-ch="' + c[0] + '"' + (d.channels[c[0]] ? " checked" : "") + (later || ro ? " disabled" : "") + "> " + c[1] + (later ? ' <span class="badge">Later</span>' : "") + "</label>"; }).join("") +
       "</div></div></div></div>" +
+      // #145 pay rules: fixed (not part of the versioned policy).
+      '<div class="card mt-3" data-pay-rules><h3 class="sec-title">Trainer pay rules</h3><p class="muted">Fixed rules, the same for every version.</p><div class="table-wrap"><table class="table"><thead><tr><th>Session ends as</th><th>Trainer</th></tr></thead><tbody>' +
+        PT.PAY_RULES.map(function (r) { return "<tr><td>" + esc(r[0]) + '</td><td><span class="badge ' + (/^Paid/.test(r[1]) ? "badge-success" : "badge-warning") + '">' + esc(r[1].split(" · ")[0]) + "</span>" + (r[1].indexOf(" · ") > -1 ? '<div class="cell-sub">' + esc(r[1].split(" · ").slice(1).join(" · ")) + "</div>" : "") + "</td></tr>"; }).join("") +
+        '</tbody></table></div><p class="hint">Only the trainer marks a session Done, by typing the client\'s PIN. ' + esc(String(d.pinLockAfter)) + " wrong PINs lock the session (PIN locked in MXM Today).</p></div>" +
       '<div class="card mt-3" data-versions><h3 class="sec-title">Version history</h3><div class="table-wrap"><table class="table"><thead><tr><th>Version</th><th>When</th><th>Who</th><th>What changed</th><th>Sessions booked</th></tr></thead><tbody>' +
       D.ptPolicyVersions.slice().reverse().map(function (v) {
         var n = D.ptSessions.filter(function (s) { return s.policyV === v.v; }).length;
@@ -50,7 +54,7 @@
     if (e.target.closest("[data-retry]")) { S.state = "normal"; render(); return; }
     if (e.target.closest("[data-save]") && $("ptBar").contains(e.target)) {
       S.err = {};
-      [["freeCancelHours", 0, 72], ["graceMinutes", 0, 120], ["disputeHours", 1, 168], ["reminderHours", 0, 48], ["pinLength", 4, 6]].forEach(function (r) {
+      [["freeCancelHours", 0, 72], ["graceMinutes", 0, 120], ["disputeHours", 1, 168], ["reminderHours", 0, 48], ["pinLength", 4, 6], ["pinLockAfter", 3, 10]].forEach(function (r) {
         var v = Number(S.draft[r[0]]); if (!(v >= r[1] && v <= r[2]) || Math.round(v) !== v) S.err[r[0]] = "Whole number " + r[1] + "–" + r[2] + "."; });
       if (Object.keys(S.err).length) { render(); return; }
       var v = PT.savePolicy(S.draft, App.demoUser().id);

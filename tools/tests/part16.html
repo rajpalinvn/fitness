@@ -1,0 +1,171 @@
+<!doctype html>
+<html><head><meta charset="utf-8"></head><body><pre id="out">running</pre>
+<iframe id="f" style="width:1280px;height:900px"></iframe>
+<script>
+// Part 16 (#145–#147): GST rate history · key fob 18% · PT pay rules + PIN lock · cash drawer count + lock · client portal · Trials today View all · Finance.
+var R = "../../", IT = R + "features/settings/items.html", PK = R + "features/settings/packages.html", PTS = R + "features/settings/pt-sessions.html",
+  TODAY = R + "features/today/index.html", TR = R + "features/trainer-app/index.html?as=u13", CA = R + "features/client-app/index.html?as=p24",
+  COL = R + "features/reports/collections.html?range=custom", CL = R + "features/clients/index.html";
+var out = [], fr = document.getElementById("f");
+function ok(name, cond, extra) { out.push((cond ? "PASS " : "FAIL ") + name + (extra != null && !cond ? "  [" + extra + "]" : "")); }
+function load(url, cb) { fr.onload = function () { fr.onload = null; setTimeout(cb, 900); }; fr.src = url; }
+function W() { return fr.contentWindow; } function Dc() { return W().document; } function A() { return W().App; } function D() { return W().DUMMY; }
+function q(s) { return Dc().querySelector(s); } function qa(s) { return Dc().querySelectorAll(s); }
+function click(el) { if (!el) throw new Error("missing element"); el.dispatchEvent(new (W().MouseEvent)("click", { bubbles: true })); }
+function text(s) { var e = q(s); return e ? e.innerText : ""; }
+function setv(el, v, ev) { if (typeof el === "string") el = q(el); if (!el) throw new Error("missing input"); el.value = v; el.dispatchEvent(new (W().Event)(ev || "change", { bubbles: true })); }
+function step(name, fn) { try { fn(); } catch (e) { ok(name + " (threw)", false, e.message); } }
+function badText() { return /\bnull\b|\bundefined\b|Jan 0001|\[object Object\]|NaN|Invalid Date/.exec(Dc().body.innerText); }
+function session(role) { W().sessionStorage.setItem("mock.role", role); W().sessionStorage.setItem("mock.branch", "all"); }
+function iso(n) { var d = new Date(); d.setDate(d.getDate() + n); return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
+var chain = [];
+function then(url, role, fn) { chain.push([url, role, fn]); }
+function run(i) {
+  if (i >= chain.length) { document.getElementById("out").textContent = out.join("\n"); return; }
+  var c = chain[i];
+  if (c[1]) session(c[1]);
+  load(c[0], function () { try { c[2](); } catch (e) { ok("chain " + i + " (threw)", false, e.message); } run(i + 1); });
+}
+
+// ---------- 1 + 2: GST rate history ----------
+then(IT, "CEO", function () {
+  step("2: key fob 18%, history 0% -> 18%", function () {
+    var f = A().fobItem();
+    ok("key fob deposit GST 18% now", f.gstRate === 18 && A().rateOn(f, A().todayIso()) === 18);
+    ok("rate before 1 Dec 2026 was 0% (old bills keep it)", A().rateOn(f, "2026-11-30") === 0);
+    ok("deposit 1,200 incl. 18% = GST ₹183.05", A().gstSplit(A().fobDeposit(), f).gst === 183.05);
+  });
+  step("1: future change shows as upcoming", function () {
+    ok("Protein bar: 18% now -> 5% from 1 Jan 2027", A().rateOn(A().byId(D().items, "it14")) === 18 && A().rateOn(A().byId(D().items, "it14"), "2027-01-01") === 5 && /18% → 5% from 1 Jan 2027/.test(text('[data-item="it14"]')));
+  });
+  step("1: change an item rate -> Effective from dialog", function () {
+    click(q('[data-act="item"][data-id="it3"]'));
+    ok("history table in the item drawer", /GST rate history/.test(text("#itemDrawer")) && /Start · 18%/.test(text("[data-gst-history]")));
+    setv("#itTax", "5"); click(q("#itemDrawer [data-save]"));
+    ok("dialog asks Effective from (default today)", q("#gstFromModal") && q("#gstFromModal").classList.contains("open") && q("#gstFrom").value === A().todayIso() && q("#gstFrom").min === A().todayIso());
+    setv("#gstFrom", iso(10)); click(q("#gstFromModal [data-save]"));
+    var it = A().byId(D().items, "it3");
+    ok("future date: today still 18%, 5% from that date", A().rateOn(it) === 18 && A().rateOn(it, iso(10)) === 5 && it.gstRate === 18);
+    var h = it.gstHistory[it.gstHistory.length - 1];
+    ok("history: old → new, from, who, when", h.prev === 18 && h.rate === 5 && h.from === iso(10) && h.byUserId === A().me().id && !!h.at);
+    ok("toast names the change", /GST 18% → 5% from/.test(Dc().body.innerText));
+  });
+  step("1: today's change applies now", function () {
+    click(q('[data-act="item"][data-id="it4"]')); setv("#itTax", "40"); click(q("#itemDrawer [data-save]")); click(q("#gstFromModal [data-save]"));
+    ok("from today: rate 40% now", A().byId(D().items, "it4").gstRate === 40);
+    ok("past date refused", (function () { click(q('[data-act="item"][data-id="it6"]')); setv("#itTax", "5"); click(q("#itemDrawer [data-save]")); setv("#gstFrom", iso(-1)); click(q("#gstFromModal [data-save]")); return /can't be in the past/.test(text("#gstFromModal")); })());
+  });
+});
+then(PK, "CEO", function () {
+  step("1: package rate change with date + history", function () {
+    click(q('#rows tr[data-id="pk4"] [data-act]') || q('#rows tr[data-id="pk4"]'));
+    ok("package drawer shows GST rate history", /GST rate history/.test(Dc().body.innerText));
+    setv("#pkTax", "18"); click(q("#pkgDrawer [data-save]") || q(".drawer.open [data-save]"));
+    ok("Effective from dialog for packages", q("#gstFromModal") && q("#gstFromModal").classList.contains("open"));
+    setv("#gstFrom", iso(5)); click(q("#gstFromModal [data-save]"));
+    var k = A().byId(D().packages, "pk4");
+    ok("package keeps 5% today, 18% from the date; list shows upcoming", A().rateOn(k) === 5 && A().rateOn(k, iso(5)) === 18 && /GST 18% from/.test(text('#rows tr[data-id="pk4"]')));
+    ok("sale today uses today's rate (5%)", k.gstRate === 5);
+  });
+});
+then(CL, "CEO", function () {
+  step("1: old bills keep their rate", function () {
+    var p7 = A().byId(D().people, "p7"), k7 = A().byId(D().packages, p7.membership.packageId);
+    A().GstRate.set(k7, 18, A().todayIso(), "u2");
+    A().openProfile("p7", { state: "normal", tab: "membership" });
+    ok("old sale still shows the rate valid on its sale date (5%) after the package moved to 18% today", k7.gstRate === 18 && /GST 5%/.test(text("[data-gst-card]")), text("[data-gst-card]"));
+    A().closeProfile && A().closeProfile();
+    var ent = D().collections.filter(function (x) { return x.type === "Key fob deposit" && x.gstRate === 0; });
+    ok("ledger: deposits before 1 Dec stay 0%", ent.length >= 1);
+  });
+});
+// ---------- 3: PT pay rules + PIN lock ----------
+then(PTS, "CEO", function () {
+  step("3: policy page pay rules", function () {
+    ok("pay rules card", /Trainer pay rules/i.test(text("[data-pay-rules]")) && /Done\s*Paid/.test(text("[data-pay-rules]")) && /No-show\s*Paid/.test(text("[data-pay-rules]")) && /Late cancel[^\n]*\s*Paid/.test(text("[data-pay-rules]")) && /Trainer miss\s*Not paid/.test(text("[data-pay-rules]")));
+    ok("only the trainer marks Done with the PIN; 5 wrong PINs lock", /Only the trainer marks a session Done/.test(text("[data-pay-rules]")) && /5 wrong PINs lock/.test(text("[data-pay-rules]")));
+    ok("no 'pays' toggles in the policy", !q('[data-field="noShowPays"]') && !q('[data-field="trainerMissPays"]') && !!q('[data-field="pinLockAfter"]'));
+  });
+  step("3: paysTrainer rules", function () {
+    var P = A().PT, s = function (st, d) { return { status: st, dispute: d || null, policyV: 2 }; };
+    ok("Done / No-show / Late cancel pay", P.paysTrainer(s("Done")) && P.paysTrainer(s("No-show")) && P.paysTrainer(s("Late cancel")));
+    ok("Trainer miss not paid", !P.paysTrainer(s("Trainer miss")) && !P.paysTrainer(s("Trainer miss", { kind: "trainerMiss", status: "Client" })));
+    ok("Trainer miss paid only when decided for the trainer", P.paysTrainer(s("Trainer miss", { kind: "trainerMiss", status: "Trainer" })));
+  });
+});
+then(TR, "CEO", function () {
+  step("3: wrong PIN 5 times -> locked", function () {
+    var x = D().ptSessions.filter(function (s) { return s.status === "Booked" && s.trainerUserId === "u13" && !s.pinLocked && s.date === A().todayIso(); })[0];
+    for (var i = 0; i < 4; i++) { setv('[data-pin-for="' + x.id + '"]', "0000", "input"); click(q('[data-pin="' + x.id + '"]')); }
+    ok("tries left shown", /1 try left/.test(text('[data-pin-err="' + x.id + '"]')), text('[data-pin-err="' + x.id + '"]'));
+    setv('[data-pin-for="' + x.id + '"]', "0000", "input"); click(q('[data-pin="' + x.id + '"]'));
+    ok("5th wrong PIN locks the session", !!x.pinLocked && x.status === "Booked" && !!q('[data-session="' + x.id + '"] [data-pin-locked]'));
+    ok("the right PIN no longer works while locked", A().PT.enterPin(x, x.pin) === false && x.status === "Booked");
+    ok("MXM told", D().notifications.some(function (n) { return /PIN locked/.test(n.text); }));
+  });
+});
+then(TODAY, "MXM", function () {
+  step("3: MXM Today PIN locked + Unlock", function () {
+    ok("PT session issues lists PIN locked (seed ps16)", /PIN locked/.test(text("#sec-ptissues")) && !!q('#sec-ptissues [data-act="ptunlock"]'));
+    click(q('#sec-ptissues [data-act="ptunlock"]'));
+    ok("unlock modal", /PIN locked/.test(text("#ptUnlockModal")));
+    var sid = q('#sec-ptissues [data-act="ptunlock"]').dataset.s; click(q("#ptUnlockModal [data-save]"));
+    var s = A().byId(D().ptSessions, sid);
+    ok("unlocked: tries reset, PIN works", !s.pinLocked && s.pinFails === 0 && A().PT.enterPin(s, s.pin) && s.status === "Done");
+  });
+  step("3: trainer miss dispute decided for the trainer = paid", function () {
+    var s = D().ptSessions.filter(function (x) { return x.status === "Booked" && x.trainerUserId === "u13"; })[0];
+    A().PT.trainerDidntCome(s); A().dataChanged();
+    ok("trainer miss, not paid while open", s.status === "Trainer miss" && !A().PT.paysTrainer(s));
+    A().PTUI.decide(s.id); ok("decide modal: For the client / For the trainer", /For the trainer \(paid\)/.test(text("#ptDecideModal")) && /For the client \(not paid\)/.test(text("#ptDecideModal")));
+    click(q("#ptDecideModal [data-no]"));
+    ok("decided for the trainer: paid", s.dispute.status === "Trainer" && A().PT.paysTrainer(s));
+  });
+  step("6: Trials today View all only when more than 5", function () {
+    var sec = q("#sec-pttrials"), n = sec.querySelectorAll(".today-list li").length;
+    ok("5 or fewer: no View all", n > 5 || !sec.querySelector("[data-expand]"));
+    var t = A().todayIso(), ppl = D().people.filter(function (p) { return p.branchId === "b3"; }).slice(0, 7);
+    ppl.forEach(function (p, i) { p.trials = (p.trials || []).concat([{ id: "trx" + i, type: "PT", kind: "free", packageId: "pk20", package: "PT trial", from: t + "T06:00:00", to: t + "T21:00:00", days: [{ date: t, slot: "0" + (6 + (i % 3)) + ":00" }], trainerUserId: "u13", branchId: "b3", bookedByUserId: "u9", bookedAt: t + "T05:00:00" }]); });
+    A().dataChanged();
+    sec = q("#sec-pttrials"); var all = Number(sec.querySelector(".tab-count").textContent);
+    ok("more than 5: View all (" + all + ")", all > 5 && !!sec.querySelector("[data-expand]") && sec.querySelectorAll(".today-list li").length === 5, all);
+    click(sec.querySelector("[data-expand]"));
+    sec = q("#sec-pttrials");
+    ok("View all opens the full list in place", sec.querySelectorAll(".today-list li").length === all && /Show less/.test(sec.querySelector("[data-expand]").textContent));
+    ok("no bad text", !badText(), badText());
+  });
+});
+// ---------- 5: client portal ----------
+then(CA, "CEO", function () {
+  step("5: client portal", function () {
+    ok("tabs Home · Book · My sessions", /Home/.test(Dc().body.innerText) && /Book/.test(Dc().body.innerText) && /My sessions/.test(Dc().body.innerText));
+    ok("PIN shown for the next session; only the trainer marks Done", !!q("[data-pin]") && /Only your trainer marks the session done/.test(Dc().body.innerText));
+    ok("no Done button for clients", !Array.prototype.some.call(qa("button"), function (b) { return /^(Mark )?done$/i.test(b.textContent.trim()); }));
+    var P = A().PT, past = { status: "Booked", date: iso(0), time: "00:00", policyV: 2, dispute: null }, old = { status: "No-show", date: iso(-2), time: "07:00", policyV: 2, dispute: null };
+    ok("Trainer didn't come within 24 h only", P.canNoCome(past) === (new Date().getHours() >= 0) && !P.canNoCome(old));
+    ok("I was there within 24 h only", !P.canDispute(old));
+  });
+});
+// ---------- 4 + 6: cash drawer + Finance ----------
+then(COL + "&tab=cash", "Club Manager", function () {
+  step("4: CM sees + closes", function () {
+    ok("columns", /Opening[\s\S]*Cash in[\s\S]*Cash out[\s\S]*Expected[\s\S]*Counted[\s\S]*Difference/.test(text("[data-cash] thead")));
+    ok("seeded difference with reason", /− ₹100/.test(Dc().body.innerText) && /change given twice/.test(Dc().body.innerText));
+    ok("Close day button on today", !!q('[data-close-day="b1|' + A().todayIso() + '"]'));
+  });
+});
+then(COL + "&tab=cash", "Regional Manager", function () {
+  step("4: RM views, can't close", function () { ok("RM sees rows, no Close day", qa("[data-cash-row]").length > 0 && !q("[data-close-day]")); });
+});
+then(COL + "&tab=cash", "Sales Executive", function () {
+  step("4: SE has no cash drawer", function () { ok("cash tab hidden for SE", q('[data-ctab="cash"]').hidden && !q("[data-cash]")); });
+});
+then(COL, "Finance", function () {
+  step("6: Finance views Collections (All)", function () {
+    ok("Finance: Collections, all branches", /Reports/i.test(text(".sidebar")) && /All branches/.test(text("#scopeLine")) && qa("[data-card]").length >= 7);
+    ok("Finance: no cash drawer tab (not in the defaults)", q('[data-ctab="cash"]').hidden);
+    ok("grid defaults", A().Perm.get("FIN", "reports.collections") === "All" && A().Perm.get("CM", "reports.cashClose") === "Branch" && A().Perm.get("RM", "reports.cashClose") === "None" && A().Perm.get("RM", "reports.cashView") === "Branch" && A().Perm.get("CEO", "reports.cashClose") === "All");
+  });
+});
+run(0);
+</script></body></html>

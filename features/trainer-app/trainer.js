@@ -42,7 +42,9 @@
         '<div class="mbtns"><button class="btn' + (lg ? "" : " btn-primary") + '" data-log="' + x.t.id + '" data-date="' + S.day + '">' + (lg ? "Edit day log" : "Log this day") + "</button></div></div>";
     }
     var s = x.s, p = x.p, act = "";
-    if (s.status === "Booked") act = '<div class="field"><label for="pin-' + s.id + '">Client PIN</label><div class="mbtns"><input class="input mpin-in" id="pin-' + s.id + '" inputmode="numeric" maxlength="' + PT.rules(s.policyV).pinLength + '" placeholder="••••" data-pin-for="' + s.id + '"><button class="btn btn-primary" data-pin="' + s.id + '">Mark done</button></div><span class="error" data-pin-err="' + s.id + '" hidden>PIN does not match.</span></div>' +
+    // #145: 5 wrong PINs lock the session; the MXM unlocks it.
+    if (s.pinLocked && (s.status === "Booked" || s.status === "Requested")) act = '<div class="callout callout-warn" data-pin-locked>' + App.icon("lock") + "<span>PIN locked after " + (s.pinFails || 0) + " wrong tries. The MXM checks and unlocks it.</span></div>";
+    else if (s.status === "Booked") act = '<div class="field"><label for="pin-' + s.id + '">Client PIN</label><div class="mbtns"><input class="input mpin-in" id="pin-' + s.id + '" inputmode="numeric" maxlength="' + PT.rules(s.policyV).pinLength + '" placeholder="••••" data-pin-for="' + s.id + '"><button class="btn btn-primary" data-pin="' + s.id + '">Mark done</button></div><span class="error" data-pin-err="' + s.id + '" hidden>PIN does not match.</span></div>' +
       '<div class="mbtns"><button class="btn btn-ghost" data-tcancel="' + s.id + '">Cancel session</button></div>';
     if (s.status === "Requested") act = s.requestedBy === "client" ? '<div class="mbtns"><button class="btn" data-tdecline="' + s.id + '">Decline</button><button class="btn btn-primary" data-taccept="' + s.id + '">Accept</button></div>' +
         '<p class="hint">Client came before you accepted? Enter the PIN: it accepts and marks done.</p><div class="mbtns"><input class="input mpin-in" inputmode="numeric" maxlength="6" placeholder="PIN" data-pin-for="' + s.id + '"><button class="btn" data-pin="' + s.id + '">PIN · done</button></div><span class="error" data-pin-err="' + s.id + '" hidden>PIN does not match.</span>'
@@ -139,7 +141,10 @@
     if (d.tcancel) { var st = PT.cancel(s, "trainer"); PT.clientNotice(s.personId, "cancelled", App.firstName(me()) + " cancelled " + App.fmtIsoDate(s.date) + " " + PT.timeText(s.time)); App.toast(st === "Trainer miss" ? "Cancelled late · Trainer miss (not paid, MXM told)" : "Cancelled · free", st === "Trainer miss" ? "error" : ""); render(); }
     if (d.pin) {
       var inp = el().querySelector('[data-pin-for="' + s.id + '"]'), ok = PT.enterPin(s, inp.value.trim());
-      if (!ok) { el().querySelector('[data-pin-err="' + s.id + '"]').hidden = false; inp.classList.add("invalid"); return; }
+      if (!ok) {
+        if (s.pinLocked) { App.toast("PIN locked · the MXM is told", "error"); render(); return; }
+        var er = el().querySelector('[data-pin-err="' + s.id + '"]'); er.textContent = "PIN does not match · " + PT.pinTriesLeft(s) + (PT.pinTriesLeft(s) === 1 ? " try" : " tries") + " left"; er.hidden = false; inp.classList.add("invalid"); return;
+      }
       App.toast("Done · session " + PT.doneNo(s), "success"); render();
     }
     if (d.slotDay) { var w = PT.avail(me().id).week[d.slotDay], i = w.indexOf(d.slot);

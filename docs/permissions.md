@@ -63,7 +63,10 @@ Keys are stable dotted strings; the grid stores role × key → value.
 | `settings.packages` | Packages | Settings | tick | Yes | No | No | No | No | No | No | No | No | No | CEO |
 | `settings.viewPackages` | View Packages (edit: `settings.packages`) | Settings | scope | All | Branch | Branch | Branch | None | None | None | None | None | None | CEO |
 | `settings.viewItems` | View Items (edit: `settings.packages`) | Settings | scope | All | Branch | Branch | Branch | None | None | None | None | None | None | CEO |
-| `settings.viewTax` | View Tax categories (company-wide; edit: `settings.packages`) | Settings | tick | Yes | Yes | Yes | Yes | No | No | No | No | No | No | CEO |
+| `settings.viewTax` | View GST rates (read-only slabs, #144) (company-wide; edit: `settings.packages`) | Settings | tick | Yes | Yes | Yes | Yes | No | No | No | No | No | No | CEO |
+| `reports.collections` | Reports › Collections (money in / out) | Reports | scope | see grid | SE Own · CM / RM Branch · CEO / FIN All (#142, #147) |
+| `reports.cashView` | View the cash drawer | Reports | scope | see grid | CM / RM Branch · CEO All (#146) |
+| `reports.cashClose` | Close day (count cash, lock the day) | Reports | scope | see grid | CM Branch · CEO All (#146) |
 | `settings.viewSalesRules` | View Sales rules (company-wide; edit: `settings.packages`) | Settings | tick | Yes | Yes | Yes | Yes | No | No | No | No | No | No | CEO |
 | `settings.viewTrainerTypes` | View Trainer types (company-wide; edit: `settings.rolesPermissions`) | Settings | tick | Yes | Yes | Yes | Yes | No | No | No | No | No | No | CEO |
 | `settings.viewLeadSources` | View Lead sources (branch-assignable, #115; SE Branch for the Source dropdown; no screen yet) | Settings | scope | All | Branch | Branch | Branch | Branch | None | None | None | Branch | None | CEO |

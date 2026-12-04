@@ -280,6 +280,15 @@
   App.gstSlabs = function () { return DUMMY.gstSlabs.slice(); };
   App.pricesIncludeGst = function () { return !DUMMY.salesRules || DUMMY.salesRules.pricesIncludeGst !== false; };
   App.rateOf = function (x) { return typeof x === "number" ? x : x && typeof x.gstRate === "number" ? x.gstRate : 0; };
+  // #145 rate history: the rate valid on a date (sales use the sale date; old bills keep the rate stored on them).
+  App.rateOn = function (x, date) {
+    if (typeof x === "number") return x;
+    var r = x && typeof x.gstRate === "number" ? x.gstRate : 0, d = date || App.todayIso();
+    ((x && x.gstHistory) || []).slice().sort(function (a, b) { return a.from < b.from ? -1 : 1; }).forEach(function (h) { if (h.from <= d) r = h.rate; });
+    return r;
+  };
+  App.syncGst = function () { DUMMY.packages.concat(DUMMY.items).forEach(function (x) { if (x.gstHistory) x.gstRate = App.rateOn(x, App.todayIso()); }); };
+  App.gstUpcoming = function (x) { var t = App.todayIso(); return ((x && x.gstHistory) || []).filter(function (h) { return h.from > t; }).sort(function (a, b) { return a.from < b.from ? -1 : 1; })[0] || null; };
   App.billPrice = function (price, rate) { var r = App.rateOf(rate); return App.pricesIncludeGst() || !price ? price : Math.round(price * (100 + r)) / 100; };
   App.itemPrice = function (it) { return it ? App.billPrice(it.sellingPrice, it.gstRate) : 0; };
   App.gstLabel = function (rate) { return "GST " + App.rateOf(rate) + "%"; };
@@ -598,7 +607,41 @@
   App.fobItem = function () { return DUMMY.items.filter(function (i) { return i.kind === "Key fob"; })[0] || null; };
   App.fobDeposit = function () { return App.itemPrice(App.fobItem()); };
   // #144: re-work every package's bill price when the GST setting changes (and once at load).
-  App.applyGst = function () { DUMMY.packages.forEach(function (k) { if (k.priceHistory) App.derivePackage(k); }); };
+  App.applyGst = function () { App.syncGst(); DUMMY.packages.forEach(function (k) { if (k.priceHistory) App.derivePackage(k); }); };
+  App.applyGst();
+  // #145 GST rate change: the CEO picks "Effective from" (default today, future allowed). History keeps old -> new, from, who, when.
+  App.GstRate = {
+    canEdit: function () { var u = App.demoUser(); return !!u && (u.roleKey === "CEO" || u.roleKey === "SUPER_ADMIN"); },
+    set: function (x, rate, from, byId) {
+      x.gstHistory = x.gstHistory || [];
+      var prev = App.rateOn(x, from);
+      x.gstHistory = x.gstHistory.filter(function (h) { return h.from !== from; });
+      x.gstHistory.push({ rate: rate, from: from, byUserId: byId, at: new Date().toISOString(), prev: prev });
+      App.applyGst();
+    },
+    ask: function (x, rate, what, cb) {
+      var m = App.makeModal("gstFromModal"), t = App.todayIso(), cur = App.rateOn(x, t);
+      m.title.textContent = "Change GST rate · " + what;
+      m.body.innerHTML = '<dl class="kv kv-wide"><dt>Now</dt><dd>' + cur + "%</dd><dt>New</dt><dd><strong>" + rate + "%</strong></dd></dl>" +
+        '<div class="field mt-3"><label for="gstFrom">Effective from <span class="req">*</span></label><input class="input" type="date" id="gstFrom" min="' + t + '" value="' + t + '">' +
+        '<span class="hint">Today or a future date. Sales use the rate valid on the sale date; bills already made keep their rate.</span><span class="error" data-gst-from-err hidden></span></div>';
+      App.enhanceDate(m.body.querySelector("#gstFrom"));
+      m.foot.innerHTML = '<button class="btn" data-close>Cancel</button><button class="btn btn-primary" data-save>Save rate</button>';
+      m.foot.querySelector("[data-save]").onclick = function () {
+        var v = m.body.querySelector("#gstFrom").value, er = m.body.querySelector("[data-gst-from-err]");
+        if (!v || v < t) { er.textContent = !v ? "Pick a date." : "The date can't be in the past."; er.hidden = false; return; }
+        App.close(m.el); cb(v);
+      };
+      App.openModal("gstFromModal");
+    },
+    historyHtml: function (x) {
+      var h = (x.gstHistory || []).slice().sort(function (a, b) { return a.from < b.from ? 1 : -1; }), t = App.todayIso();
+      if (!h.length) return "";
+      return '<div class="field" data-gst-history><label>GST rate history</label><div class="table-wrap"><table class="table table-compact"><thead><tr><th>Change</th><th>From</th><th>Who</th><th>When</th></tr></thead><tbody>' +
+        h.map(function (e) { return "<tr><td>" + (e.prev == null ? "Start · " + e.rate + "%" : e.prev + "% → <strong>" + e.rate + "%</strong>") + (e.from > t ? ' <span class="badge badge-info">Upcoming</span>' : "") +
+          "</td><td>" + App.esc(App.fmtIsoDate(e.from)) + "</td><td>" + App.esc(App.userLabel(e.byUserId)) + "</td><td>" + App.esc(App.fmtShortWhen(e.at)) + "</td></tr>"; }).join("") + "</tbody></table></div></div>";
+    }
+  };
   // The company setting survives reloads in this browser session (like Display prefs); the real app stores it per tenant.
   App.setPricesIncludeGst = function (on) { DUMMY.salesRules.pricesIncludeGst = !!on; App.sessionSet("gstIncl", on ? "yes" : "no"); App.applyGst(); App.dataChanged(); };
   (function () { var v = App.sessionGet("gstIncl"); if (v === "no" || v === "yes") { DUMMY.salesRules.pricesIncludeGst = v === "yes"; App.applyGst(); } })();
@@ -1335,8 +1378,11 @@
   PT.policy = function (v) { var l = DUMMY.ptPolicyVersions; return (v ? l.filter(function (x) { return x.v === v; })[0] : l[l.length - 1]) || l[l.length - 1]; };
   PT.rules = function (v) { return PT.policy(v).values; };
   PT.FIELDS = [["whoCanBook", "Who can book", ["Client and trainer", "Trainer only", "Client only"]], ["freeCancelHours", "Free cancel before", "hours"], ["graceMinutes", "Grace after start", "minutes"],
-    ["noShowUses", "No-show uses a session", "yesno"], ["noShowPays", "No-show pays the trainer", "yesno"], ["trainerMissPays", "Trainer miss pays the trainer", "yesno"],
-    ["disputeHours", "Client can say \"I was there\" within", "hours"], ["reminderHours", "Reminder before start", "hours"], ["pinLength", "Session PIN length", "digits"]];
+    ["noShowUses", "No-show uses a session", "yesno"],
+    ["disputeHours", "Client can say \"I was there\" / \"Trainer didn't come\" within", "hours"], ["reminderHours", "Reminder before start", "hours"], ["pinLength", "Session PIN length", "digits"], ["pinLockAfter", "Wrong PIN tries before the session locks", "tries"]];
+  // #145 pay rules (fixed, not a setting): Done, No-show and Late cancel pay the trainer; Trainer miss pays only when the MXM
+  // decides the dispute in the trainer's favour. Only the trainer marks Done, by typing the client's PIN.
+  PT.PAY_RULES = [["Done", "Paid"], ["No-show", "Paid"], ["Late cancel (by client)", "Paid"], ["Trainer miss", "Not paid · paid only if the MXM decides the dispute for the trainer"]];
   PT.savePolicy = function (values, me) {
     var cur = PT.rules(), ch = [];
     PT.FIELDS.forEach(function (f) { if (String(cur[f[0]]) !== String(values[f[0]])) ch.push(f[1] + " " + PT.fmtVal(f, cur[f[0]]) + " → " + PT.fmtVal(f, values[f[0]])); });
@@ -1429,7 +1475,7 @@
   PT.badge = function (s) { var x = PT.STATUS[s.status]; return '<span class="badge ' + x[0] + '">' + x[1] + "</span>"; };
   PT.sessionsOf = function (pid) { return DUMMY.ptSessions.filter(function (s) { return s.personId === pid; }).sort(function (a, b) { return (a.date + a.time) < (b.date + b.time) ? -1 : 1; }); };
   PT.usesSession = function (s) { var r = PT.rules(s.policyV); return s.status === "Done" || ((s.status === "No-show" || s.status === "Late cancel") && r.noShowUses); };
-  PT.paysTrainer = function (s) { var r = PT.rules(s.policyV); return s.status === "Done" || ((s.status === "No-show" || s.status === "Late cancel") && r.noShowPays) || (s.status === "Trainer miss" && r.trainerMissPays); };
+  PT.paysTrainer = function (s) { return s.status === "Done" || s.status === "No-show" || s.status === "Late cancel" || (s.status === "Trainer miss" && !!s.dispute && s.dispute.status === "Trainer"); };
   PT.used = function (p) { if (!p || !p.pt) return 0; var st = p.pt.start.slice(0, 10); return PT.sessionsOf(p.id).filter(function (s) { return s.date >= st && PT.usesSession(s); }).length; };
   PT.doneNo = function (s) { var p = App.byId(DUMMY.people, s.personId); return PT.sessionsOf(s.personId).filter(function (x) { return PT.usesSession(x) && (x.date + x.time) <= (s.date + s.time); }).length + " of " + (p.pt ? p.pt.sessions : "—"); };
   PT.newPin = function () { var n = PT.rules().pinLength, s = ""; for (var i = 0; i < n; i++) s += Math.floor(Math.random() * 10); return s; };
@@ -1463,8 +1509,20 @@
     return s.status;
   };
   // PIN at the session: Booked -> Done; still Requested but the client came -> accept + done.
+  // #145: wrong PIN 5 times (policy pinLockAfter) -> the session is locked for PIN and goes to MXM Today ("PIN locked").
+  PT.pinTriesLeft = function (s) { return Math.max(0, (PT.rules(s.policyV).pinLockAfter || 5) - (s.pinFails || 0)); };
   PT.enterPin = function (s, pin) {
-    if (String(pin) !== String(s.pin)) return false;
+    if (s.pinLocked) return false;
+    if (String(pin) !== String(s.pin)) {
+      s.pinFails = (s.pinFails || 0) + 1;
+      if (!PT.pinTriesLeft(s)) {
+        s.pinLocked = { at: new Date().toISOString() };
+        var lp = App.byId(DUMMY.people, s.personId);
+        PT.mxmNotice(lp, "PIN locked · " + lp.name + " · " + App.fmtIsoDate(s.date) + " " + PT.timeText(s.time) + " · wrong PIN " + s.pinFails + " times");
+      }
+      return false;
+    }
+    s.pinFails = 0;
     s.status = "Done"; s.doneAt = new Date().toISOString(); if (!s.acceptedAt) s.acceptedAt = s.doneAt;
     var p = App.byId(DUMMY.people, s.personId);
     PT.clientNotice(s.personId, "done", "Session " + PT.doneNo(s) + " done");
@@ -1473,11 +1531,19 @@
   };
   PT.wasThere = function (s) { s.dispute = { kind: "wasThere", at: new Date().toISOString(), status: "Open" }; PT.mxmNotice(App.byId(DUMMY.people, s.personId), "Client says \"I was there\" · " + App.byId(DUMMY.people, s.personId).name + " · " + App.fmtIsoDate(s.date) + " " + PT.timeText(s.time)); };
   PT.trainerDidntCome = function (s) { s.status = "Trainer miss"; s.dispute = { kind: "trainerMiss", at: new Date().toISOString(), status: "Open" }; PT.mxmNotice(App.byId(DUMMY.people, s.personId), "Trainer didn't come · " + App.byId(DUMMY.people, s.personId).name + " · " + App.fmtIsoDate(s.date) + " " + PT.timeText(s.time)); };
+  // Client claims within the dispute window (24 h): "I was there" on a No-show; "Trainer didn't come" once the start has passed.
+  PT.inClaimWindow = function (s) { var h = (new Date() - PT.at(s.date, s.time)) / 3600000; return h >= 0 && h <= PT.rules(s.policyV).disputeHours; };
+  PT.canNoCome = function (s) { return (s.status === "Booked" || s.status === "No-show") && !s.dispute && PT.inClaimWindow(s); };
+  PT.unlockPin = function (s, by) { s.pinLocked = null; s.pinFails = 0; s.pinUnlockedBy = by; s.pinUnlockedAt = new Date().toISOString(); };
+  PT.pinLocks = function () { return DUMMY.ptSessions.filter(function (s) { return s.pinLocked && s.status === "Booked"; }); };
   PT.canDispute = function (s) { return s.status === "No-show" && !s.dispute && (new Date() - PT.at(s.date, s.time)) / 3600000 <= PT.rules(s.policyV).disputeHours; };
-  PT.decide = function (s, ok, by) {   // MXM decides an "I was there": ok = Done (counts as attended), else stays No-show
-    s.dispute.status = ok ? "Accepted" : "Rejected"; s.dispute.byUserId = by; s.dispute.decidedAt = new Date().toISOString();
+  // MXM decides. "I was there": ok = Done (attended), else stays No-show.
+  // "Trainer didn't come" (#145): ok = for the CLIENT (trainer miss, not used, not paid); not ok = for the TRAINER (status stays Trainer miss, trainer paid).
+  PT.decide = function (s, ok, by) {
+    var miss = s.dispute.kind === "trainerMiss";
+    s.dispute.status = miss ? (ok ? "Client" : "Trainer") : ok ? "Accepted" : "Rejected"; s.dispute.byUserId = by; s.dispute.decidedAt = new Date().toISOString();
     if (s.dispute.kind === "wasThere" && ok) s.status = "Done";
-    PT.clientNotice(s.personId, "decided", "Your session " + App.fmtIsoDate(s.date) + ": " + (ok ? "marked as attended" : "stays a no-show"));
+    PT.clientNotice(s.personId, "decided", "Your session " + App.fmtIsoDate(s.date) + ": " + (miss ? (ok ? "trainer miss confirmed · not used" : "the MXM decided for the trainer") : ok ? "marked as attended" : "stays a no-show"));
   };
   PT.disputes = function () { return DUMMY.ptSessions.filter(function (s) { return s.dispute && s.dispute.status === "Open"; }); };
   // Time rules (the real app: a job). Requested not accepted by start = Expired; Booked with no PIN after grace = No-show.
@@ -1486,7 +1552,7 @@
     DUMMY.ptSessions.forEach(function (s) {
       var st = PT.at(s.date, s.time);
       if (s.status === "Requested" && st <= now) s.status = "Expired";
-      else if (s.status === "Booked" && now - st > PT.rules(s.policyV).graceMinutes * 60000) s.status = "No-show";
+      else if (s.status === "Booked" && !s.pinLocked && now - st > PT.rules(s.policyV).graceMinutes * 60000) s.status = "No-show";   // a PIN-locked session waits for the MXM
     });
   };
   // Trainer's own items for a day: trial days + sessions.

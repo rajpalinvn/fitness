@@ -11,11 +11,11 @@ Mobile-first web screens for PT clients (the native app comes later). Open `feat
 | Sign in | Mobile number + code (mockup code 1234). Only PT clients with a running PT. |
 | Home | Popup per trainer request ("Sanjay asks: PT session Thu 3 Dec · 7:00 am" · Accept / Decline), PT package bar, next session with the **PIN**, requests waiting for the trainer, updates. |
 | Book | Day + the trainer's free slots → "Ask for this session" (the trainer accepts). Hidden when the policy says "Trainer only". |
-| My sessions | Every session with its status; "I was there" on a fresh no-show (within the dispute hours). |
+| My sessions | Every session with its status; within 24 h of the start (policy): "I was there" on a no-show and "Trainer didn't come" (#147). Clients never mark Done: the trainer types their PIN. |
 
 ## 2. Flow
 Popup Accept → Booked + PIN shown (trainer gets "accepted" in the bell only). Book → Requested → trainer accepts → Booked.
-Next session → Cancel (free before the free-cancel hours; later asks again: "Cancel anyway (counts as used)") · "Trainer didn't come" after the start → MXM.
+Next session → Cancel (free before the free-cancel hours; later asks again: "Cancel anyway (counts as used)") · "Trainer didn't come" after the start, within 24 h → MXM decides (for the client: not used, not paid; for the trainer: trainer paid, #145).
 
 ## 3. Fields
 | Field | Type | Required | Unique | Default | Notes |

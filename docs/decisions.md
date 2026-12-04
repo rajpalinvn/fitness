@@ -1051,3 +1051,25 @@ backwards; No = the entered price is the taxable value and GST is added on the b
 Collections: the old 18% / 12% assumption is gone; each ledger row carries the GST rate of its own line; deposits and
 deposit refunds use the deposit's rate; other refunds the rate of the line they refund. Items › "Tax categories" tab is now a
 read-only "GST rates" tab.
+
+145. Part 16 — GST rate history, key fob GST, PT pay rules.
+(1) Changing a package / item GST rate (CEO) opens a dialog "Effective from" (default today; future dates allowed, past not).
+Each package / item keeps a GST rate history: old → new, from date, who, when ("Upcoming" for future dates). Sales use the rate
+valid on the sale date; bills already made keep their rate (stored on the sale line; seeded sales use the rate valid on their start
+date). (2) Key fob deposit GST = 18% (prices include GST). Q19 closed: the seed history shows 0% until 30 Nov 2026 and 18% from
+1 Dec 2026, so older deposits keep 0%. (3) PT session pay rules are fixed (no longer policy toggles): Done, No-show and Late cancel
+pay the trainer; Trainer miss is paid only when the MXM decides the dispute for the trainer ("For the trainer" / "For the client").
+Clients never mark Done; the trainer types the client's PIN. Wrong PIN 5 times (policy "Wrong PIN tries before the session locks",
+default 5) locks the session: the trainer sees "PIN locked", the MXM is told and sees it in Today › PT session issues with Unlock.
+A locked session is not swept to No-show while it waits for the MXM.
+
+146. Reports › Collections › Cash drawer: per branch per day Opening (= the previous closed day's counted cash; first day = the
+branch float, ₹2,000 in the mockup), Cash in, Cash out (refunds), Expected (= opening + in − out), Counted, Difference (= counted −
+expected; a reason is required when not 0). Close day = count + lock; a closed day can't be edited. Days close in order (an earlier
+open day must be closed first). Grid rows: reports.cashView (CEO All, RM Branch, CM Branch) and reports.cashClose (CEO All, CM
+Branch). The cash drawer ignores the method / type / staff filters (it is the whole branch's cash).
+
+147. Client portal as built: Home · Book · My sessions (mobile-first). Sign-in with mobile + code; accept / decline trainer requests;
+book from the trainer's free slots; PIN shown; "I was there" (no-show) and "Trainer didn't come" within 24 h of the start (policy
+value). Today › Trials today shows "View all" only when there are more than 5; it opens the full list in place. Finance can view
+Collections (All) by default; no cash drawer for Finance unless the grid row is given.

@@ -21,7 +21,7 @@ My clients → Ask a session (modal) → client gets a popup. My trials → Log 
 ## 3. Fields
 | Field | Type | Required | Unique | Default | Notes |
 |---|---|---|---|---|---|
-| Client PIN | digits | Yes to mark done | — | — | Length from the PT session policy (4). Wrong PIN: "PIN does not match." Requested + right PIN = accept + done. |
+| Client PIN | digits | Yes to mark done | — | — | Length from the PT session policy (4). Wrong PIN: "PIN does not match · N tries left". 5 wrong tries (policy) lock the session: "PIN locked … The MXM checks and unlocks it." (#145). Requested + right PIN = accept + done. |
 | Ask a session · Day | date | Yes | — | today | No past days. |
 | Ask a session · Slot | chip | Yes | — | — | Only your free slots (weekly slots − leave − trial days − Requested / Booked sessions). |
 | Weekly slots | chips per day | — | — | — | Start times 6:00–20:00; slot length = Settings "PT slot length" (60 min). Turning off a slot keeps booked sessions. |

@@ -55,8 +55,8 @@
         '<div class="sbar-text"><strong>' + used + " of " + p.pt.sessions + ' used</strong><span class="sbar-key"><i class="sbar-dot usable"></i>' + use + " left to book</span></div></div>" +
         '<div class="cell-sub">Valid till ' + esc(App.fmtDate(p.pt.end)) + "</div></div>" +
       (next ? '<div class="mcard" data-next-session><div class="mcard-row"><strong>Next session</strong>' + PT.badge(next) + '</div><div>' + esc(when(next)) + " · " + esc(App.byId(D.users, next.trainerUserId).name) + "</div>" +
-          '<div class="cell-sub">Show this PIN to your trainer at the session</div><div class="mpin" data-pin>' + esc(next.pin) + "</div>" +
-          '<div class="mbtns"><button class="btn" data-ccancel="' + next.id + '">Cancel</button>' + (PT.at(next.date, next.time) <= new Date() ? '<button class="btn" data-nocome="' + next.id + '">Trainer didn\'t come</button>' : "") + "</div>" +
+          '<div class="cell-sub">Show this PIN to your trainer. Only your trainer marks the session done, by typing it.</div><div class="mpin" data-pin>' + esc(next.pin) + "</div>" +
+          '<div class="mbtns"><button class="btn" data-ccancel="' + next.id + '">Cancel</button>' + (PT.canNoCome(next) ? '<button class="btn" data-nocome="' + next.id + '">Trainer didn\'t come</button>' : "") + "</div>" +
           '<p class="hint">' + (PT.isLate(next) ? "Cancelling now is a late cancel: it counts as a no-show." : "Free to cancel until " + PT.rules(next.policyV).freeCancelHours + " hours before.") + "</p></div>"
         : '<div class="mcard state" data-no-next>' + icon("calendar") + '<p>No session booked.</p><button class="btn btn-primary" data-go="book">Book a session</button></div>') +
       (asked.length ? '<h2 class="mh2">Waiting for ' + esc(App.firstName(t)) + "</h2>" + asked.map(function (s) { return '<div class="mcard"><div class="mcard-row"><span>' + esc(when(s)) + "</span>" + PT.badge(s) + '</div><div class="mbtns"><button class="btn btn-ghost" data-ccancel="' + s.id + '">Withdraw</button></div></div>'; }).join("") : "") +
@@ -78,7 +78,9 @@
     var l = list(p).slice().reverse();
     return l.length ? l.map(function (s) {
       var acts = "";
-      if (PT.canDispute(s)) acts = '<div class="mbtns"><button class="btn" data-there="' + s.id + '">I was there</button></div><p class="hint">Within ' + PT.rules(s.policyV).disputeHours + " hours. The MXM decides.</p>";
+      // #145: within 24 h of the start: "I was there" (No-show) / "Trainer didn't come". The MXM decides.
+      if (PT.canDispute(s) || PT.canNoCome(s)) acts = '<div class="mbtns">' + (PT.canDispute(s) ? '<button class="btn" data-there="' + s.id + '">I was there</button>' : "") +
+        (PT.canNoCome(s) ? '<button class="btn" data-nocome="' + s.id + '">Trainer didn\'t come</button>' : "") + '</div><p class="hint">Within ' + PT.rules(s.policyV).disputeHours + " hours of the start. The MXM decides.</p>";
       if (s.dispute && s.dispute.status === "Open") acts = '<p class="hint">' + (s.dispute.kind === "wasThere" ? "You said \"I was there\"" : "You said the trainer didn't come") + " · the MXM decides.</p>";
       return '<div class="mcard" data-my-session="' + s.id + '"><div class="mcard-row"><strong>' + esc(when(s)) + "</strong>" + PT.badge(s) + "</div>" +
         '<div class="cell-sub">' + esc(App.byId(D.users, s.trainerUserId).name) + (s.status === "Done" ? " · session " + esc(PT.doneNo(s)) : s.status === "Late cancel" || s.status === "No-show" ? (PT.usesSession(s) ? " · counts as used" : "") : s.status === "Trainer miss" ? " · not used" : s.status === "Expired" ? " · not accepted in time · nothing used" : "") + "</div>" +

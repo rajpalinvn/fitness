@@ -25,7 +25,7 @@ load(LEADS, function () {
       ok("no tax categories left", !D().taxCategories && !D().packages.some(function (k) { return "taxCategoryId" in k; }) && !D().items.some(function (i) { return "taxCategoryId" in i; }));
       ok("every package 5% (services incl. trials, PT, add-ons)", D().packages.every(function (k) { return k.gstRate === 5; }));
       ok("accessories 18%", D().items.filter(function (i) { return i.kind === "Accessory"; }).every(function (i) { return i.gstRate === 18; }));
-      ok("key fob deposit 0% (default)", A().fobItem().gstRate === 0);
+      ok("key fob deposit 18% (#145)", A().fobItem().gstRate === 18);
       ok("40% used by nothing", !D().packages.concat(D().items).some(function (x) { return x.gstRate === 40; }));
       ok("Prices include GST default Yes", A().pricesIncludeGst() === true);
     });
@@ -38,7 +38,7 @@ load(LEADS, function () {
       ok("total = prices (incl. GST)", /₹24,349/.test(text("[data-total]")), text("[data-total]"));
       next(); next(); var ff = q("#cvFf"); ff.value = "FF-91501"; ff.dispatchEvent(new (W().Event)("input", { bubbles: true }));
       click(q('[data-fob="KF-S31-0013"]'));
-      ok("deposit line uses the deposit's rate (0%)", /GST 0% ₹0\.00/.test(text('[data-bl="dep"]')), text('[data-bl="dep"]'));
+      ok("deposit line uses the deposit's rate (18%)", /GST 18% ₹183\.05/.test(text('[data-bl="dep"]')), text('[data-bl="dep"]'));
       ok("no bad text", !badText(), badText());
     });
     load(PK, function () {
@@ -51,11 +51,11 @@ load(LEADS, function () {
       });
       load(IT, function () {
         step("Items: GST rate column + field", function () {
-          ok("Items list shows GST rate column", /GST rate/.test(text("#panel thead")) && /18%/.test(text('[data-item="it3"]')) && /0%/.test(text('[data-item="it1"]')));
+          ok("Items list shows GST rate column", /GST rate/.test(text("#panel thead")) && /18%/.test(text('[data-item="it3"]')) && /18%/.test(text('[data-item="it1"]')));
           click(q('[data-act="item"][data-id="it1"]'));
-          ok("Key fob GST rate editable, 0% with CA note", !!q("#itTax") && !q("#itTax").disabled && q("#itTax").value === "0" && /confirm with the CA/.test(text("#itemDrawer")));
-          var s = q("#itTax"); s.value = "18"; s.dispatchEvent(new (W().Event)("change", { bubbles: true })); click(q("#itemDrawer [data-save]"));
-          ok("save changes the fob rate", A().fobItem().gstRate === 18);
+          ok("Key fob GST rate editable, 18% (CA decision)", !!q("#itTax") && !q("#itTax").disabled && q("#itTax").value === "18" && /CA decision/.test(text("#itemDrawer")));
+          click(q("#itemDrawer [data-save]"));
+          ok("save without a rate change: no date dialog", !q("#gstFromModal.open") && A().fobItem().gstRate === 18);
           ok("deposit is still 1,200 incl. GST", A().fobDeposit() === 1200);
           click(q('[data-itab="tax"]'));
           ok("GST rates tab: 4 slabs with usage", qa("[data-slab]").length === 4 && /Accessories/.test(text('[data-slab="18"]')));
@@ -82,9 +82,9 @@ load(LEADS, function () {
                 var c = D().collections, by = function (t) { return c.filter(function (x) { return x.type === t; }); };
                 ok("service lines 5%", by("Sale payment").concat(by("Due collection"), by("Paid trial")).every(function (x) { return x.gstRate === 5; }));
                 ok("accessories 18%", by("Accessories").every(function (x) { return x.gstRate === 18; }));
-                ok("deposits 0% (deposit's rate)", by("Key fob deposit").concat(by("Deposit forfeited")).every(function (x) { return x.gstRate === 0 && x.gst === 0; }));
+                ok("deposits: rate valid on the entry date (0% before 1 Dec 2026, 18% from 1 Dec)", by("Key fob deposit").concat(by("Deposit forfeited")).every(function (x) { return x.gstRate === (x.at.slice(0, 10) >= "2026-12-01" || new Date(x.at) >= new Date(2026, 11, 1) ? 18 : 0); }));
                 ok("deposit refunds use the deposit rate; other refunds their line's rate",
-                  c.filter(function (x) { return x.type === "Refund out" && /Key fob/.test(x.note); }).every(function (x) { return x.gstRate === 0; }) &&
+                  c.filter(function (x) { return x.type === "Refund out" && /Key fob/.test(x.note); }).every(function (x) { return x.gstRate === A().rateOn(A().fobItem(), (function (d) { return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); })(new Date(x.at))); }) &&
                   c.filter(function (x) { return x.type === "Refund out" && /accessories/i.test(x.note); }).every(function (x) { return x.gstRate === 18; }) &&
                   c.filter(function (x) { return x.type === "Refund out" && /trial/i.test(x.note); }).every(function (x) { return x.gstRate === 5; }));
                 ok("no 12% anywhere", !c.some(function (x) { return x.gstRate === 12; }));

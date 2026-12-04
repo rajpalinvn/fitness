@@ -106,7 +106,7 @@
     return D.ptQuotes.filter(function (q) { var p = App.byId(D.people, q.personId); return q.status === "Open" && p && inTopBranch(p) && App.scopeAllows("pt.quote", p, { strictOwn: true }) && App.daysFromToday(q.validTill + "T12:00:00") <= 2; })
       .sort(function (a, b) { return a.validTill < b.validTill ? -1 : 1; }).map(function (q) { return { q: q, p: App.byId(D.people, q.personId) }; });
   }
-  function sessionIssues() { return quoteRole() ? App.PT.disputes().map(function (s) { return { s: s, p: App.byId(D.people, s.personId) }; }).filter(function (x) { return inTopBranch(x.p) && App.scopeAllows("pt.quote", x.p, { strictOwn: true }); }) : []; }
+  function sessionIssues() { return quoteRole() ? App.PT.disputes().map(function (s) { return { s: s, p: App.byId(D.people, s.personId) }; }).concat(App.PT.pinLocks().map(function (s) { return { s: s, p: App.byId(D.people, s.personId), lock: true }; })).filter(function (x) { return inTopBranch(x.p) && App.scopeAllows("pt.quote", x.p, { strictOwn: true }); }) : []; }
   var PT_SECTIONS = [
     { k: "ptint", area: "m", t: "PT interest", ic: "user", tone: "amber", get: ptInterest, words: "from Sales · book a trial or decline", show: quoteRole,
       empty: "No PT interest waiting", allToast: "All open PT interest for your branch is listed here",
@@ -125,7 +125,7 @@
           status: '<span class="badge badge-warning">Re-assess due</span>', action: btn("pttrial", "Book PT trial", { p: p.id }) });
       } },
     { k: "pttrials", area: "m", t: "Trials today", ic: "clock", tone: "amber", get: trialsToday, words: "PT trial days today", show: quoteRole,
-      empty: "No PT trial today",
+      empty: "No PT trial today", expand: true,   // #147: "View all" only when more than 5; it opens the full list in place
       row: function (x) {
         return row({ open: x.p.id, title: esc(x.p.name) + ' <span class="muted">· ' + esc(x.d.slot ? App.PT.timeText(x.d.slot) : "any time") + "</span>",
           sub: "Day " + x.n + " of " + x.of + " · trainer " + esc(App.userTag(x.t.trainerUserId)) + " · " + esc(x.t.package),
@@ -151,9 +151,11 @@
         return row({ open: x.p.id, title: esc(x.p.name), sub: esc(x.q.package) + " · " + App.fmtMoney(App.Quote.money(x.q).final) + " · owner " + esc(x.p.ownerUserId ? App.userTag(x.p.ownerUserId) : "Unassigned"),
           status: '<span class="badge badge-danger" data-valid-till>' + (left <= 0 ? "Expires today" : left === 1 ? "Expires tomorrow" : "Expires in " + left + " days") + "</span>", action: "" });
       } },
-    { k: "ptissues", area: "m", t: "PT session issues", ic: "alert", tone: "red", get: sessionIssues, words: "\"I was there\" / trainer didn't come", show: quoteRole,
+    { k: "ptissues", area: "m", t: "PT session issues", ic: "alert", tone: "red", get: sessionIssues, words: "\"I was there\" / trainer didn't come / PIN locked", show: quoteRole,
       empty: "No session issues",
       row: function (x) {
+        if (x.lock) return row({ open: x.p.id, tab: "membership", title: esc(x.p.name) + ' <span class="muted">· ' + esc(App.fmtIsoDate(x.s.date)) + " " + esc(App.PT.timeText(x.s.time)) + "</span>",
+          sub: "Trainer " + esc(App.userTag(x.s.trainerUserId)) + " · wrong PIN " + (x.s.pinFails || 0) + " times", status: '<span class="badge badge-danger" data-pin-locked>PIN locked</span>', action: btn("ptunlock", "Unlock", { s: x.s.id }) });
         return row({ open: x.p.id, tab: "membership", title: esc(x.p.name) + ' <span class="muted">· ' + esc(App.fmtIsoDate(x.s.date)) + " " + esc(App.PT.timeText(x.s.time)) + "</span>",
           sub: "Trainer " + esc(App.userTag(x.s.trainerUserId)) + " · " + (x.s.dispute.kind === "wasThere" ? "client says \"I was there\"" : "client says the trainer didn't come"),
           status: App.PT.badge(x.s), action: btn("ptdecide", "Decide", { s: x.s.id }) });
@@ -356,9 +358,10 @@
       return '<section class="card today-sec" id="sec-' + s.k + '" data-area="' + s.area + '" aria-labelledby="h-' + s.k + '">' +
         '<header class="today-sec-head"><span class="tl-ico ' + (n ? s.tone : "green") + '">' + icon(s.ic, "ico-sm") + '</span><h2 id="h-' + s.k + '">' + esc(s.t) + "</h2>" +
           '<span class="tab-count">' + n + "</span>" +
-          (n ? (s.all ? '<a class="link-btn today-all" href="' + s.all + '">View all (' + n + ")</a>" : '<button class="link-btn today-all" data-toast="' + esc(s.allToast) + '" data-toast-kind="">View all (' + n + ")</button>") : "") +
+          (s.expand ? (n > MAX ? '<button class="link-btn today-all" data-expand="' + s.k + '">' + (OPEN[s.k] ? "Show less" : "View all (" + n + ")") + "</button>" : "")
+            : n ? (s.all ? '<a class="link-btn today-all" href="' + s.all + '">View all (' + n + ")</a>" : '<button class="link-btn today-all" data-toast="' + esc(s.allToast) + '" data-toast-kind="">View all (' + n + ")</button>") : "") +
         "</header>" +
-        (n ? '<ul class="today-list">' + list.slice(0, MAX).map(function (x, i, l) { return s.row(x, i, l); }).join("") + "</ul>" + (n > MAX ? '<p class="cell-sub today-more">+' + (n - MAX) + " more</p>" : "")
+        (n ? '<ul class="today-list">' + list.slice(0, OPEN[s.k] ? n : MAX).map(function (x, i, l) { return s.row(x, i, l); }).join("") + "</ul>" + (n > MAX && !OPEN[s.k] ? '<p class="cell-sub today-more">+' + (n - MAX) + " more</p>" : "")
           : '<div class="today-empty">' + icon("check") + "<span>" + esc(s.empty) + "</span></div>") +
         "</section>";
     }).join("") + "</div>";
@@ -366,7 +369,9 @@
   }
 
   // ---------- events ----------
+  var OPEN = {};
   document.addEventListener("click", function (e) {
+    var ex = e.target.closest("[data-expand]"); if (ex) { OPEN[ex.dataset.expand] = !OPEN[ex.dataset.expand]; render(); return; }
     var a = e.target.closest("[data-act]");
     if (a && document.getElementById("sections").contains(a) || a && a.dataset.act === "retry") {
       var d = a.dataset;
@@ -379,6 +384,7 @@
       if (d.act === "pttrial") App.PTUI.bookTrial(d.p);
       if (d.act === "ptform") { var pp = App.byId(D.people, d.p); App.PTUI.form(d.p, App.Assess.open(pp).n); }
       if (d.act === "ptdecide") App.PTUI.decide(d.s);
+      if (d.act === "ptunlock") App.PTUI.unlock(d.s);
       if (d.act === "ff") App.addFfId(d.p);
       if (d.act === "renew") App.Renew.open(d.p);
       if (d.act === "fob") App.assignFob(d.p);

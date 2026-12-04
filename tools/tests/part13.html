@@ -94,13 +94,21 @@ load(PG, function () {
         ok("only Sec 31 rows", qa("[data-cash-row]").length > 0 && Array.prototype.every.call(qa("[data-cash-row]"), function (r) { return /^b1\|/.test(r.dataset.cashRow); }));
         var today = q('[data-cash-row="b1|' + iso(0) + '"]');
         ok("today open with Close day", today && /Open/.test(today.innerText) && !!today.querySelector("[data-close-day]"));
+        // #146: opening / in / out / expected / counted / difference; reason when not 0; closed day locked.
         var cin = 0, cout = 0; D().collections.forEach(function (x) { if (x.branchId === "b1" && x.method === "Cash" && dayOf(x.at) === iso(0)) { if (x.amount > 0) cin += x.amount; else cout -= x.amount; } });
-        ok("net cash to hand over = cash in − cash out", today.children[4].innerText.indexOf(rupees(cin - cout)) > -1, today.children[4].innerText);
-        ok("past day shows Day closed by Sunita + note", /Day closed[\s\S]*by Sunita[\s\S]*Handed to bank pickup/.test(text('[data-cash-row="b1|' + iso(-1) + '"]')) || iso(-1) < iso(-((new Date().getDay() + 6) % 7)));
+        var y = D().cashDays.filter(function (c) { return c.branchId === "b1" && c.date === iso(-1); })[0];
+        ok("opening = yesterday's counted cash", today.children[2].innerText.indexOf(rupees(y.counted)) > -1, today.children[2].innerText);
+        ok("expected = opening + in − out", today.children[5].innerText.indexOf(rupees(y.counted + cin - cout)) > -1, today.children[5].innerText);
+        ok("past day: Closed · locked by Sunita + note", /Closed · locked[\s\S]*Sunita[\s\S]*Handed to bank pickup/.test(text('[data-cash-row="b1|' + iso(-1) + '"]')) || iso(-1) < iso(-((new Date().getDay() + 6) % 7)));
         click(today.querySelector("[data-close-day]"));
-        ok("close day modal shows the totals", /Net cash to hand over/.test(text("#closeDayModal")));
-        q("#cdNote").value = "Counted twice"; click(q("#closeDayModal [data-save]"));
-        ok("today now closed by Sunita with note", /Day closed[\s\S]*by Sunita[\s\S]*Counted twice/.test(text('[data-cash-row="b1|' + iso(0) + '"]')));
+        ok("close day modal: opening, in, out, expected", /Opening cash/.test(text("#closeDayModal")) && /Expected in the drawer/.test(text("#closeDayModal")));
+        click(q("#closeDayModal [data-save]")); ok("counted cash required", /Enter the counted cash/.test(text("#closeDayModal")));
+        var cnt = q("#cdCount"); cnt.value = String(y.counted + cin - cout - 50); cnt.dispatchEvent(new (W().Event)("input", { bubbles: true }));
+        ok("difference shown live (− ₹50 short)", /− ₹50 short/.test(text("[data-cd-diff]")) && !q("[data-cd-reason-f]").hidden);
+        click(q("#closeDayModal [data-save]")); ok("reason required when not 0", /A reason is needed/.test(text("#closeDayModal")));
+        q("#cdReason").value = "Change given twice"; q("#cdNote").value = "Counted twice"; click(q("#closeDayModal [data-save]"));
+        var tr = q('[data-cash-row="b1|' + iso(0) + '"]');
+        ok("today closed + locked, difference − ₹50 with reason", /Closed · locked[\s\S]*Sunita[\s\S]*Change given twice[\s\S]*Counted twice/.test(tr.innerText) && /− ₹50/.test(tr.querySelector("[data-diff]").innerText) && !tr.querySelector("[data-close-day]"));
         ok("no bad text", !badText(), badText());
       });
       session("Regional Manager");

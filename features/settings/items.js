@@ -16,7 +16,7 @@
     return b && b !== "all" ? allowed.filter(function (x) { return x === b; }) : allowed;
   }
   function multi() { return branches().length > 1; }
-  function rateText(it) { return typeof it.gstRate === "number" ? it.gstRate + "%" : "Not set yet"; }
+  function rateText(it) { var up = App.gstUpcoming(it); return (typeof it.gstRate === "number" ? it.gstRate + "%" : "Not set yet") + (up ? " → " + up.rate + "% from " + App.fmtIsoDate(up.from) : ""); }
   function who(id) { return App.userName(id); }
 
   // ---------- frame ----------
@@ -77,7 +77,8 @@
         : '<div class="field"><label>Selling price</label><div class="input input-static muted">Admin only</div></div>') +
       '<div class="field"><label for="itTax">GST rate <span class="req">*</span></label><select class="input" id="itTax" data-f="gstRate"' + ro + ">" + App.gstSlabs().map(function (r) {
         return '<option value="' + r + '"' + (Number(F.gstRate) === r ? " selected" : "") + ">" + r + "%</option>"; }).join("") + "</select>" +
-        '<span class="hint">' + (fob ? "Deposit GST is a default only (0%), still to confirm with the CA. Deposits and deposit refunds use this rate." : "GST 2.0 slabs. Accessories default 18%.") + "</span></div>" +
+        '<span class="hint">' + (fob ? "Deposit GST 18% (#145, CA decision). Deposits and deposit refunds use this rate." : "GST 2.0 slabs. Accessories default 18%.") + " A change asks for an effective-from date.</span></div>" +
+      (F.id ? '<div class="field span-2">' + App.GstRate.historyHtml(App.byId(D.items, F.id)) + "</div>" : "") +
       '<div class="field"><label class="check"><input type="checkbox" data-f="active"' + (F.active ? " checked" : "") + ro + "> Active</label></div>" +
       "</div>" +
       '<fieldset class="reserved" disabled><legend>Return / refund policy <span class="badge badge-demo">Reserved · not used yet</span></legend>' +
@@ -94,10 +95,14 @@
     if (F.costPrice === "" || Number(F.costPrice) < 0) e.costPrice = "Enter the cost price.";
     if (F.sellingPrice === "" || !(Number(F.sellingPrice) > 0)) e.sellingPrice = F.kind === "Key fob" ? "Enter the deposit amount." : "Enter the selling price.";
     errors = e; if (Object.keys(e).length) { renderItemForm(); return; }
-    var it = F.id ? App.byId(D.items, F.id) : { id: "it" + (Date.now() % 100000), kind: "Accessory" };
-    Object.assign(it, { name: F.name.trim(), costPrice: Number(F.costPrice), sellingPrice: Number(F.sellingPrice), gstRate: Number(F.gstRate), active: F.active });
-    if (!F.id) D.items.push(it);
-    App.close(dr.el); App.toast(it.name + " saved", "success"); App.dataChanged();
+    var it = F.id ? App.byId(D.items, F.id) : { id: "it" + (Date.now() % 100000), kind: "Accessory" }, rate = Number(F.gstRate);
+    // #145: a changed GST rate asks "Effective from" first (default today, future allowed).
+    if (F.id && rate !== App.rateOn(it) && !F._gstFrom) { App.GstRate.ask(it, rate, it.name, function (from) { F._gstFrom = from; saveItem(); }); return; }
+    Object.assign(it, { name: F.name.trim(), costPrice: Number(F.costPrice), sellingPrice: Number(F.sellingPrice), active: F.active });
+    var msg = it.name + " saved";
+    if (!F.id) { it.gstRate = rate; it.gstHistory = [{ rate: rate, from: App.todayIso(), byUserId: App.me().id, at: new Date().toISOString(), prev: null }]; D.items.push(it); }
+    else if (F._gstFrom) { var was = App.rateOn(it, F._gstFrom); App.GstRate.set(it, rate, F._gstFrom, App.me().id); msg = it.name + " · GST " + was + "% → " + rate + "% from " + App.fmtIsoDate(F._gstFrom); }
+    App.close(dr.el); App.toast(msg, "success"); App.dataChanged();
   }
 
   // ---------- Accessory stock ----------

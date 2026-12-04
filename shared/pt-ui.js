@@ -340,12 +340,12 @@
     var p = person(s.personId), m = App.makeModal("ptDecideModal"), was = s.dispute.kind === "wasThere";
     m.title.textContent = (was ? "\"I was there\" · " : "Trainer didn't come · ") + p.name;
     m.body.innerHTML = '<dl class="kv"><dt>Session</dt><dd>' + esc(App.fmtIsoDate(s.date)) + " · " + esc(PT.timeText(s.time)) + " · " + esc(user(s.trainerUserId).name) + "</dd><dt>Now</dt><dd>" + PT.badge(s) + "</dd><dt>Raised</dt><dd>" + esc(App.fmtShortWhen(s.dispute.at)) + "</dd></dl>" +
-      '<p class="muted">' + (was ? "Attended = the session counts as Done (used, trainer paid). Not attended = it stays a No-show." : "Trainer miss: not used, not paid. Confirm, or mark that the trainer did come (Done).") + "</p>";
-    m.foot.innerHTML = '<button class="btn" data-no>' + (was ? "Not attended" : "Confirm trainer miss") + '</button><button class="btn btn-primary" data-yes>' + (was ? "Attended" : "Trainer came (Done)") + "</button>";
+      '<p class="muted">' + (was ? "Attended = the session counts as Done (used, trainer paid). Not attended = it stays a No-show (used, trainer paid)." :
+        "For the client = Trainer miss: the session is not used and the trainer is not paid. For the trainer = the trainer is paid (#145).") + "</p>";
+    m.foot.innerHTML = '<button class="btn" data-no>' + (was ? "Not attended" : "For the trainer (paid)") + '</button><button class="btn btn-primary" data-yes>' + (was ? "Attended" : "For the client (not paid)") + "</button>";
     function go(ok) {
-      if (was) PT.decide(s, ok, me().id);
-      else { s.dispute.status = ok ? "Rejected" : "Accepted"; s.dispute.byUserId = me().id; s.dispute.decidedAt = new Date().toISOString(); if (ok) s.status = "Done"; }
-      App.addTimeline(p.id, "milestone", "PT session " + App.fmtIsoDate(s.date) + " · " + (was ? (ok ? "\"I was there\" accepted · Done" : "\"I was there\" rejected · stays No-show") : (ok ? "trainer came · Done" : "trainer miss confirmed")) + " · by " + App.firstName(me()));
+      PT.decide(s, ok, me().id);
+      App.addTimeline(p.id, "milestone", "PT session " + App.fmtIsoDate(s.date) + " · " + (was ? (ok ? "\"I was there\" accepted · Done" : "\"I was there\" rejected · stays No-show") : (ok ? "trainer miss confirmed · not paid" : "decided for the trainer · trainer paid")) + " · by " + App.firstName(me()));
       App.close(m.el); App.toast("Decision saved", "success"); App.dataChanged();
     }
     m.foot.querySelector("[data-yes]").onclick = function () { go(true); };
@@ -360,10 +360,28 @@
     return '<section class="corp-sec" data-pt-sessions><h4 class="sec-title">Sessions</h4>' + (l.length ? '<table class="table table-compact"><thead><tr><th>Day</th><th>Time</th><th>Status</th><th>Trainer paid</th><th>Policy</th></tr></thead><tbody>' +
       l.slice().reverse().map(function (s) { return '<tr data-sid="' + s.id + '"><td>' + esc(App.fmtIsoDate(s.date)) + "</td><td>" + esc(PT.timeText(s.time)) + "</td><td>" + PT.badge(s) +
         (s.dispute && s.dispute.status === "Open" ? ' <span class="badge badge-warning">' + (s.dispute.kind === "wasThere" ? "Says \"I was there\"" : "Says trainer didn't come") + "</span>" + (canBk ? ' <button class="link-btn" data-pd="ptDecide" data-sid="' + s.id + '">Decide</button>' : "") : "") +
+        (s.pinLocked && s.status === "Booked" ? ' <span class="badge badge-danger" data-pin-locked>PIN locked</span>' + (canBk ? ' <button class="link-btn" data-pd="ptUnlock" data-sid="' + s.id + '">Unlock</button>' : "") : "") +
+        (s.dispute && s.dispute.kind === "trainerMiss" && s.dispute.status === "Trainer" ? ' <span class="cell-sub">decided for the trainer</span>' : "") +
         (s.requestedBy === "mxm" ? ' <span class="cell-sub">backup by MXM</span>' : "") + "</td><td>" + (["Done", "No-show", "Late cancel", "Trainer miss"].indexOf(s.status) > -1 ? (PT.paysTrainer(s) ? "Yes" : "No") : "—") + "</td><td>v" + s.policyV + "</td></tr>"; }).join("") +
       "</tbody></table>" : '<p class="muted">No sessions yet. The client or the trainer books from their screens.</p>') +
-      (canBk ? '<button class="btn btn-sm mt-2" data-pd="ptBackup">' + icon("calendar") + "Book session (backup)</button>" : "") + "</section>";
+      (canBk ? '<button class="btn btn-sm mt-2" data-pd="ptBackup">' + icon("calendar") + "Book session (backup)</button>" : "") +
+      '<p class="hint mt-2" data-pay-rules>Trainer paid: Done, No-show, Late cancel. Trainer miss: only if the MXM decides for the trainer. Only the trainer marks Done, with the client\'s PIN.</p></section>';
+  }
+  // #145: MXM unlocks a PIN-locked session (5 wrong PINs). The trainer can then type the PIN again.
+  function unlock(sid) {
+    var s = App.byId(D.ptSessions, sid); if (!s || !s.pinLocked) return;
+    var p = person(s.personId), m = App.makeModal("ptUnlockModal");
+    m.title.textContent = "PIN locked · " + p.name;
+    m.body.innerHTML = '<dl class="kv"><dt>Session</dt><dd>' + esc(App.fmtIsoDate(s.date)) + " · " + esc(PT.timeText(s.time)) + " · " + esc(user(s.trainerUserId).name) + "</dd><dt>Wrong PIN</dt><dd>" + (s.pinFails || 0) + " times</dd></dl>" +
+      '<p class="muted">Check with the client and the trainer, then unlock so the trainer can type the client\'s PIN again.</p>';
+    m.foot.innerHTML = '<button class="btn" data-close>Cancel</button><button class="btn btn-primary" data-save>Unlock PIN</button>';
+    m.foot.querySelector("[data-save]").onclick = function () {
+      PT.unlockPin(s, me().id);
+      App.addTimeline(p.id, "milestone", "PT session " + App.fmtIsoDate(s.date) + " · PIN unlocked by " + App.firstName(me()));
+      App.close(m.el); App.toast("PIN unlocked", "success"); App.dataChanged();
+    };
+    App.openModal("ptUnlockModal");
   }
 
-  App.PTUI = { interest: interest, decline: decline, bookTrial: bookTrial, dayLog: dayLog, form: form, noSale: noSale, backup: backup, decide: decide, sessionsHtml: sessionsHtml, ageText: ageText, isMxm: isMxm };
+  App.PTUI = { interest: interest, decline: decline, bookTrial: bookTrial, dayLog: dayLog, form: form, noSale: noSale, backup: backup, decide: decide, unlock: unlock, sessionsHtml: sessionsHtml, ageText: ageText, isMxm: isMxm };
 })();

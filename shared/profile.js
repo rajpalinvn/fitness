@@ -915,9 +915,13 @@
     return '<span class="badge ' + (st.cls === "amber" ? "badge-warning" : st.cls === "red" ? "badge-danger" : "badge-success") + '">' + esc(st.text) + "</span>";
   }
   var CAT_TXT = { membership: "Membership", pt: "PT", premium: "Premium PT" };
-  // #144: GST rate per sale line = the rate stored at sale, else the package's current rate.
+  // #144 / #145: GST rate of a sale line = the rate stored at sale, else the package's rate valid on the sale date (old bills keep their rate).
+  function lineRate(line) {
+    var k = line && App.byId(D.packages, line.packageId);
+    return typeof line.gstRate === "number" ? line.gstRate : k && typeof k.gstRate === "number" ? App.rateOn(k, String(line.start || "").slice(0, 10) || App.todayIso()) : null;
+  }
   function gstKv(line) {
-    var k = App.byId(D.packages, line.packageId), rate = typeof line.gstRate === "number" ? line.gstRate : k && typeof k.gstRate === "number" ? k.gstRate : null;
+    var rate = lineRate(line);
     if (rate == null) return "";
     var g = App.gstSplit(line.finalPrice != null ? line.finalPrice : line.price || 0, rate);
     return '<dt>GST</dt><dd data-gst-kv>' + rate + "% · " + App.fmtMoney2(g.gst) + ' <span class="cell-sub">taxable ' + App.fmtMoney2(g.base) + "</span></dd>";
@@ -926,7 +930,7 @@
     var l = x.line, pt = x.cat === "pt";
     var dates = x.kind === "nextPt" ? "Starts when the current PT finishes" : App.fmtDate(l.start) + " – " + App.fmtDate(l.end);
     return '<div class="pkg-card pkg-' + x.when + '" data-pkg-card="' + x.cat + "-" + x.when + '"><div class="pkg-card-top"><span class="cell-sub">' + CAT_TXT[x.cat] + "</span>" + whenBadge(x) + "</div>" +
-      '<div class="cell-title">' + esc(l.package) + "</div><div class=\"cell-sub\">" + esc(dates) + "</div>" +
+      '<div class="cell-title">' + esc(l.package) + "</div><div class=\"cell-sub\">" + esc(dates) + (lineRate(l) != null ? ' · <span data-gst-card>GST ' + lineRate(l) + "%</span>" : "") + "</div>" +
       (pt && x.when === "running" && x.kind === "pt" ? sessionBar(p) : "") +
       '<div class="pkg-card-pay"><span class="muted">Payment</span> ' + payBadge(l) + (x.cat === "premium" && p.pt && p.pt.premium && x.when === "running" ? ' <span class="muted">· PT line</span> ' + payBadge(p.pt) : "") + "</div></div>";
   }
@@ -1172,7 +1176,8 @@
       case "ptForm": App.PTUI.form(p.id, (App.Assess.open(p) || App.Assess.last(p)).n); break;
       case "ptNoSale": App.PTUI.noSale(p.id); break;
       case "ptBackup": App.PTUI.backup(p.id); break;
-      case "ptDecide": App.PTUI.decide(t.dataset.sid); break;        // #136: after No sale, a PT trial starts the next assessment
+      case "ptDecide": App.PTUI.decide(t.dataset.sid); break;
+      case "ptUnlock": App.PTUI.unlock(t.dataset.sid); break;   // #145 PIN locked after 5 wrong tries        // #136: after No sale, a PT trial starts the next assessment
       case "cancelEdit": S.editing = false; render(); break;
       case "saveEdit": saveDetails(p); break;
       case "openDup": App.openProfile(t.dataset.id, { state: "normal" }); break;

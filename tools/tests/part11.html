@@ -270,7 +270,7 @@ part(function (done) {
   W().sessionStorage.setItem("mock.role", "CEO");
   load(PTS, function () {
     step("L: policy page + versions", function () {
-      ok("10 settings rows (9 fields + channels)", qa("[data-policy] .set-row").length === 10);
+      ok("9 settings rows (8 fields + channels; pay rules are fixed, #145)", qa("[data-policy] .set-row").length === 9);
       ok("channels: popup on; WhatsApp / SMS / email later, off", q('[data-ch="popup"]').checked && ["whatsapp", "sms", "email"].every(function (c) { return !q('[data-ch="' + c + '"]').checked && q('[data-ch="' + c + '"]').disabled; }));
       ok("history table: v2 current, v1", qa("[data-versions] tbody tr").length === 2 && /Free cancel 6 h → 4 h/.test(text("[data-versions]")));
       setVal("#ps-graceMinutes", "10");
