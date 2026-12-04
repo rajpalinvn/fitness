@@ -32,3 +32,9 @@ My clients → Ask a session (modal) → client gets a popup. My trials → Log 
 ## 4. States
 Empty (no items / no clients / no trials, `?debug` → Empty), loading (skeleton cards), error (Retry), success (toasts).
 Only your own items show (trainerUserId = you).
+
+## 6. Screen sizes (#148)
+- Phone < 768 px: bottom tabs, one column (as before).
+- 768–1023 px: left sidebar (icon + label), card grids, Availability as a week view (7 columns).
+- 1024 px+: 220 px sidebar; Today shows PT sessions and trials side by side; card grids 2–3 columns.
+- No horizontal scroll at 390 / 768 / 1024 / 1280 (tools/tests/part17.html).

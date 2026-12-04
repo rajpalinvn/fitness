@@ -1,0 +1,95 @@
+<!doctype html>
+<html><head><meta charset="utf-8"></head><body><pre id="out">running</pre>
+<iframe id="f" style="width:1280px;height:900px"></iframe>
+<script>
+// Part 17 (#148): trainer + client apps responsive. Phone < 768 bottom tabs; 768+ sidebar (trainer) / top nav (client); no horizontal scroll.
+var TR = "../../features/trainer-app/index.html?as=u13", CL = "../../features/client-app/index.html?as=p24";
+var out = [], fr = document.getElementById("f");
+function ok(name, cond, extra) { out.push((cond ? "PASS " : "FAIL ") + name + (extra != null && !cond ? "  [" + extra + "]" : "")); }
+function W() { return fr.contentWindow; } function Dc() { return W().document; }
+function q(s) { return Dc().querySelector(s); } function qa(s) { return Dc().querySelectorAll(s); }
+function click(el) { if (!el) throw new Error("missing element"); el.dispatchEvent(new (W().MouseEvent)("click", { bubbles: true })); }
+function step(name, fn) { try { fn(); } catch (e) { ok(name + " (threw)", false, e.message); } }
+function badText() { return /\bnull\b|\bundefined\b|Jan 0001|\[object Object\]|NaN|Invalid Date/.exec(Dc().body.innerText); }
+function noHScroll() { var e = Dc().documentElement; return e.scrollWidth <= e.clientWidth + 1; }
+function open(url, w, cb) { fr.style.width = w + "px"; fr.onload = function () { fr.onload = null; setTimeout(cb, 900); }; fr.src = url + (url.indexOf("?") > -1 ? "&" : "?") + "w=" + w; }
+function cs(el) { return W().getComputedStyle(el); }
+function tabs(app, w, list, cb) {   // visit each tab at width w, check no horizontal scroll
+  var i = 0;
+  (function nx() {
+    if (i >= list.length) { cb(); return; }
+    var k = list[i++]; click(q('[data-mtab="' + k + '"]'));
+    setTimeout(function () { ok(app + " " + k + " @" + w + ": no horizontal scroll", noHScroll(), Dc().documentElement.scrollWidth); ok(app + " " + k + " @" + w + ": no bad text", !badText(), badText()); nx(); }, 150);
+  })();
+}
+var WIDTHS = [390, 768, 1024, 1280];
+function trainerAt(n, cb) {
+  if (n >= WIDTHS.length) { cb(); return; }
+  var w = WIDTHS[n];
+  open(TR, w, function () {
+    step("trainer layout @" + w, function () {
+      var nav = q(".mapp-tabs"), r = nav.getBoundingClientRect();
+      ok("trainer shell has side layout class", q(".mapp").classList.contains("mapp-l-side"));
+      if (w < 768) ok("trainer @" + w + ": bottom tabs (phone as before)", r.width >= w - 2 && r.top > 100, r.width + "x" + r.top);
+      else ok("trainer @" + w + ": left sidebar", r.left < 2 && r.width === (w >= 1024 ? 220 : 96) && r.height > 300, r.left + "/" + r.width + "/" + r.height);
+      if (w >= 1024) ok("trainer Today @" + w + ": sessions and trials side by side", !!q("[data-wide-today]") && q('[data-col="sessions"]').getBoundingClientRect().top === q('[data-col="trials"]').getBoundingClientRect().top);
+      else ok("trainer Today @" + w + ": one list (no split)", !q("[data-wide-today]"));
+    });
+    tabs("trainer", w, ["today", "clients", "avail", "trials"], function () {
+      step("trainer grids @" + w, function () {
+        click(q('[data-mtab="clients"]'));
+        var g = q("[data-client-grid]");
+        ok("trainer @" + w + ": My clients " + (w < 768 ? "single column" : "card grid") + " with progress bars", !!g && (w < 768 ? cs(g).display === "flex" : cs(g).display === "grid") && qa("[data-client-grid] [data-pt-bar]").length > 0);
+        click(q('[data-mtab="avail"]'));
+        var wk = q("[data-week]");
+        ok("trainer @" + w + ": availability " + (w < 768 ? "stacked days" : "week view (7 columns)"), w < 768 ? cs(wk).display === "flex" : cs(wk).gridTemplateColumns.split(" ").length === 7);
+        click(q('[data-mtab="today"]'));
+      });
+      trainerAt(n + 1, cb);
+    });
+  });
+}
+function clientAt(n, cb) {
+  if (n >= WIDTHS.length) { cb(); return; }
+  var w = WIDTHS[n];
+  open(CL, w, function () {
+    step("client layout @" + w, function () {
+      var nav = q(".mapp-tabs"), r = nav.getBoundingClientRect(), hd = q(".mapp-top").getBoundingClientRect();
+      ok("client shell has top layout class", q(".mapp").classList.contains("mapp-l-top"));
+      if (w < 768) { ok("client @" + w + ": bottom tabs", r.top > 100); ok("client @" + w + ": Home single column (no membership / plans cards)", !q("[data-home-cols]") && !q("[data-plans-card]") && !!q("[data-pin]")); }
+      else {
+        ok("client @" + w + ": top nav under the header", Math.abs(r.top - hd.bottom) < 2, r.top + " vs " + hd.bottom);
+        var L = q('[data-col="left"]'), R = q('[data-col="right"]');
+        ok("client @" + w + ": Home 2 columns", !!L && !!R && L.getBoundingClientRect().top === R.getBoundingClientRect().top && R.getBoundingClientRect().left > L.getBoundingClientRect().left);
+        ok("client @" + w + ": left = next session + PIN", !!L.querySelector("[data-next-session] [data-pin]"));
+        ok("client @" + w + ": right = membership, PT progress, plans", !!R.querySelector("[data-mem-card]") && !!R.querySelector("[data-pt-card] .sbar") && !!R.querySelector("[data-plans-card]") && /PT/.test(R.querySelector("[data-plans-card]").innerText));
+      }
+    });
+    tabs("client", w, ["home", "book", "sessions"], function () {
+      step("client book @" + w, function () {
+        click(q('[data-mtab="book"]'));
+        var c = q("[data-slots-card] .chips");
+        if (c && w >= 768) ok("client @" + w + ": Book slots as a wider grid", cs(c).display === "grid" && cs(c).gridTemplateColumns.split(" ").length >= 3, cs(c).gridTemplateColumns);
+        else if (c) ok("client @" + w + ": Book slots chips as before", cs(c).display !== "grid");
+        click(q('[data-mtab="home"]'));
+      });
+      clientAt(n + 1, cb);
+    });
+  });
+}
+open(TR, 1280, function () {
+  W().sessionStorage.setItem("mock.role", "CEO");
+  trainerAt(0, function () {
+    clientAt(0, function () {
+      // switching width live re-renders the layout
+      open(TR, 1280, function () {
+        fr.style.width = "800px"; void Dc().documentElement.clientWidth; W().dispatchEvent(new (W().Event)("resize"));
+        setTimeout(function () {
+          step("live resize", function () { ok("trainer resize 1280 -> 800: Today goes back to one list", !q("[data-wide-today]") && noHScroll()); });
+          document.getElementById("out").textContent = out.join("\n");
+        }, 1200);
+      });
+    });
+  });
+});
+</script></body></html>

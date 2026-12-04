@@ -582,9 +582,12 @@
 // #140 I/J: mobile-first app shell for the trainer and client web apps (apps later). Staff pages keep data-shell.
 //   App.mobileShell({ el, app: "Trainer", user: "Sanjay Pillai", tabs: [{ k, t, ic }], active, onTab(k), onLogout(), bell: n })
 //   -> { body } (the scroll area). The login screen uses the same header without tabs.
+// #148: true when the window is at least this wide (phone < 768, tablet 768-1023, desktop 1024+).
+App.mappWide = function (px) { try { return window.matchMedia("(min-width: " + (px || 1024) + "px)").matches; } catch (e) { return false; } };
 App.mobileShell = function (o) {
   var esc = App.esc;
-  o.el.className = "mapp";
+  // #148: o.layout "side" (trainer: left sidebar from 768 px) or "top" (client: top nav from 768 px). Phones keep bottom tabs.
+  o.el.className = "mapp" + (o.layout ? " mapp-l-" + o.layout : "");
   o.el.innerHTML = '<header class="mapp-top"><span class="mapp-logo">FL</span><div class="mapp-title"><strong>' + esc(o.title || "") + '</strong><span class="cell-sub">Fitness Labs · ' + esc(o.app) + "</span></div>" +
     (o.user ? (o.bell != null ? '<span class="mapp-bell" title="Notifications" aria-label="' + o.bell + ' new">' + App.icon("bell") + (o.bell ? '<span class="nav-badge">' + o.bell + "</span>" : "") + "</span>" : "") +
       '<button class="btn btn-ghost btn-sm" data-mlogout aria-label="Log out ' + esc(o.user) + '">' + App.icon("logout") + "</button>" : "") + "</header>" +

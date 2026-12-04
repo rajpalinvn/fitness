@@ -1073,3 +1073,13 @@ Branch). The cash drawer ignores the method / type / staff filters (it is the wh
 book from the trainer's free slots; PIN shown; "I was there" (no-show) and "Trainer didn't come" within 24 h of the start (policy
 value). Today › Trials today shows "View all" only when there are more than 5; it opens the full list in place. Finance can view
 Collections (All) by default; no cash drawer for Finance unless the grid row is given.
+
+### 148 · Part 17: trainer app and client app responsive (2026-12-04)
+148. The trainer app and client app are the same pages on phone, tablet and desktop. Phone (< 768 px) is unchanged: bottom tabs,
+one column. 768 px and wider: the trainer app gets a left sidebar (icons with labels under them up to 1023 px, 220 px with labels
+beside the icons from 1024 px) and the client app gets a top nav under the header. Trainer: Today shows PT sessions and trials side
+by side from 1024 px (one list below that); sessions, My clients (with progress bars) and My trials show as a card grid (2–3
+columns, by width); Availability is a week view with one column per day. Client: Home has 2 columns from 768 px (left: trainer
+requests, next session with the PIN, waiting, updates; right: membership with days left, PT progress, My plans with status and end
+date); Book shows the free slots as a wider grid. No horizontal scroll at 390, 768, 1024 or 1280 px. Membership and My plans cards
+show only on the wide Home (phone stays as it was).

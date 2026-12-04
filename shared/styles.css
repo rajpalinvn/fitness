@@ -1138,3 +1138,43 @@ tr.dragging { opacity: .5; }
 [data-gst-incl] .seg { display: inline-flex; flex-wrap: nowrap; flex-shrink: 0; }
 [data-gst-incl] .seg-btn { white-space: nowrap; }
 .bill-gstline { white-space: nowrap; }
+
+/* ---------- #148 trainer + client apps: responsive (phone < 768 keeps bottom tabs; 768+ wide layouts) ---------- */
+.mapp, .mapp-body, .mapp-body > * { min-width: 0; }
+.mgrid { display: flex; flex-direction: column; gap: var(--space-3); }
+.mcols { display: flex; flex-direction: column; gap: var(--space-3); }
+.mcol { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
+.mplans { display: flex; flex-direction: column; gap: var(--space-2); }
+@media (min-width: 768px) {
+  .mapp-l-side, .mapp-l-top { max-width: none; border: 0; }
+  .mapp-l-side .mapp-body, .mapp-l-top .mapp-body { padding: var(--space-4); }
+  .mgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); align-items: start; }
+  .mgrid > .state { grid-column: 1 / -1; }
+  .mapp-l-side { display: grid; grid-template-columns: 96px minmax(0, 1fr); grid-template-rows: auto 1fr; min-height: 100vh; }
+  .mapp-l-side .mapp-top { grid-column: 1 / -1; }
+  .mapp-l-side .mapp-tabs { grid-row: 2; grid-column: 1; grid-auto-flow: row; grid-auto-rows: max-content; grid-auto-columns: auto; align-content: start; border-top: 0; border-right: 1px solid var(--color-border); position: sticky; top: 57px; height: calc(100vh - 57px); padding: var(--space-2) 0; }
+  .mapp-l-side .mapp-body { grid-row: 2; grid-column: 2; }
+  .mapp-l-side .mapp-tab { min-height: 64px; text-align: center; }
+  .mapp-l-side .mapp-tab.active, .mapp-l-top .mapp-tab.active { background: var(--color-surface-alt); }
+  .mapp-l-top .mapp-tabs { order: 1; position: sticky; top: 57px; z-index: 4; border-top: 0; border-bottom: 1px solid var(--color-border); grid-auto-columns: max-content; justify-content: center; }
+  .mapp-l-top .mapp-body { order: 2; width: 100%; max-width: 1120px; margin: 0 auto; }
+  .mapp-l-top .mapp-tab { flex-direction: row; gap: var(--space-2); min-height: 48px; padding: var(--space-2) var(--space-4); font-size: var(--font-size-sm); }
+  .mcols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: var(--space-4); }
+  .mweek { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--space-2); }
+  .mweek .mcard { padding: var(--space-2); }
+  .mweek .mcard-row { flex-direction: column; align-items: flex-start; gap: 0; }
+  .mweek .chips { flex-direction: column; flex-wrap: nowrap; }
+  .mweek .chip { width: 100%; justify-content: center; padding-left: var(--space-1); padding-right: var(--space-1); font-size: var(--font-size-xs); }
+  .mslots .chips { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); }
+  .mslots .chip { justify-content: center; }
+  .mbook { max-width: 760px; }
+  .mbook > .btn-primary { align-self: flex-start; min-width: 240px; }
+}
+@media (min-width: 1024px) {
+  .mapp-l-side { grid-template-columns: 220px minmax(0, 1fr); }
+  .mapp-l-side .mapp-tab { flex-direction: row; justify-content: flex-start; gap: var(--space-3); min-height: 48px; padding: var(--space-2) var(--space-4); font-size: var(--font-size-sm); text-align: left; }
+  .mtoday { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: var(--space-4); align-items: start; }
+  .mtoday .mgrid { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+  .mtoday .mcol:last-child .mgrid { grid-template-columns: minmax(0, 1fr); }
+  .mcols { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+}

@@ -22,7 +22,7 @@
   }
   function render() {
     var u = me(); if (!u) { login(); return; }
-    var sh = App.mobileShell({ el: el(), app: "Trainer", title: TABS.filter(function (t) { return t.k === S.tab; })[0].t, user: u.name, tabs: TABS, active: S.tab, bell: unread(),
+    var sh = App.mobileShell({ el: el(), app: "Trainer", title: TABS.filter(function (t) { return t.k === S.tab; })[0].t, user: u.name, tabs: TABS, active: S.tab, bell: unread(), layout: "side",
       onTab: function (k) { S.tab = k; render(); }, onLogout: function () { ss(KEY, null); render(); } });
     var b = sh.body;
     if (S.state === "loading") { b.innerHTML = '<div class="mcard"><div class="skeleton"></div><div class="skeleton"></div></div><div class="mcard"><div class="skeleton"></div></div>'; return; }
@@ -60,8 +60,14 @@
       '</strong><button class="btn btn-ghost" data-day="1" aria-label="Next day">' + icon("chevron-right") + "</button></div>" +
       (PT.onLeave(u.id, S.day) ? '<div class="callout callout-warn">' + icon("alert") + "<span>You are on leave this day.</span></div>" : "") +
       (reqs.length ? '<h2 class="mh2">Asked by clients</h2>' + reqs.map(function (s) { return itemCard({ k: "session", time: s.time, p: App.byId(D.people, s.personId), s: s }).replace('<strong>', "<strong>" + esc(App.fmtIsoDate(s.date)) + " · "); }).join("") : "") +
+      (App.mappWide(1024) && items.length ? wideDay(items) :   // #148: desktop = sessions and trials side by side
       '<h2 class="mh2">' + items.length + (items.length === 1 ? " item" : " items") + " · trials and sessions</h2>" +
-      (items.length ? items.map(itemCard).join("") : '<div class="mcard state" data-empty>' + icon("check") + "<p>Nothing booked " + (S.day === App.todayIso() ? "today" : "this day") + ".</p></div>");
+      (items.length ? '<div class="mgrid">' + items.map(itemCard).join("") + "</div>" : '<div class="mcard state" data-empty>' + icon("check") + "<p>Nothing booked " + (S.day === App.todayIso() ? "today" : "this day") + ".</p></div>"));
+  }
+  function wideDay(items) {
+    var ses = items.filter(function (x) { return x.k !== "trial"; }), tr = items.filter(function (x) { return x.k === "trial"; });
+    function col(k, t, l, none) { return '<section class="mcol" data-col="' + k + '"><h2 class="mh2">' + t + " · " + l.length + "</h2>" + (l.length ? '<div class="mgrid">' + l.map(itemCard).join("") + "</div>" : '<div class="mcard"><p class="muted">' + none + "</p></div>") + "</section>"; }
+    return '<div class="mtoday" data-wide-today>' + col("sessions", "PT sessions", ses, "No PT session this day.") + col("trials", "Trials", tr, "No trial this day.") + "</div>";
   }
   // ---------- My clients ----------
   function myClients(u) { return S.state === "empty" ? [] : D.people.filter(function (p) { return p.pt && p.pt.trainerUserId === u.id && App.packageStatus(p.pt) && App.packageStatus(p.pt).key !== "expired"; }); }
@@ -73,12 +79,12 @@
   }
   function clients(u) {
     var l = myClients(u);
-    return '<p class="muted">PT clients you train. Ask a session from your free slots; the client accepts.</p>' + (l.length ? l.map(function (p) {
+    return '<p class="muted">PT clients you train. Ask a session from your free slots; the client accepts.</p>' + (l.length ? '<div class="mgrid" data-client-grid>' + l.map(function (p) {
       var next = PT.sessionsOf(p.id).filter(function (s) { return (s.status === "Booked" || s.status === "Requested") && s.date >= App.todayIso(); })[0];
       return '<div class="mcard" data-client="' + p.id + '"><div class="mcard-row"><h3>' + esc(p.name) + '</h3><span class="cell-sub">' + esc(p.pt.package) + "</span></div>" + bar(p) +
         '<div class="cell-sub">' + (next ? "Next: " + esc(App.fmtIsoDate(next.date)) + " " + esc(PT.timeText(next.time)) + " · " + esc(next.status) : "No session booked") + " · PT ends " + esc(App.fmtDate(p.pt.end)) + "</div>" +
         '<div class="mbtns"><button class="btn btn-primary" data-ask="' + p.id + '">' + icon("plus") + "Ask a session</button></div></div>";
-    }).join("") : '<div class="mcard state" data-empty>' + icon("user") + "<p>No PT clients yet.</p></div>");
+    }).join("") + "</div>" : '<div class="mcard state" data-empty>' + icon("user") + "<p>No PT clients yet.</p></div>");
   }
   function ask(pid) {
     var p = App.byId(D.people, pid), u = me(), S2 = { date: App.todayIso(), time: "" }, m = App.makeModal("tAskModal");
@@ -117,7 +123,7 @@
     var l = S.state === "empty" ? [] : [];
     if (S.state !== "empty") D.people.forEach(function (p) { (p.trials || []).forEach(function (t) { if (t.type === "PT" && t.trainerUserId === u.id) l.push({ p: p, t: t, a: App.Assess.list(p).filter(function (a) { return a.trial === t; })[0] }); }); });
     l = l.filter(function (x) { return !App.Trial.isEnded(x.t) || -App.daysFromToday(x.t.to) <= 7; }).sort(function (a, b) { return a.t.from < b.t.from ? 1 : -1; });
-    return '<p class="muted">Your PT trials: log each day, then fill the fitness form.</p>' + (l.length ? l.map(function (x) {
+    return '<p class="muted">Your PT trials: log each day, then fill the fitness form.</p>' + (l.length ? '<div class="mgrid">' + l.map(function (x) {
       var form = x.a && PT.formOf(x.p, x.a.n), days = PT.trialDays(x.t);
       return '<div class="mcard" data-my-trial="' + x.t.id + '"><div class="mcard-row"><h3>' + esc(x.p.name) + "</h3>" + (x.a ? App.Assess.badge(x.a.status, x.a) : "") + "</div>" +
         '<div class="cell-sub">' + esc(x.a ? x.a.label : "") + " · " + esc(x.t.package) + "</div>" +
@@ -125,7 +131,7 @@
           return "<li>Day " + (i + 1) + " · " + esc(App.fmtIsoDate(d.date)) + (d.slot ? " · " + esc(PT.timeText(d.slot)) : "") + " · " + (lg ? (lg.attended ? '<span class="badge badge-success">Attended</span>' : '<span class="badge badge-danger">' + esc(lg.reason) + "</span>") : fut ? '<span class="muted">Coming</span>' : '<span class="badge badge-warning">Not logged</span>') +
             (!fut ? ' <button class="link-btn" data-log="' + x.t.id + '" data-date="' + d.date + '">' + (lg ? "Edit" : "Log") + "</button>" : "") + "</li>"; }).join("") + "</ul>" +
         (x.a && x.a.status !== "TrialBooked" && PT.trialAttended(x.t) ? '<div class="mbtns"><button class="btn' + (form ? "" : " btn-primary") + '" data-form="' + x.p.id + '" data-n="' + x.a.n + '">' + icon("note") + (form ? "Fitness form" : "Fill fitness form") + "</button></div>" : "") + "</div>";
-    }).join("") : '<div class="mcard state" data-empty>' + icon("note") + "<p>No PT trials right now.</p></div>");
+    }).join("") + "</div>" : '<div class="mcard state" data-empty>' + icon("note") + "<p>No PT trials right now.</p></div>");
   }
 
   function onClick(e) {
@@ -155,6 +161,9 @@
   }
   function onChange() {}
   document.addEventListener("mock:data", function () { if (me()) render(); });
+  // #148: re-render when crossing the 1024 px step.
+  var lastWide = App.mappWide(1024);
+  window.addEventListener("resize", function () { var w = App.mappWide(1024); if (w !== lastWide) { lastWide = w; if (me()) render(); } });
   document.addEventListener("DOMContentLoaded", function () {
     var b = document.getElementById("debugBar"); b.hidden = !App.isDebug();
     b.addEventListener("click", function (e) { var s = e.target.closest("[data-state]"); if (!s) return; S.state = s.dataset.state; render(); if (S.state === "loading") setTimeout(function () { S.state = "normal"; render(); }, 700); });

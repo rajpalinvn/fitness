@@ -28,3 +28,10 @@ Next session → Cancel (free before the free-cancel hours; later asks again: "C
 
 ## 4. States
 Empty (no session booked / no sessions), loading, error (Retry), success toasts. No sessions left → booking disabled with a reason.
+
+## 6. Screen sizes (#148)
+- Phone < 768 px: bottom tabs, one column (as before).
+- 768 px+: top nav under the header. Home in 2 columns: left = trainer requests, next session + PIN, waiting, updates;
+  right = Membership (status, dates, days left), PT progress, My plans (status · ends). Book: free slots as a wider grid.
+  My sessions: card grid.
+- No horizontal scroll at 390 / 768 / 1024 / 1280 (tools/tests/part17.html).
