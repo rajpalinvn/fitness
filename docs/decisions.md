@@ -1083,3 +1083,11 @@ columns, by width); Availability is a week view with one column per day. Client:
 requests, next session with the PIN, waiting, updates; right: membership with days left, PT progress, My plans with status and end
 date); Book shows the free slots as a wider grid. No horizontal scroll at 390, 768, 1024 or 1280 px. Membership and My plans cards
 show only on the wide Home (phone stays as it was).
+
+### 149 · Part 18.1: trainer app tables on tablet / desktop (2026-12-04)
+149. From 768 px the trainer app uses the staff list look: page header + filter row + table (cards stay on phones only).
+Today = two tables, PT sessions and Trials (Time · Client · Package · Status · Actions); PIN + Mark done + Cancel only on Booked
+rows, Accept / Decline on client requests, "PIN locked" on locked rows, Log day on trials. My clients = table (client, PT package,
+sessions used / left with a small bar, next session, PT ends, Ask a session) with search and one filter: Low sessions (2 or fewer
+left), No session booked, PT ending in 15 days or less. My trials = table (client, trial, days logged, next day, assessment, Log day /
+fitness form). Availability keeps the week view. Replaces the 768+ card grids of #148.

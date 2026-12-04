@@ -1,0 +1,70 @@
+<!doctype html>
+<html><head><meta charset="utf-8"></head><body><pre id="out">running</pre>
+<iframe id="f" style="width:1280px;height:900px"></iframe>
+<script>
+// Part 18 (#149-#154). Each STEP = [url, width, role, fn(done)]; fn may call done() later (async), else return.
+var out = [], fr = document.getElementById("f");
+function ok(name, cond, extra) { out.push((cond ? "PASS " : "FAIL ") + name + (extra != null && !cond ? "  [" + extra + "]" : "")); }
+function W() { return fr.contentWindow; } function Dc() { return W().document; } function A() { return W().App; } function D() { return W().DUMMY; }
+function q(s) { return Dc().querySelector(s); } function qa(s) { return Dc().querySelectorAll(s); }
+function click(el) { if (!el) throw new Error("missing element"); el.dispatchEvent(new (W().MouseEvent)("click", { bubbles: true })); }
+function setv(el, v, ev) { if (!el) throw new Error("missing input"); el.value = v; el.dispatchEvent(new (W().Event)(ev || "input", { bubbles: true })); }
+function text(s) { var e = q(s); return e ? e.innerText : ""; }
+function badText() { return /\bnull\b|\bundefined\b|Jan 0001|\[object Object\]|NaN|Invalid Date/.exec(Dc().body.innerText); }
+function noHScroll() { var e = Dc().documentElement; return e.scrollWidth <= e.clientWidth + 1; }
+var T = "../../features/trainer-app/index.html", C = "../../features/client-app/index.html", CLI = "../../features/clients/index.html", PTC = "../../features/pt-clients/index.html", LEADS = "../../features/leads/index.html";
+var STEPS = [];
+function S(url, w, role, fn) { STEPS.push([url, w, role, fn]); }
+
+// ---------- 1. trainer app tables (#149) ----------
+S(T + "?as=u13", 1280, "CEO", function () {
+  ok("1 Today: page header + two tables", /Today/.test(text(".page-head h1")) && !!q('[data-grid="sessions"] table') && !!q('[data-grid="trials"] table'));
+  ok("1 Today: columns time, client, package, status, actions", /Time\s*Client\s*Package\s*Status\s*Actions/.test(text('[data-grid="sessions"] thead')));
+  var booked = Array.prototype.filter.call(qa('[data-grid="sessions"] tbody tr'), function (r) { return /Booked/.test(r.innerText) && !/PIN locked/.test(r.innerText); })[0];
+  ok("1 Booked row: PIN + Mark done + Cancel", !!booked && !!booked.querySelector("[data-pin-for]") && !!booked.querySelector("[data-pin]") && !!booked.querySelector("[data-tcancel]"));
+  ok("1 non-Booked rows: no PIN box", Array.prototype.every.call(qa('[data-grid="sessions"] tbody tr'), function (r) { return /Booked/.test(r.querySelector("td:nth-child(4)").innerText) || !r.querySelector("[data-pin-for]"); }));
+  ok("1 trial rows: Log day", !!q('[data-grid="trials"] [data-log]'));
+  ok("1 no cards on desktop Today", !q("[data-mbody] .mcard[data-session]"));
+  ok("1 no horizontal page scroll", noHScroll());
+  click(q('[data-mtab="clients"]'));
+  ok("1 My clients: table with progress + Ask a session", !!q('[data-grid="clients"] .wbar') && !!q('[data-grid="clients"] [data-ask]') && /Sessions used \/ left/.test(text('[data-grid="clients"] thead')));
+  var all = qa('[data-grid="clients"] tbody tr[data-client]').length;
+  setv(q("#wSearch"), "zzzz");
+  ok("1 search filters", qa('[data-grid="clients"] tbody tr[data-client]').length === 0 && /No client matches/.test(text('[data-grid="clients"]')));
+  setv(q("#wSearch"), "");
+  setv(q("#wFilter"), "nonext", "change");
+  ok("1 filter: no session booked", qa('[data-grid="clients"] tbody tr[data-client]').length <= all && /Showing \d+ of \d+/.test(text(".page-head")));
+  setv(q("#wFilter"), "", "change");
+  click(q('[data-mtab="trials"]'));
+  ok("1 My trials: table", !!q('[data-grid="trials"] table') && /Days logged/.test(text('[data-grid="trials"] thead')));
+  click(q('[data-mtab="avail"]'));
+  ok("1 Availability keeps the week view", !!q("[data-week]") && !q("[data-grid]"));
+  ok("1 no bad text", !badText(), badText());
+});
+S(T + "?as=u13", 390, "CEO", function () {
+  ok("1 phone: cards, bottom tabs, no tables", !q("[data-grid]") && !!q(".mcard") && q(".mapp-tabs").getBoundingClientRect().top > 300);
+  ok("1 phone: no horizontal scroll", noHScroll());
+});
+S(T + "?as=u13", 1024, "CEO", function () { ok("1 1024: tables, no page scroll", !!q('[data-grid="sessions"]') && noHScroll()); });
+
+// ---------- run ----------
+var i = 0;
+function nextStep() {
+  if (i >= STEPS.length) { document.getElementById("out").textContent = out.join("\n"); return; }
+  var st = STEPS[i++];
+  fr.style.width = st[1] + "px";
+  fr.onload = function () {
+    fr.onload = null;
+    try { W().sessionStorage.setItem("mock.role", st[2]); W().sessionStorage.setItem("mock.branch", "all"); } catch (e) {}
+    if (!fr.dataset.r || fr.dataset.r !== st[0] + st[2]) { fr.dataset.r = st[0] + st[2]; fr.src = st[0] + (st[0].indexOf("?") > -1 ? "&" : "?") + "r=" + i; fr.onload = function () { fr.onload = null; setTimeout(run, 900); }; return; }
+    setTimeout(run, 900);
+  };
+  function run() {
+    var async = false;
+    try { var r = st[3](function () { nextStep(); }); if (r === "async") async = true; } catch (e) { ok("step " + i + " threw", false, e.message); }
+    if (!async) nextStep();
+  }
+  fr.src = st[0];
+}
+nextStep();
+</script></body></html>

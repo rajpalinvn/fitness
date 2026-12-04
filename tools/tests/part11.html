@@ -209,7 +209,7 @@ part(function (done) {
       ok("week grid", qa("[data-week] .mcard").length === 7);
       var before = A().PT.avail("u13").week.Sun.length; click(q('[data-slot-day="Sun"][data-slot="09:00"]'));
       ok("toggle a slot", A().PT.avail("u13").week.Sun.length === before + 1);
-      click(q('[data-mtab="clients"]')); ok("My clients with session bar", /Zoya Siddiqui/.test(text(".mapp-body")) && !!q("[data-pt-bar]"));
+      click(q('[data-mtab="clients"]')); ok("My clients with session bar", /Zoya Siddiqui/.test(text(".mapp-body")) && !!q("[data-pt-bar], [data-grid=\"clients\"] .wbar"));
       click(q('[data-mtab="trials"]')); ok("My trials with Log + form", !!q("[data-my-trial]") && !!q("[data-form]"));
       click(q("[data-mlogout]")); click(q('[data-login="u15"]')); click(q('[data-mtab="avail"]'));
       ok("Imran: 'No slots set'", /No slots set/.test(text(".mapp-body")));

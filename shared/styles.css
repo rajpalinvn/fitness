@@ -1178,3 +1178,16 @@ tr.dragging { opacity: .5; }
   .mtoday .mcol:last-child .mgrid { grid-template-columns: minmax(0, 1fr); }
   .mcols { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
 }
+
+/* #149 trainer app tables (768 px+) */
+.mwide { display: flex; flex-direction: column; gap: var(--space-3); }
+.mwide .page-head { margin-bottom: 0; }
+.mwide .sec-title { margin: var(--space-2) 0 0; }
+.mwide .table tbody tr { cursor: default; }
+.wday { display: inline-flex; align-items: center; gap: var(--space-2); }
+.wpin { display: inline-flex; align-items: center; gap: var(--space-1); }
+.wpin .mpin-in { width: 88px; font-size: var(--font-size-md); letter-spacing: .2em; }
+.mapp .wpin .btn, .mapp .mwide .btn-sm { min-height: 32px; }
+.wbar { width: 120px; height: 6px; border-radius: var(--radius-pill); background: var(--color-surface-alt); border: 1px solid var(--color-border); overflow: hidden; margin-bottom: 2px; }
+.wbar-fill { display: block; height: 100%; background: var(--color-success); }
+.wpin .input.input-sm { margin-top: 0; }

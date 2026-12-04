@@ -27,7 +27,11 @@
     var b = sh.body;
     if (S.state === "loading") { b.innerHTML = '<div class="mcard"><div class="skeleton"></div><div class="skeleton"></div></div><div class="mcard"><div class="skeleton"></div></div>'; return; }
     if (S.state === "error") { b.innerHTML = '<div class="mcard state">' + icon("alert") + '<h3>Couldn\'t load</h3><p class="muted">Check your connection.</p><button class="btn btn-primary" data-retry>Retry</button></div>'; return; }
-    b.innerHTML = { today: today, clients: clients, avail: avail, trials: trials }[S.tab](u);
+    // #149: tablet / desktop (768 px+) = staff-style page header + filter row + table; phone keeps the cards.
+    var wide = App.mappWide(768), T = { today: wToday, clients: wClients, trials: wTrials };
+    b.innerHTML = wide && T[S.tab] ? '<div class="mwide" data-wide="' + S.tab + '">' + T[S.tab](u) + "</div>" : { today: today, clients: clients, avail: avail, trials: trials }[S.tab](u);
+    b.oninput = function (e) { if (e.target.id === "wSearch") { S.q = e.target.value; var pos = e.target.selectionStart; render(); var i = el().querySelector("#wSearch"); if (i) { i.focus(); i.setSelectionRange(pos, pos); } } };
+    Array.prototype.forEach.call(b.querySelectorAll("select[data-enh]"), function (x) { App.enhanceSelect && App.enhanceSelect(x); });
     App.fillIcons && App.fillIcons(b);
     b.onclick = onClick; b.onchange = onChange;
   }
@@ -68,6 +72,73 @@
     var ses = items.filter(function (x) { return x.k !== "trial"; }), tr = items.filter(function (x) { return x.k === "trial"; });
     function col(k, t, l, none) { return '<section class="mcol" data-col="' + k + '"><h2 class="mh2">' + t + " · " + l.length + "</h2>" + (l.length ? '<div class="mgrid">' + l.map(itemCard).join("") + "</div>" : '<div class="mcard"><p class="muted">' + none + "</p></div>") + "</section>"; }
     return '<div class="mtoday" data-wide-today>' + col("sessions", "PT sessions", ses, "No PT session this day.") + col("trials", "Trials", tr, "No trial this day.") + "</div>";
+  }
+  // ---------- #149 wide (768 px+): tables like the staff lists ----------
+  function head(t, sub, extra) { return '<div class="page-head"><h1>' + esc(t) + '</h1><span class="muted">' + sub + '</span><span class="spacer"></span>' + (extra || "") + "</div>"; }
+  function pinCell(s) {
+    if (s.pinLocked && (s.status === "Booked" || s.status === "Requested")) return '<span class="badge badge-danger" data-pin-locked>' + icon("lock", "ico-xs") + "PIN locked</span><div class=\"cell-sub\">The MXM unlocks it</div>";
+    if (s.status === "Requested") return s.requestedBy === "client" ? '<button class="btn btn-sm btn-primary" data-taccept="' + s.id + '">Accept</button> <button class="btn btn-sm" data-tdecline="' + s.id + '">Decline</button>' : '<span class="cell-sub">Waiting for the client</span>';
+    if (s.status !== "Booked") return '<span class="muted">—</span>';
+    return '<span class="wpin"><input class="input input-sm mpin-in" id="pin-' + s.id + '" inputmode="numeric" maxlength="' + PT.rules(s.policyV).pinLength + '" placeholder="PIN" aria-label="Client PIN" data-pin-for="' + s.id + '"><button class="btn btn-sm btn-primary" data-pin="' + s.id + '">Mark done</button><button class="btn btn-sm btn-ghost" data-tcancel="' + s.id + '">Cancel</button></span><span class="error" data-pin-err="' + s.id + '" hidden>PIN does not match.</span>';
+  }
+  function wToday(u) {
+    var items = S.state === "empty" ? [] : PT.trainerDay(u.id, S.day), ses = items.filter(function (x) { return x.k !== "trial"; }), tr = items.filter(function (x) { return x.k === "trial"; });
+    var reqs = S.state === "empty" ? [] : D.ptSessions.filter(function (s) { return s.trainerUserId === u.id && s.status === "Requested" && s.requestedBy === "client" && s.date !== S.day; });
+    var nav = '<span class="wday"><button class="btn btn-sm btn-ghost" data-day="-1" aria-label="Previous day">' + icon("chevron-left") + '</button><strong data-day-label>' + (S.day === App.todayIso() ? "Today · " : "") + esc(App.fmtIsoDate(S.day)) +
+      '</strong><button class="btn btn-sm btn-ghost" data-day="1" aria-label="Next day">' + icon("chevron-right") + "</button></span>";
+    function sRow(s, withDate) { var p = App.byId(D.people, s.personId);
+      return '<tr data-session="' + s.id + '"><td>' + (withDate ? esc(App.fmtIsoDate(s.date)) + " · " : "") + esc(PT.timeText(s.time)) + "</td><td><strong>" + esc(p.name) + "</strong></td><td>" + esc(p.pt ? p.pt.package : "—") + (s.requestedBy === "mxm" ? '<div class="cell-sub">booked by MXM</div>' : "") +
+        "</td><td>" + PT.badge(s) + (s.status === "Done" ? '<div class="cell-sub">session ' + esc(PT.doneNo(s)) + "</div>" : "") + "</td><td>" + pinCell(s) + "</td></tr>"; }
+    function tRow(x) { var lg = x.log;
+      return '<tr data-trial-item="' + x.t.id + '"><td>' + esc(x.time === "—" ? "Any time" : PT.timeText(x.time)) + "</td><td><strong>" + esc(x.p.name) + "</strong></td><td>" + esc(x.t.package) + "</td><td>" + '<span class="badge badge-info">Day ' + x.dayNo + " of " + x.of + "</span>" +
+        (lg ? " " + (lg.attended ? '<span class="badge badge-success">Attended</span>' : '<span class="badge badge-danger">Not attended</span>') : "") + '</td><td><button class="btn btn-sm' + (lg ? "" : " btn-primary") + '" data-log="' + x.t.id + '" data-date="' + S.day + '">' + (lg ? "Edit day log" : "Log day") + "</button></td></tr>"; }
+    function table(k, title, rows, none) { return '<h2 class="sec-title">' + title + '</h2><div class="table-wrap" data-grid="' + k + '"><table class="table"><thead><tr><th>Time</th><th>Client</th><th>Package</th><th>Status</th><th>Actions</th></tr></thead><tbody>' +
+      (rows.length ? rows.join("") : '<tr class="row-empty"><td colspan="5" class="muted">' + none + "</td></tr>") + "</tbody></table></div>"; }
+    return head("Today", items.length + (items.length === 1 ? " item" : " items"), "") +
+      '<div class="filter-bar">' + nav + "</div>" +
+      (PT.onLeave(u.id, S.day) ? '<div class="callout callout-warn">' + icon("alert") + "<span>You are on leave this day.</span></div>" : "") +
+      (reqs.length ? table("asked", "Asked by clients", reqs.map(function (s) { return sRow(s, true); }), "") : "") +
+      table("sessions", "PT sessions · " + ses.length, ses.map(function (x) { return sRow(x.s); }), "No PT session this day.") +
+      table("trials", "Trials · " + tr.length, tr.map(tRow), "No trial this day.");
+  }
+  function nextOf(p) { return PT.sessionsOf(p.id).filter(function (s) { return (s.status === "Booked" || s.status === "Requested") && s.date >= App.todayIso(); })[0]; }
+  function leftOf(p) { return p.pt.sessions - Math.min(App.ptUnlockedOf(p), PT.used(p)); }
+  var CF = [["", "All my clients"], ["low", "Low sessions (2 or fewer left)"], ["nonext", "No session booked"], ["ending", "PT ending in 15 days or less"]];
+  function wClients(u) {
+    var all = myClients(u), q = (S.q || "").toLowerCase(), l = all.filter(function (p) {
+      if (q && (p.name + " " + p.mobile).toLowerCase().indexOf(q) < 0) return false;
+      if (S.f === "low") return leftOf(p) <= 2;
+      if (S.f === "nonext") return !nextOf(p);
+      if (S.f === "ending") return App.daysFromToday(p.pt.end) <= 15;
+      return true; });
+    return head("My clients", "Showing " + l.length + " of " + all.length, "") +
+      '<div class="filter-bar"><input class="input grow" type="search" id="wSearch" placeholder="Search name or mobile" value="' + esc(S.q || "") + '" aria-label="Search my clients">' +
+      '<select class="input" id="wFilter" data-enh aria-label="Filter">' + CF.map(function (o) { return '<option value="' + o[0] + '"' + ((S.f || "") === o[0] ? " selected" : "") + ">" + o[1] + "</option>"; }).join("") + "</select></div>" +
+      '<div class="table-wrap" data-grid="clients"><table class="table"><thead><tr><th>Client</th><th>PT package</th><th>Sessions used / left</th><th>Next session</th><th>PT ends</th><th>Action</th></tr></thead><tbody>' +
+      (l.length ? l.map(function (p) { var n = nextOf(p), used = Math.min(App.ptUnlockedOf(p), PT.used(p)), left = leftOf(p);
+        return '<tr data-client="' + p.id + '"><td><strong>' + esc(p.name) + '</strong><div class="cell-sub">' + esc(p.cc + " " + p.mobile) + "</div></td><td>" + esc(p.pt.package) + "</td>" +
+          '<td><div class="wbar"><span class="wbar-fill" style="width:' + Math.round(used / p.pt.sessions * 100) + '%"></span></div><span class="cell-sub">' + used + " used · " + left + " left" + (left <= 2 ? ' · <span class="badge badge-warning">Low</span>' : "") + "</span></td>" +
+          "<td>" + (n ? esc(App.fmtIsoDate(n.date)) + " " + esc(PT.timeText(n.time)) + '<div class="cell-sub">' + esc(n.status) + "</div>" : '<span class="muted">Not set yet</span>') + "</td><td>" + esc(App.fmtDate(p.pt.end)) + "</td>" +
+          '<td><button class="btn btn-sm btn-primary" data-ask="' + p.id + '">' + icon("plus") + "Ask a session</button></td></tr>"; }).join("")
+        : '<tr class="row-empty"><td colspan="6" class="muted">' + (all.length ? "No client matches these filters." : "No PT clients yet.") + "</td></tr>") + "</tbody></table></div>";
+  }
+  function trialList(u) {
+    var l = [];
+    if (S.state !== "empty") D.people.forEach(function (p) { (p.trials || []).forEach(function (t) { if (t.type === "PT" && t.trainerUserId === u.id) l.push({ p: p, t: t, a: App.Assess.list(p).filter(function (a) { return a.trial === t; })[0] }); }); });
+    return l.filter(function (x) { return !App.Trial.isEnded(x.t) || -App.daysFromToday(x.t.to) <= 7; }).sort(function (a, b) { return a.t.from < b.t.from ? 1 : -1; });
+  }
+  function wTrials(u) {
+    var l = trialList(u);
+    return head("My trials", l.length + (l.length === 1 ? " trial" : " trials"), "") + '<p class="muted">Log each day, then fill the fitness form.</p>' +
+      '<div class="table-wrap" data-grid="trials"><table class="table"><thead><tr><th>Client</th><th>Trial</th><th>Days logged</th><th>Next day</th><th>Assessment</th><th>Actions</th></tr></thead><tbody>' +
+      (l.length ? l.map(function (x) {
+        var days = PT.trialDays(x.t), logged = days.filter(function (d) { return PT.logOf(x.t, d.date); }).length, form = x.a && PT.formOf(x.p, x.a.n),
+          due = days.filter(function (d) { return d.date <= App.todayIso() && !PT.logOf(x.t, d.date); })[0], nx = days.filter(function (d) { return d.date >= App.todayIso(); })[0];
+        return '<tr data-my-trial="' + x.t.id + '"><td><strong>' + esc(x.p.name) + "</strong></td><td>" + esc(x.t.package) + '<div class="cell-sub">' + esc(x.a ? x.a.label : "") + "</div></td><td>" + logged + " of " + days.length +
+          "</td><td>" + (nx ? esc(App.fmtIsoDate(nx.date)) + (nx.slot ? " " + esc(PT.timeText(nx.slot)) : "") : '<span class="muted">—</span>') + "</td><td>" + (x.a ? App.Assess.badge(x.a.status, x.a) : "—") + "</td><td>" +
+          (due ? '<button class="btn btn-sm btn-primary" data-log="' + x.t.id + '" data-date="' + due.date + '">Log day</button> ' : "") +
+          (x.a && x.a.status !== "TrialBooked" && PT.trialAttended(x.t) ? '<button class="btn btn-sm" data-form="' + x.p.id + '" data-n="' + x.a.n + '">' + (form ? "Fitness form" : "Fill fitness form") + "</button>" : due ? "" : '<span class="muted">—</span>') + "</td></tr>";
+      }).join("") : '<tr class="row-empty"><td colspan="6" class="muted">No PT trials right now.</td></tr>') + "</tbody></table></div>";
   }
   // ---------- My clients ----------
   function myClients(u) { return S.state === "empty" ? [] : D.people.filter(function (p) { return p.pt && p.pt.trainerUserId === u.id && App.packageStatus(p.pt) && App.packageStatus(p.pt).key !== "expired"; }); }
@@ -159,11 +230,11 @@
     if (d.unleave) { var a = PT.avail(me().id); a.leave.splice(a.leave.indexOf(d.unleave), 1); render(); }
     if (d.addleave != null) { var v = el().querySelector("#leaveDate").value; if (!v) { App.toast("Pick a date first.", "error"); return; } var a2 = PT.avail(me().id); if (a2.leave.indexOf(v) < 0) a2.leave.push(v); App.toast("Leave added · " + App.fmtIsoDate(v), "success"); render(); }
   }
-  function onChange() {}
+  function onChange(e) { if (e.target.id === "wFilter") { S.f = e.target.value; render(); } }
   document.addEventListener("mock:data", function () { if (me()) render(); });
   // #148: re-render when crossing the 1024 px step.
-  var lastWide = App.mappWide(1024);
-  window.addEventListener("resize", function () { var w = App.mappWide(1024); if (w !== lastWide) { lastWide = w; if (me()) render(); } });
+  var lastWide = App.mappWide(768);
+  window.addEventListener("resize", function () { var w = App.mappWide(768); if (w !== lastWide) { lastWide = w; if (me()) render(); } });
   document.addEventListener("DOMContentLoaded", function () {
     var b = document.getElementById("debugBar"); b.hidden = !App.isDebug();
     b.addEventListener("click", function (e) { var s = e.target.closest("[data-state]"); if (!s) return; S.state = s.dataset.state; render(); if (S.state === "loading") setTimeout(function () { S.state = "normal"; render(); }, 700); });

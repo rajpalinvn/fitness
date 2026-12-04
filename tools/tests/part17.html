@@ -32,14 +32,14 @@ function trainerAt(n, cb) {
       ok("trainer shell has side layout class", q(".mapp").classList.contains("mapp-l-side"));
       if (w < 768) ok("trainer @" + w + ": bottom tabs (phone as before)", r.width >= w - 2 && r.top > 100, r.width + "x" + r.top);
       else ok("trainer @" + w + ": left sidebar", r.left < 2 && r.width === (w >= 1024 ? 220 : 96) && r.height > 300, r.left + "/" + r.width + "/" + r.height);
-      if (w >= 1024) ok("trainer Today @" + w + ": sessions and trials side by side", !!q("[data-wide-today]") && q('[data-col="sessions"]').getBoundingClientRect().top === q('[data-col="trials"]').getBoundingClientRect().top);
-      else ok("trainer Today @" + w + ": one list (no split)", !q("[data-wide-today]"));
+      if (w >= 768) ok("trainer Today @" + w + ": two tables (#149)", !!q('[data-grid="sessions"] table') && !!q('[data-grid="trials"] table'));
+      else ok("trainer Today @" + w + ": cards (phone as before)", !q("[data-grid]") && !!q(".mcard"));
     });
     tabs("trainer", w, ["today", "clients", "avail", "trials"], function () {
       step("trainer grids @" + w, function () {
         click(q('[data-mtab="clients"]'));
-        var g = q("[data-client-grid]");
-        ok("trainer @" + w + ": My clients " + (w < 768 ? "single column" : "card grid") + " with progress bars", !!g && (w < 768 ? cs(g).display === "flex" : cs(g).display === "grid") && qa("[data-client-grid] [data-pt-bar]").length > 0);
+        var g = w < 768 ? q("[data-client-grid]") : q('[data-grid="clients"]');
+        ok("trainer @" + w + ": My clients " + (w < 768 ? "cards with progress bars" : "table with progress bars"), !!g && (w < 768 ? qa("[data-client-grid] [data-pt-bar]").length > 0 : qa('[data-grid="clients"] .wbar').length > 0));
         click(q('[data-mtab="avail"]'));
         var wk = q("[data-week]");
         ok("trainer @" + w + ": availability " + (w < 768 ? "stacked days" : "week view (7 columns)"), w < 768 ? cs(wk).display === "flex" : cs(wk).gridTemplateColumns.split(" ").length === 7);
@@ -83,9 +83,9 @@ open(TR, 1280, function () {
     clientAt(0, function () {
       // switching width live re-renders the layout
       open(TR, 1280, function () {
-        fr.style.width = "800px"; void Dc().documentElement.clientWidth; W().dispatchEvent(new (W().Event)("resize"));
+        fr.style.width = "700px"; void Dc().documentElement.clientWidth; W().dispatchEvent(new (W().Event)("resize"));
         setTimeout(function () {
-          step("live resize", function () { ok("trainer resize 1280 -> 800: Today goes back to one list", !q("[data-wide-today]") && noHScroll()); });
+          step("live resize", function () { ok("trainer resize 1280 -> 700: Today goes back to cards", !q("[data-grid]") && noHScroll()); });
           document.getElementById("out").textContent = out.join("\n");
         }, 1200);
       });
