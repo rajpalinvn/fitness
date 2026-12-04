@@ -129,7 +129,7 @@
   // Searchable dropdowns (#128): lists that can be long get a "Type to filter" box + "No match".
   // Owner, Assigned to, Sales rep, Source, Branch, Package, Staff / trainer / approver pickers, State, Region; plus any list of 10+.
   // Short fixed lists (gender, temperature, stage, country code, method, discount reason…) stay plain.
-  App.SEARCH_SELECT = /^(fOwner|fRep|fBranch|fSource|fRegion|qlOwner|qlBranch|qlSource|assignUser|assignManyUser|ffAssign.*|movePerson|pickSe|cvRep|cvPkg.*|trTrainer|trApprover|qrAsk|qPkg|qTrainer|sfBranch|brState|brRegion|fiItem.*)$/;
+  App.SEARCH_SELECT = /^(fOwner|fRep|mRep|fBranch|fSource|fRegion|qlOwner|qlBranch|qlSource|assignUser|assignManyUser|ffAssign.*|movePerson|pickSe|cvRep|cvPkg.*|trTrainer|trApprover|qrAsk|qPkg|qTrainer|sfBranch|brState|brRegion|fiItem.*)$/;
   App.isSearchSelect = function (sel) {
     return sel.dataset.search != null || App.SEARCH_SELECT.test(sel.id) || sel.name === "source" || sel.classList.contains("ff-assign") || sel.options.length >= 10;
   };

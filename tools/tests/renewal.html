@@ -34,9 +34,8 @@ load(CL, function () {
     step("A clients list", function () {
       click(q('[data-card="renewal"]'));
       ok("Renewal due card includes Kabir (membership due, PT longer)", ids().indexOf("p18") > -1);
-      ok("badge says which: 'Membership renewal due · 12 days'", /Membership renewal due · 12 days/.test(text('#rows tr[data-id="p18"]')));
-      ok("c7: Nikhil (membership expired, client Active) is in Renewal due", ids().indexOf("p40") > -1);
-      ok("c7: Nikhil badge 'Membership expired · PT on hold'", /Membership expired · PT on hold/.test(text('#rows tr[data-id="p40"] [data-renew]')));
+      ok("#151 badge: 'Renewal due' + '12 days left'", /Renewal due/.test(text('#rows tr[data-id="p18"]')) && /12 days left/.test(text('#rows tr[data-id="p18"]')));
+      ok("#151: Nikhil (membership expired) is NOT in Renewal due on Clients (membership only)", ids().indexOf("p40") < 0);
       ok("c7: Pallavi (client Expired) not in Renewal due", ids().indexOf("p21") < 0);
       ok("c7: packagesNeedingRenewal(Nikhil) = Membership", A().packagesNeedingRenewal(person("p40")).map(function (x) { return x.what; }).join() === "Membership");
       click(q('[data-card="renewal"]'));
@@ -45,7 +44,7 @@ load(CL, function () {
       o.value = ""; o.dispatchEvent(new (W().Event)("change", { bubbles: true }));
       click(q('[data-card="renewal"]'));
       click(q('[data-card="renewal"]')); click(q('[data-card="expired"]'));
-      ok("Expired card stays client level: p21 only (not Nikhil, not Kabir)", ids().join() === "p21", ids().join());
+      ok("#151 Expired card = membership ended: p21 + Nikhil (not Kabir)", ids().sort().join() === "p21,p40", ids().join());
       click(q('[data-card="expired"]'));
     });
     step("B PT needs an active membership", function () {
@@ -53,8 +52,7 @@ load(CL, function () {
       ok("unlocked unchanged by payment: Nikhil 12 of 12", A().ptUnlockedOf(n) === 12);
       ok("usable 0 while the membership is expired (on hold)", A().ptOnHold(n) && A().ptUsable(n) === 0);
       ok("Kabir: not on hold, usable = unlocked (5)", !A().ptOnHold(k) && A().ptUsable(k) === 5 && A().ptUnlockedOf(k) === 5);
-      ok("list PT cell: 'PT on hold · membership expired · 12 of 12 unlocked'", /PT on hold · membership expired · 12 of 12 unlocked/.test(text('#rows tr[data-id="p40"]')));
-      ok("Kabir PT cell: '5 of 12 unlocked · 5 usable now'", /5 of 12 unlocked · 5 usable now/.test(text('#rows tr[data-id="p18"]')));
+      ok("#151 list shows a PT tag by the name (details on PT clients)", !!q('#rows tr[data-id="p18"] [data-pt-tag]'));
       var save = n.membership.end; n.membership.end = new Date(Date.now() + 30 * 864e5).toISOString();
       ok("renewing the membership makes the same unlocked sessions usable", !A().ptOnHold(n) && A().ptUsable(n) === 12);
       n.membership.end = save;

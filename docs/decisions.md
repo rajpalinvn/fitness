@@ -1096,3 +1096,13 @@ fitness form). Availability keeps the week view. Replaces the 768+ card grids of
 150. In the avatar menu, "Trainer · trainer app" opens the trainer app signed in as the demo trainer (Sanjay Pillai, u13) instead of
 switching the staff role. A new entry "Client (member app)" opens the client app as the demo client (p24). Both apps show a small
 "Back to staff demo" link in the header (to Today). On phones the link shows as an arrow only.
+
+### 151 · Part 18.3: Clients page is membership only, no duplicate filters (2026-12-04)
+151. Clients follow ONLY the top-bar branch switcher (no branch filter on the page). The status cards are the status filter (click =
+filter, click again = clear; the active card says "Filter on · click to clear"); the status dropdown is gone. Status is by the
+MEMBERSHIP end only: Active (> 15 days), Renewal due (≤ 15 days), Expired, Ex-client (after the "Ex-client after" setting). PT renewal
+lives on the PT clients page. "Needs attention" stands on its own row with reason chips as quick filters: Key fob pending · Payment due
+· Pending issue (free item not yet given) · FF ID pending. Filter row: search (name, mobile, email, client no, FF ID, key fob) + Owner
+(who follows up) + one Pending filter (Any · Key fob · Payment due · Pending issue · FF ID; replaces "Balance due" and "Has PT"). More
+filters: Sales rep (who sold), Joined from / to. A line "Showing X of Y clients · filters: …" with Clear all. The PT column became a
+small "PT" tag next to the name.

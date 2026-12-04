@@ -32,8 +32,8 @@ function runParts(i) { if (i >= parts.length) { document.getElementById("out").t
 part(function (done) {
   load(CL, function () {
     step("N (#140): previous columns, wrapping", function () {
-      ok("columns back: Name & mobile, Ends on, Membership, PT, Balance due, Pending, Sales rep, Branch, Actions",
-        Array.prototype.map.call(qa("#clientTable thead th"), function (t) { return t.innerText.trim(); }).join("|").replace(/&/g, "&") === "Name & mobile|Ends on|Membership|PT|Balance due|Pending|Sales rep|Branch|Actions",
+      ok("columns back: Name & mobile, Ends on, Membership, Balance due (#151: PT column is now a tag by the name), Pending, Sales rep, Branch, Actions",
+        Array.prototype.map.call(qa("#clientTable thead th"), function (t) { return t.innerText.trim(); }).join("|").replace(/&/g, "&") === "Name & mobile|Ends on|Membership|Balance due|Pending|Sales rep|Branch|Actions",
         Array.prototype.map.call(qa("#clientTable thead th"), function (t) { return t.innerText.trim(); }).join("|"));
       ok("pending: all chips stacked, no +N", !q("[data-pend-more]") && Array.prototype.every.call(qa("#rows [data-pending]"), function (c) { return W().getComputedStyle(c).flexDirection === "column"; }));
       ok("actions: icons on one row, main button under", Array.prototype.every.call(qa("#rows .row-actions-2"), function (r) { return r.querySelectorAll(".ra-icons .btn").length === 2 && r.children.length === 2; }));

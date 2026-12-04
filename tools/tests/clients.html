@@ -33,13 +33,13 @@ load(TODAY, function () {
     load(CL, function () {
       step("cards + default view (CEO, all branches)", function () {
         ok("sidebar Clients is active", /Clients/.test(text(".nav-item.active")));
-        ok("5 cards incl. Ex-client (no Paid trial), Needs attention first", qa("#pipeline .pipe-card").length === 5 && !q('[data-card="trial"]') && qa("#pipeline .pipe-card")[0].dataset.card === "attention");
+        ok("5 cards incl. Ex-client (no Paid trial), Needs attention first", qa("#pipeline .pipe-card").length === 4 && !q('[data-card="trial"]') && !!q('#attnRow [data-card="attention"]'));
         ok("Needs attention = Today pending count (CEO)", cnt("attention") === todayPending.ceo, cnt("attention") + " vs " + todayPending.ceo);
         ok("Renewal due 2+ (3 and 12 days left)", cnt("renewal") >= 2 && !!rowOf("p19") && !!rowOf("p20"));
-        ok("Expired card counts 1 (5d); Ex-client 2 (45d, 60d); paid-trial leads are not clients", cnt("expired") === 1 && cnt("ex") === 2 && !rowOf("p6") && !rowOf("p23"), cnt("expired"));
+        ok("Expired card counts 2 (#151 membership only: p21 5d + p40 membership ended, PT running); Ex-client 2 (45d, 60d); paid-trial leads are not clients", cnt("expired") === 2 && cnt("ex") === 2 && !rowOf("p6") && !rowOf("p23"), cnt("expired"));
         ok("default view hides Expired", !rowOf("p21") && !rowOf("p22"));
-        ok("ends-on column: '12 Nov 2026' + which package renews", /\d{1,2} [A-Z][a-z]{2} \d{4}/.test(text('#rows tr[data-id="p19"] .col-next')) && /Membership renewal due · 3 days/.test(text('#rows tr[data-id="p19"] .col-next')));
-        ok("PT column: 5 of 12 unlocked", /PT 12 Sessions/.test(text('#rows tr[data-id="p18"]')) && /5 of 12 unlocked/.test(text('#rows tr[data-id="p18"]')));
+        ok("ends-on column: membership end + days left (#151)", /\d{1,2} [A-Z][a-z]{2} \d{4}/.test(text('#rows tr[data-id="p19"] .col-next')) && /3 days left/.test(text('#rows tr[data-id="p19"] .col-next')));
+        ok("#151 PT tag next to the name (no PT column)", !!q('#rows tr[data-id="p18"] [data-pt-tag]') && !/>PT</.test(q("#clientTable thead").innerHTML));
         ok("balance column with date", /₹6,600\s*by \d{1,2} [A-Z][a-z]{2} \d{4}/.test(text('#rows tr[data-id="p7"]')));
         ok("branch column shown for All branches", !q("#clientTable").classList.contains("hide-branch"));
         var order = ids(), firstCalm = order.findIndex(function (id) { return !W().App.clientNeedsAttention(W().App.byId(D().people, id)); });
@@ -49,7 +49,7 @@ load(TODAY, function () {
       });
       step("cards filter", function () {
         click(q('[data-card="expired"]'));
-        ok("Expired card shows the 1 expired client (p21)", ids().length === 1 && /Ended 5 days ago/.test(text('#rows tr[data-id="p21"] .sticky-2')) && /Expired/.test(text('#rows tr[data-id="p21"] td:nth-child(3) .badge')) && !/Trial ended/.test(text("#rows")));
+        ok("Expired card shows the 2 expired memberships (p21, p40)", ids().length === 2 && !!rowOf("p40") && /Ended 5 days ago/.test(text('#rows tr[data-id="p21"] .sticky-2')) && /Expired/.test(text('#rows tr[data-id="p21"] td:nth-child(3) .badge')) && !/Trial ended/.test(text("#rows")));
         click(q('[data-card="expired"]')); ok("click again clears", !q('[data-card].selected') && !rowOf("p22"));
       });
       step("row actions (max 3, switch)", function () {
@@ -77,8 +77,7 @@ load(TODAY, function () {
         type("#fSearch", "9000001252"); ok("search by mobile digits", ids().join() === "p19");
         type("#fSearch", "zzz"); ok("no results state", /No clients match/.test(text("#stateBox")));
         click(q("#btnClear2"));
-        chk("#fPt", true); ok("has PT filter (incl. p40, PT outlives membership; #137 Nandini + Suresh)", ids().length === 5 && !!rowOf("p18") && !!rowOf("p24") && !!rowOf("p40"));
-        chk("#fPt", false); chk("#fBal", true); ok("balance due filter", ids().every(function (id) { return /₹/.test(text('#rows tr[data-id="' + id + '"] td:nth-child(5)')); }) && ids().length >= 2);
+        var fp = q("#fPending"); fp.value = "pay"; fp.dispatchEvent(new (W().Event)("change", { bubbles: true })); ok("#151 Pending = Payment due (replaces Balance due)", ids().every(function (id) { return /₹/.test(text('#rows tr[data-id="' + id + '"] td:nth-child(4)')); }) && ids().length >= 2);
         click(q("#btnClear"));
       });
       step("branch + roles", function () {

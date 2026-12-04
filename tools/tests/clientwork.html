@@ -99,8 +99,8 @@ load(CL, function () {
     // ---------- Part 3 ----------
     step("Part 3: searchable dropdowns", function () {
       A().closeAll(); A().closeAll();
-      click(q('[data-dd="sel-fRep"]'));
-      var m = q('[data-dd-menu="sel-fRep"]'), s = m.querySelector("[data-dd-search]");
+      Dc().getElementById("moreFilters").classList.add("open"); click(q('[data-dd="sel-mRep"]'));
+      var m = q('[data-dd-menu="sel-mRep"]'), s = m.querySelector("[data-dd-search]");
       ok("Sales rep filter: search box, focused", !!s && Dc().activeElement === s);
       setVal(s, "priya");
       var vis = Array.prototype.filter.call(m.querySelectorAll("[data-sel]"), function (b) { return !b.hidden && b.dataset.val; });
@@ -108,8 +108,8 @@ load(CL, function () {
       setVal(s, "zzzz");
       ok("No match", !m.querySelector("[data-dd-nomatch]").hidden);
       click(Dc().body);
-      click(q('[data-dd="sel-fStatus"]'));
-      ok("short fixed list (status) stays plain", !q('[data-dd-menu="sel-fStatus"] [data-dd-search]'));
+      click(q('[data-dd="sel-fPending"]'));
+      ok("short fixed list (pending item) stays plain", !q('[data-dd-menu="sel-fPending"] [data-dd-search]'));
       click(Dc().body);
       ok("rule: Owner / Assigned to / Sales rep / Source / Branch / staff pickers / package / state",
         ["fOwner", "fRep", "fBranch", "fSource", "qlOwner", "qlBranch", "qlSource", "assignUser", "ffAssignp1", "cvRep", "trTrainer", "qPkg", "sfBranch", "brState", "pickSe", "movePerson"].every(function (id) { return A().SEARCH_SELECT.test(id); }) &&

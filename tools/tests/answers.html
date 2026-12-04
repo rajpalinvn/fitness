@@ -125,7 +125,9 @@ load(LEADS, function () {
         click(q('[data-card="ex"]'));
         ok("Ex-client filter: p22 + p39, Ends on 'Ended 45 days ago' (badge only in Membership)", qa("#rows tr[data-id]").length === 2 && !!q('#rows tr[data-id="p39"]') && /Ended 45 days ago/.test(text('#rows tr[data-id="p39"] .sticky-2')));
         click(q('[data-card="ex"]'));
-        ok("PT outlives membership: p40 Active, shows both ends", !!q('#rows tr[data-id="p40"]') && /PT/.test(text('#rows tr[data-id="p40"]')));
+        click(q('[data-card="expired"]'));
+        ok("#151 PT outlives membership: p40 under Expired (membership only), PT tag shown", !!q('#rows tr[data-id="p40"] [data-pt-tag]'));
+        click(q('[data-card="expired"]'));
         A().openProfile("p39", { state: "normal" });
         ok("profile: Ex-client badge + NEXT STEP 'last package ended'", /Ex-client/.test(text(".pd-badges")) && /Ex-client · last package ended/.test(text(".next-step")));
         A().closeProfile();

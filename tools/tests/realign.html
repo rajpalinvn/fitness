@@ -176,8 +176,8 @@ part(function (done) {
       role("CEO");
       ok("PT 'Couple' is 'Buddy'", A().byId(D().packages, "pk12").name === "Buddy PT 12 Sessions");
       ok("GT trainer type can't take PT", D().trainerTypes.filter(function (t) { return t.short === "GT"; })[0].canTakePT === false);
-      click(q('[data-dd="sel-fRep"]'));
-      var it = q('[data-dd-menu="sel-fRep"] [data-val="u6"]');
+      click(q('[data-dd="sel-mRep"]'));
+      var it = q('[data-dd-menu="sel-mRep"] [data-val="u6"]');
       ok("staff picker: 'Priya Sharma (SE)' + branch line", !!it && /Priya Sharma \(SE\)/.test(it.textContent) && /Sec 31/.test(it.querySelector("[data-staff-sub]").textContent));
       click(Dc().body);
       var inp = q("[data-search-input]"); inp.focus(); inp.dispatchEvent(new (W().FocusEvent)("focusin", { bubbles: true }));

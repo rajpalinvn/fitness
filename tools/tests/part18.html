@@ -58,6 +58,29 @@ S(T + "?as=u13", 1280, "CEO", function () { var b = q("[data-back-staff]"); ok("
 S(C + "?as=p24", 1280, "CEO", function () { ok("2 client app: Back to staff demo", !!q("[data-back-staff]")); });
 S(C + "?as=p24", 390, "CEO", function () { ok("2 client app 390: no horizontal scroll with the back link", noHScroll()); });
 
+// ---------- 3. Clients cleanup (#151) ----------
+S(CLI, 1280, "CEO", function () {
+  ok("3 no status / branch / rep dropdowns in the row", !q("#fStatus") && !q("#fBranch") && !q("#mBranch") && !q("#fRep"));
+  ok("3 row: search + Owner (who follows up) + Pending; More filters: Sales rep (who sold), Joined from / to", !!q(".filter-bar #fOwner") && /who follows up/i.test(q("#fOwner").title) && !!q(".filter-bar #fPending") && /who sold/i.test(text("#moreFilters")) && !!q("#moreFilters #mRep") && !!q("#fFrom") && !!q("#fTo") && !q("#fBal") && !q("#fPt"));
+  ok("3 one Pending filter: Any · Key fob · Payment due · Pending issue · FF ID", Array.prototype.map.call(q("#fPending").options, function (o) { return o.text; }).join("|") === "Pending: any|Key fob pending|Payment due|Pending issue|FF ID pending");
+  ok("3 Needs attention on its own row; 4 status cards", !!q('#attnRow [data-card="attention"]') && qa("#pipeline [data-card]").length === 4 && /Active[\s\S]*Renewal due[\s\S]*Expired[\s\S]*Ex-client/.test(text("#pipeline")));
+  ok("3 PT tag next to the name, no PT column", !!q("#rows [data-pt-tag]") && !/>PT</.test(q("#clientTable thead").innerHTML));
+  setv(q("#fSearch"), "KF-S65-0110"); ok("3 search matches key fob", qa("#rows tr[data-id]").length === 1); setv(q("#fSearch"), "");
+  ok("3 showing line", /Showing \d+ of \d+ clients/.test(text("#activeFilters")));
+  ok("3 reason chips: 4", qa("[data-reason]").length === 4 && /Key fob pending[\s\S]*Payment due[\s\S]*Pending issue[\s\S]*FF ID pending/.test(text("#reasonChips")));
+  click(q('[data-card="expired"]'));
+  ok("3 card click = filter, shows active", q('[data-card="expired"]').classList.contains("selected") && !!q('[data-card="expired"] [data-card-on]') && /filters:/.test(text("#activeFilters")));
+  click(q('[data-card="expired"]'));
+  ok("3 click again = clear", !q("#pipeline .selected") && !/filters:/.test(text("#activeFilters")));
+  click(q('[data-reason="goFob"]'));
+  var rows = qa("#rows tr[data-id]");
+  ok("3 reason chip filters Needs attention by reason", q('[data-reason="goFob"]').classList.contains("selected") && Array.prototype.every.call(rows, function (r) { return /Key fob/.test(r.innerText); }), rows.length);
+  click(q("#btnClear"));
+  ok("3 Clear all", !q("#pipeline .selected") && !q("[data-reason].selected"));
+  ok("3 no bad text / no page scroll", !badText() && noHScroll(), badText());
+});
+S(CLI, 1024, "CEO", function () { ok("3 1024: no page scroll", noHScroll()); });
+
 // ---------- run ----------
 var i = 0;
 function nextStep() {
