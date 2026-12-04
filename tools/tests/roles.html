@@ -71,7 +71,7 @@ load(SET, function () {
     step("settings card", function () {
       var card = Array.prototype.filter.call(qa("#soon a.soon-card"), function (a) { return /Roles & permissions/.test(a.textContent); })[0];
       ok("Club setup has a live Roles & permissions card", !!card && /roles\.html$/.test(card.getAttribute("href")));
-      ok("View as lists the 10 tenant roles incl. Finance, Marketing, HR, no SuperAdmin", qa("[data-role]").length === 10 && !!q('[data-role="Finance"]') && !!q('[data-role="Marketing"]') && !!q('[data-role="HR"]') && !q('[data-role="SuperAdmin"]'), qa("[data-role]").length);
+      ok("View as lists the 10 tenant roles incl. Finance, Marketing, HR, no SuperAdmin", qa("[data-role]").length + qa("[data-demo-app=trainer]").length === 10 && !!q('[data-role="Finance"]') && !!q('[data-role="Marketing"]') && !!q('[data-role="HR"]') && !q('[data-role="SuperAdmin"]'), qa("[data-role]").length);
       ok("default View as = CEO", D().currentRole === "CEO");
     });
     load(RP, function () {

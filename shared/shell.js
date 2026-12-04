@@ -316,7 +316,9 @@
             '<div class="dd-user"><span class="avatar avatar-lg">' + esc(App.initials(u.name)) + '</span><span><strong>' + esc(u.name) +
               '</strong><span class="sb-user-role">' + esc(App.roleShort(u) + (u.branchIds.length && u.branchIds.length < DUMMY.branches.length ? " · " + App.userBranches(u) : u.branchIds.length ? " · All branches" : "")) + "</span></span></div>" +
             '<div class="dd-label dd-demo">View as (demo)</div>' +
-            DUMMY.roles.map(function (r) { return menuItem('data-role="' + esc(r.name) + '"', esc(r.name), r.name === role); }).join("") +
+            // #150: Trainer opens the trainer app as a demo trainer; "Client (member app)" opens the client app as a demo client.
+            DUMMY.roles.map(function (r) { return r.key === "TRAINER" ? menuItem('data-demo-app="trainer"', esc(r.name) + ' <span class="cell-sub">· trainer app</span>', false) : menuItem('data-role="' + esc(r.name) + '"', esc(r.name), r.name === role); }).join("") +
+            menuItem('data-demo-app="client"', 'Client (member app)', false) +
             '<div class="dd-sep"></div>' +
             menuItem('data-toast="My profile comes later" data-toast-kind=""', "My profile", null, "user") +
             menuItem('data-toast="Sign out is not part of the mockup" data-toast-kind=""', "Sign out", null, "logout") +
@@ -462,6 +464,7 @@
       return;
     }
     if ((t = e.target.closest("[data-branch]"))) { closeDD(true); App.setBranch(t.dataset.branch); return; }
+    if ((t = e.target.closest("[data-demo-app]"))) { closeDD(true); location.href = root + App.demoAppUrl(t.dataset.demoApp); return; }
     if ((t = e.target.closest("[data-role]"))) { closeDD(true); App.setRole(t.dataset.role); return; }
     if ((t = e.target.closest("[data-whats-new]"))) { App.WhatsNew.open(); return; }
     if ((t = e.target.closest("[data-mark-read]"))) {   // "Mark all read" (#120)
@@ -584,11 +587,15 @@
 //   -> { body } (the scroll area). The login screen uses the same header without tabs.
 // #148: true when the window is at least this wide (phone < 768, tablet 768-1023, desktop 1024+).
 App.mappWide = function (px) { try { return window.matchMedia("(min-width: " + (px || 1024) + "px)").matches; } catch (e) { return false; } };
+// #150: demo entry points from the staff avatar menu, and the way back.
+App.DEMO_TRAINER = "u13"; App.DEMO_CLIENT = "p24";
+App.demoAppUrl = function (k) { return k === "trainer" ? "features/trainer-app/index.html?as=" + App.DEMO_TRAINER : "features/client-app/index.html?as=" + App.DEMO_CLIENT; };
 App.mobileShell = function (o) {
   var esc = App.esc;
   // #148: o.layout "side" (trainer: left sidebar from 768 px) or "top" (client: top nav from 768 px). Phones keep bottom tabs.
   o.el.className = "mapp" + (o.layout ? " mapp-l-" + o.layout : "");
   o.el.innerHTML = '<header class="mapp-top"><span class="mapp-logo">FL</span><div class="mapp-title"><strong>' + esc(o.title || "") + '</strong><span class="cell-sub">Fitness Labs · ' + esc(o.app) + "</span></div>" +
+    '<a class="link-btn mapp-back" href="../../features/today/index.html" data-back-staff title="Back to staff demo">' + App.icon("chevron-left", "ico-sm") + "<span>Back to staff demo</span></a>" +
     (o.user ? (o.bell != null ? '<span class="mapp-bell" title="Notifications" aria-label="' + o.bell + ' new">' + App.icon("bell") + (o.bell ? '<span class="nav-badge">' + o.bell + "</span>" : "") + "</span>" : "") +
       '<button class="btn btn-ghost btn-sm" data-mlogout aria-label="Log out ' + esc(o.user) + '">' + App.icon("logout") + "</button>" : "") + "</header>" +
     '<main class="mapp-body" data-mbody></main>' +

@@ -1091,3 +1091,8 @@ rows, Accept / Decline on client requests, "PIN locked" on locked rows, Log day 
 sessions used / left with a small bar, next session, PT ends, Ask a session) with search and one filter: Low sessions (2 or fewer
 left), No session booked, PT ending in 15 days or less. My trials = table (client, trial, days logged, next day, assessment, Log day /
 fitness form). Availability keeps the week view. Replaces the 768+ card grids of #148.
+
+### 150 · Part 18.2: View as (demo) opens the trainer and client apps (2026-12-04)
+150. In the avatar menu, "Trainer · trainer app" opens the trainer app signed in as the demo trainer (Sanjay Pillai, u13) instead of
+switching the staff role. A new entry "Client (member app)" opens the client app as the demo client (p24). Both apps show a small
+"Back to staff demo" link in the header (to Today). On phones the link shows as an arrow only.

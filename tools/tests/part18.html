@@ -47,6 +47,17 @@ S(T + "?as=u13", 390, "CEO", function () {
 });
 S(T + "?as=u13", 1024, "CEO", function () { ok("1 1024: tables, no page scroll", !!q('[data-grid="sessions"]') && noHScroll()); });
 
+// ---------- 2. View as (demo) -> trainer / client app (#150) ----------
+S(LEADS, 1280, "CEO", function () {
+  var t = q('[data-dd-menu="user"] [data-demo-app="trainer"]'), c = q('[data-dd-menu="user"] [data-demo-app="client"]');
+  ok("2 avatar menu: Trainer opens the trainer app", !!t && /Trainer/.test(t.innerText) && !q('[data-dd-menu="user"] [data-role="Trainer"]'));
+  ok("2 avatar menu: Client (member app)", !!c && /Client \(member app\)/.test(c.innerText));
+  ok("2 demo URLs", /trainer-app\/index\.html\?as=u13$/.test(A().demoAppUrl("trainer")) && /client-app\/index\.html\?as=p24$/.test(A().demoAppUrl("client")));
+});
+S(T + "?as=u13", 1280, "CEO", function () { var b = q("[data-back-staff]"); ok("2 trainer app: Back to staff demo", !!b && /today\/index\.html/.test(b.getAttribute("href")) && /Back to staff demo/.test(b.innerText)); });
+S(C + "?as=p24", 1280, "CEO", function () { ok("2 client app: Back to staff demo", !!q("[data-back-staff]")); });
+S(C + "?as=p24", 390, "CEO", function () { ok("2 client app 390: no horizontal scroll with the back link", noHScroll()); });
+
 // ---------- run ----------
 var i = 0;
 function nextStep() {
