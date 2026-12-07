@@ -363,13 +363,19 @@
     if (p.kind === "Client") {
       var cst = App.clientStatus(p); if (!cst) return { show: false };
       if (cst.key === "ex") return { show: true, disabled: false };
-      return (cst.key === "active" || cst.key === "renewal") && Trial.canBookPT(p) ? { show: true, disabled: false, ptOnly: true } : { show: false };
+      // #153: ANY person can get a PT trial / assessment (lead, client, expired, ex-client); membership trials stay for leads / ex-clients.
+      return Trial.canBookPT(p) ? { show: true, disabled: false, ptOnly: true } : { show: false };
     }
     if (p.stage === "Lost") return { show: true, disabled: true, why: "Re-open the lead first" };
     if (p.stage === "Converted") return { show: false };
     return { show: true, disabled: false };
   };
   // Trial packages for this person: lead = Membership trials + PT trials with "Requires an active membership" OFF; active client = PT trials (ON or OFF).
+  // #153: PT trial packages for anyone at the branch. "New clients only" (audience) and "Requires membership" apply to membership trials only.
+  Trial.ptPackagesFor = function (p, atBranch) {
+    var bid = atBranch || p.branchId;
+    return DUMMY.packages.filter(function (x) { return x.active && x.isTrial && x.category === "PT" && x.branchIds.indexOf(bid) > -1; });
+  };
   Trial.packagesFor = function (p, atBranch) {
     var bid = atBranch || p.branchId;   // #133: trial at MY branch on a cross-branch lead
     return DUMMY.packages.filter(function (x) {

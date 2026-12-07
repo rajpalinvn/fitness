@@ -1115,3 +1115,9 @@ PT ends ≤ 15 days), On hold (membership expired), Re-assess due. Table: client
 a bar, PT end, next session, assessment status, actions (max 3: Book PT trial / Create quote / Ask a session / Change trainer). Filters:
 trainer, PT status, low sessions; branch from the header. The five PT work cards left the Clients page. Change trainer needs a new trainer
 and a reason; already booked sessions stay with the old trainer (assumption, to confirm).
+
+### 153 · Part 18.5: PT trial for anyone (2026-12-04)
+153. Any person can get a PT trial / assessment: lead, active client, expired client, ex-client (pt.quote users). Package audience
+("New clients only") and "Requires an active membership" apply to MEMBERSHIP trials only; every active PT trial package at the branch can
+be booked. A lost lead still needs re-opening first (lifecycle rule). If the branch has no PT trial package, Book PT trial says "No PT
+trial package for this branch — ask the CEO to add one" and the Book button is disabled.

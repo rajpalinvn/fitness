@@ -105,6 +105,23 @@ S(PTC, 1280, "Sales Executive", function () { ok("4 SE: no access + no sidebar i
 S(PTC, 1280, "MXM", function () { ok("4 MXM: sees PT clients", qa("#ptRows tr[data-id]").length > 0); });
 S(CLI, 1280, "MXM", function () { ok("4 Clients: no PT cards", !q("[data-ptw]") && !q("#ptWork")); });
 
+// ---------- 5. PT trial for anyone (#153) ----------
+S(LEADS, 1280, "CEO", function () {
+  var P = function (id) { return A().byId(D().people, id); }, T = A().Trial;
+  var lead = D().people.filter(function (p) { return p.kind !== "Client" && p.stage !== "Lost" && p.stage !== "Converted"; })[0];
+  ok("5 lead can get a PT trial", T.canBook(lead).show && !T.canBook(lead).disabled && T.ptPackagesFor(lead).length > 0);
+  ok("5 active client: PT trial", T.canBook(P("p18")).show && T.canBook(P("p18")).ptOnly);
+  ok("5 expired client: PT trial now allowed", T.canBook(P("p21")).show && T.canBook(P("p21")).ptOnly);
+  ok("5 ex-client: can book (PT included)", T.canBook(P("p22")).show && T.ptPackagesFor(P("p22")).length > 0);
+  var pts = D().packages.filter(function (x) { return x.isTrial && x.category === "PT"; });
+  ok("5 'New clients only' / requires membership don't hide PT trials", pts.filter(function (x) { return x.active && x.branchIds.indexOf(P("p18").branchId) > -1; }).length === T.ptPackagesFor(P("p18")).length);
+  var keep = pts.map(function (x) { return x.active; }); pts.forEach(function (x) { x.active = false; });
+  A().PTUI.bookTrial("p18");
+  ok("5 no PT trial package: message + button disabled", /No PT trial package for this branch — ask the CEO to add one/.test(text("#ptTrialMode, [data-no-pt-pkg]")) && !!q("[data-bt-save][disabled]"), text("[data-no-pt-pkg]"));
+  pts.forEach(function (x, i) { x.active = keep[i]; });
+  A().closeAll(); A().closeAll();
+});
+
 // ---------- run ----------
 var i = 0;
 function nextStep() {

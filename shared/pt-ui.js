@@ -75,7 +75,7 @@
   }
 
   // ---------- E. Book PT trial (drawer work mode) ----------
-  function trialPkgs(p) { return App.Trial.packagesFor(p).filter(function (k) { return App.Trial.typeOf(k) === "PT"; }); }
+  function trialPkgs(p) { return App.Trial.ptPackagesFor(p); }   // #153
   function bookTrial(pid) {
     var p = person(pid), cb = App.Trial.canBook(p); if (!App.Trial.canBookPT(p) || !cb.show || cb.disabled) { if (cb.why) App.toast(cb.why, "error"); return; }
     var oi = PT.openInterest(p.id), pk = trialPkgs(p), trs = App.Quote.trainers(p);
@@ -106,6 +106,7 @@
       var h = '<div class="cv-wrap"><div class="cv-card">' +
         (oi ? '<div class="assess-line" data-pti-line>' + icon("note", "ico-sm") + "PT interest from " + esc(App.firstName(user(oi.byUserId))) + " · " + esc(oi.how) + " · prefers " + esc(oi.time) + " · “" + esc(oi.remark) + "”</div>" : "") +
         '<p class="assess-line">' + icon("note", "ico-sm") + "This starts " + esc(App.Assess.labelOf(App.Assess.nextNo(p))) + "</p>" +
+        (!pk.length ? '<div class="callout callout-warn" data-no-pt-pkg>' + icon("alert") + "<span>No PT trial package for this branch — ask the CEO to add one.</span></div>" : "") +
         field("Trial package", true, chips("pkg", pk.map(function (z) { return { k: z.id, t: z.name + " · " + (z.sessions || 1) + (z.sessions > 1 ? " sessions" : " session") + " · " + z.days + (z.days > 1 ? " days" : " day") + " · " + (z.price ? App.fmtMoney(z.price) : "Free") }; }), C.pkg),
           "The package sets the days, the sessions and free or paid.", C.err.pkg) +
         field("Trainer", true, chips("tr", trs.map(function (u) { return { k: u.id, t: u.name + (PT.hasSlots(u.id) ? "" : " · no slots set") }; }), C.tr), "", C.err.tr) +
@@ -119,7 +120,7 @@
       m.body.innerHTML = h;
       if (paid) m.body.querySelector("[data-bt-pay]").innerHTML = '<select class="input" id="btMethod">' + App.activePayMethods().map(function (pm) { return "<option" + (pm.name === C.pay.method ? " selected" : "") + ">" + esc(pm.name) + "</option>"; }).join("") + "</select>" +
         App.PayRef.fields(C.pay, { attr: "bt", id: "bt", i: 0, receipt: App.nextReceiptNo(p.branchId), e: C.payE });
-      m.foot.innerHTML = '<button class="btn" data-dm-x>Cancel</button><button class="btn btn-primary" data-bt-save>Book PT trial</button>';
+      m.foot.innerHTML = '<button class="btn" data-dm-x>Cancel</button><button class="btn btn-primary" data-bt-save' + (pk.length ? "" : " disabled") + '>Book PT trial</button>';   // #153
       m.foot.querySelector("[data-dm-x]").onclick = function () { m.exit(); };
       m.foot.querySelector("[data-bt-save]").onclick = save;
     }
