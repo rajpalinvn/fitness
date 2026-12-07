@@ -1106,3 +1106,12 @@ lives on the PT clients page. "Needs attention" stands on its own row with reaso
 (who follows up) + one Pending filter (Any · Key fob · Payment due · Pending issue · FF ID; replaces "Balance due" and "Has PT"). More
 filters: Sales rep (who sold), Joined from / to. A line "Showing X of Y clients · filters: …" with Clear all. The PT column became a
 small "PT" tag next to the name.
+
+### 152 · Part 18.4: PT clients page (2026-12-04)
+152. New CRM page "PT clients", visible by its own grid row `ptclients.view` (defaults MXM, CM, RM Branch; CEO All); trainers see only
+their own clients in the trainer app. Active clients only (membership Active or Renewal due). Eight cards (one PT status each): Never
+assessed, Trial running, Quote sent, Starting soon (bought, not started), PT active, Low sessions / PT renewal due (≤ 2 sessions left or
+PT ends ≤ 15 days), On hold (membership expired), Re-assess due. Table: client, PT package, trainer, sessions used / unlocked / left with
+a bar, PT end, next session, assessment status, actions (max 3: Book PT trial / Create quote / Ask a session / Change trainer). Filters:
+trainer, PT status, low sessions; branch from the header. The five PT work cards left the Clients page. Change trainer needs a new trainer
+and a reason; already booked sessions stay with the old trainer (assumption, to confirm).

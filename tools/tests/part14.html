@@ -31,10 +31,7 @@ function checkClients(w) {
     cells.forEach(function (td) { Array.prototype.forEach.call(td.querySelectorAll(".badge, .cell-title, .btn"), function (el) { var r = el.getBoundingClientRect(), c = td.getBoundingClientRect(); if (r.right > c.right + 1 || r.left < c.left - 1) bad++; }); });
   });
   ok(w + ": no text spills out of its cell", bad === 0, bad);
-  var ptw = q("#ptWork"), lab = q("[data-ptw-label]"), cards = q("#ptWork .pipeline");
-  ok(w + ": exactly one 'PT work' label on the page", Array.prototype.filter.call(qa("body *"), function (e) { return e.children.length === 0 && /^PT work$/i.test(e.textContent.trim()); }).length === 1);
-  ok(w + ": label is its own line above the PT cards", !!lab && !!cards && lab.parentNode === ptw && lab.getBoundingClientRect().bottom <= cards.getBoundingClientRect().top + 1 && !cards.contains(lab));
-  ok(w + ": label not inside a card grid", !lab.closest(".pipeline"));
+  ok(w + ": #152 PT work cards moved off Clients", !q("#ptWork") && !q("[data-ptw]"));
   ok(w + ": no PT work text in the table", !/PT work/i.test(q("#clientTable").innerText));
 }
 

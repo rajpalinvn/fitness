@@ -75,8 +75,9 @@ then(CL, "CEO", function () {
     A().openProfile("p7", { state: "normal", tab: "membership" });
     ok("old sale still shows the rate valid on its sale date (5%) after the package moved to 18% today", k7.gstRate === 18 && /GST 5%/.test(text("[data-gst-card]")), text("[data-gst-card]"));
     A().closeProfile && A().closeProfile();
-    var ent = D().collections.filter(function (x) { return x.type === "Key fob deposit" && x.gstRate === 0; });
-    ok("ledger: deposits before 1 Dec stay 0%", ent.length >= 1);
+    // Date-independent: the seeded week moves with today, so check the rule (every deposit before 1 Dec is 0%) + the rate on 30 Nov.
+    var dep = D().collections.filter(function (x) { return x.type === "Key fob deposit"; });
+    ok("ledger: deposits before 1 Dec stay 0%", A().rateOn(A().fobItem(), "2026-11-30") === 0 && dep.every(function (x) { return new Date(x.at) >= new Date(2026, 11, 1) || x.gstRate === 0; }));
   });
 });
 // ---------- 3: PT pay rules + PIN lock ----------

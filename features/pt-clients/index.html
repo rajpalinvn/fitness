@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PT clients · Fitness Labs</title>
+  <link rel="stylesheet" href="../../shared/tokens.css">
+  <link rel="stylesheet" href="../../shared/styles.css">
+  <script src="../../shared/data.js"></script>
+  <script src="../../shared/app.js"></script>
+  <script src="../../shared/shell.js"></script>
+  <script src="../../shared/followup.js"></script>
+  <script src="../../shared/profile.js"></script>
+  <script src="../../shared/convert.js"></script>
+  <script src="../../shared/trial.js"></script>
+  <script src="../../shared/pt-ui.js"></script>
+</head>
+<body>
+<!-- #152 PT clients (CRM). Grid row ptclients.view (MXM / CM / RM Branch, CEO All). Trainers see only their own in the trainer app. -->
+<div class="app" data-shell="ptclients" data-root="../../">
+  <main class="main">
+    <div class="debug-bar" id="debugBar" hidden>
+      <strong>Test states:</strong>
+      <button class="btn btn-sm" data-state="normal">Normal</button>
+      <button class="btn btn-sm" data-state="loading">Loading</button>
+      <button class="btn btn-sm" data-state="empty">Empty</button>
+      <button class="btn btn-sm" data-state="error">Error</button>
+    </div>
+    <div class="page-head"><span class="muted" id="ptCount"></span></div>
+    <div class="pipeline" id="ptCards"></div>
+    <div class="filter-bar">
+      <input class="input grow" type="search" id="pSearch" placeholder="Filter: name, mobile, client no" aria-label="Filter this list">
+      <select class="input" id="pTrainer" aria-label="Trainer"></select>
+      <select class="input" id="pStatus" aria-label="PT status"></select>
+      <label class="check-inline"><input type="checkbox" id="pLow"> Low sessions (2 or fewer left)</label>
+    </div>
+    <div class="active-filters" id="pFilters"></div>
+    <div id="errorBanner" class="banner banner-danger" hidden>
+      <strong>Couldn't load PT clients.</strong> Please check your connection.
+      <button class="btn btn-sm" id="btnRetry">Retry</button>
+    </div>
+    <div class="table-wrap">
+      <table class="table" id="ptTable">
+        <thead><tr><th>Client</th><th>PT package</th><th>Trainer</th><th>Sessions used / unlocked / left</th><th>PT ends</th><th>Next session</th><th>Assessment</th><th>Actions</th></tr></thead>
+        <tbody id="ptRows"></tbody>
+      </table>
+    </div>
+    <div id="stateBox"></div>
+  </main>
+</div>
+<script src="pt-clients.js"></script>
+</body>
+</html>

@@ -81,6 +81,30 @@ S(CLI, 1280, "CEO", function () {
 });
 S(CLI, 1024, "CEO", function () { ok("3 1024: no page scroll", noHScroll()); });
 
+// ---------- 4. PT clients page (#152) ----------
+S(PTC, 1280, "CEO", function () {
+  ok("4 sidebar CRM has PT clients (active)", /PT clients/.test(text(".nav-item.active")));
+  ok("4 8 cards", qa("#ptCards [data-card]").length === 8 && /Never assessed[\s\S]*Trial running[\s\S]*Quote sent[\s\S]*Starting soon[\s\S]*PT active[\s\S]*Low sessions[\s\S]*On hold[\s\S]*Re-assess due/.test(text("#ptCards")));
+  ok("4 columns", /Client\s*PT package\s*Trainer\s*Sessions used \/ unlocked \/ left\s*PT ends\s*Next session\s*Assessment\s*Actions/.test(text("#ptTable thead")));
+  ok("4 rows + progress bars", qa("#ptRows tr[data-id]").length > 0 && qa("#ptRows .wbar").length > 0);
+  ok("4 max 3 actions per row", Array.prototype.every.call(qa("#ptRows tr"), function (r) { return r.querySelectorAll(".row-actions .btn").length <= 3; }));
+  ok("4 active clients only", Array.prototype.every.call(qa("#ptRows tr[data-id]"), function (r) { var k = A().clientStatus(A().byId(D().people, r.dataset.id)).key; return k === "active" || k === "renewal"; }));
+  click(q('#ptCards [data-card="never"]'));
+  ok("4 card filters", qa("#ptRows tr[data-id]").length > 0 && Array.prototype.every.call(qa("#ptRows tr[data-id]"), function (r) { return A().PtClients.state(A().byId(D().people, r.dataset.id)) === "never"; }) && /Showing/.test(text("#pFilters")));
+  ok("4 Book PT trial on Never assessed", !!q('#ptRows [data-act="trial"]'));
+  click(q('#ptCards [data-card="never"]'));
+  setv(q("#pLow"), true, "change"); q("#pLow").checked = true; q("#pLow").dispatchEvent(new (W().Event)("change", { bubbles: true }));
+  ok("4 low sessions filter", Array.prototype.every.call(qa("#ptRows tr[data-id]"), function (r) { var p = A().byId(D().people, r.dataset.id); return p.pt && p.pt.sessions - Math.min(A().ptUnlockedOf(p), A().PT.used(p)) <= 2; }));
+  q("#pLow").checked = false; q("#pLow").dispatchEvent(new (W().Event)("change", { bubbles: true }));
+  var tb = q('#ptRows [data-act="trainer"]');
+  if (tb) { click(tb); ok("4 Change trainer modal: trainer + reason required", q("#ptTrainerModal").classList.contains("open")); click(q("#ptTrainerModal [data-save]")); ok("4 Change trainer: errors shown", !q("#ptTrainerModal [data-ct-err]").hidden && !q("#ptTrainerModal [data-ct-rerr]").hidden); A().closeAll(); }
+  ok("4 PT cards not on Clients page (see 3)", true);
+  ok("4 no bad text / no page scroll", !badText() && noHScroll(), badText());
+});
+S(PTC, 1280, "Sales Executive", function () { ok("4 SE: no access + no sidebar item", !!q("#stateBox .state") && !/PT clients/.test(text(".sidebar"))); });
+S(PTC, 1280, "MXM", function () { ok("4 MXM: sees PT clients", qa("#ptRows tr[data-id]").length > 0); });
+S(CLI, 1280, "MXM", function () { ok("4 Clients: no PT cards", !q("[data-ptw]") && !q("#ptWork")); });
+
 // ---------- run ----------
 var i = 0;
 function nextStep() {

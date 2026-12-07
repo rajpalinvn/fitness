@@ -49,7 +49,6 @@
       }
       if (S.rep && p.membership.salesRepUserId !== S.rep) return false;
       if (S.owner && p.ownerUserId !== S.owner) return false;
-      if (S.ptw && App.Assess.work(p) !== S.ptw) return false;   // MXM PT work card (#130)
       if (S.bal && !balances(p).length) return false;
       if (S.pending && !App.profilePending(p).some(function (i) { return i.k === S.pending; })) return false;
       if (S.from && new Date(p.joinedAt) < new Date(S.from + "T00:00")) return false;
@@ -106,16 +105,7 @@
       var n = att.filter(function (p) { return App.profilePending(p).some(function (i) { return i.k === x[0]; }); }).length, on = S.pending === x[0];
       return '<button class="chip' + (on ? " selected" : "") + '" data-reason="' + x[0] + '" aria-pressed="' + on + '">' + esc(x[1]) + ' <span class="chip-n">' + n + "</span></button>"; }).join("");
   }
-  // MXM PT work cards (#130): Never assessed, Trial running, Quote sent, Re-assess due, PT active. pt.quote users only.
-  function renderPtWork(list) {
-    var box = $("ptWork"), on = App.can("pt.quote") !== "None";
-    box.hidden = !on; if (!on) { box.innerHTML = ""; return; }
-    // #143: the label is its own line ABOVE the cards. It used to be a grid child of .pipeline, so it took a card slot.
-    box.innerHTML = '<div class="pt-work-label" data-ptw-label>PT work</div><div class="pipeline pt-work-cards">' + App.Assess.CARDS.map(function (c) {
-      var n = list.filter(function (p) { return App.Assess.work(p) === c[0]; }).length, sel = S.ptw === c[0];
-      return '<button class="pipe-card' + (sel ? " selected" : "") + '" data-ptw="' + c[0] + '" aria-pressed="' + sel + '"><span class="count">' + n + '</span><span class="label">' + c[1] + ' <span class="cell-sub">· ' + c[2] + "</span></span></button>";
-    }).join("") + "</div>";
-  }
+  // #152: the PT work cards moved to the PT clients page.
   var shown = 0, total = 0;
   function renderActiveFilters() {
     var t = [];
@@ -188,7 +178,7 @@
     var box = $("stateBox"), tbody = $("rows"); box.innerHTML = "";
     if (S.mode === "loading") {
       tbody.innerHTML = [1, 2, 3, 4, 5].map(function () { return '<tr class="loading-row"><td colspan="8"><div class="skeleton"></div></td></tr>'; }).join("");
-      $("pipeline").innerHTML = ""; $("ptWork").hidden = true; $("clientCount").textContent = "Loading…"; return;
+      $("pipeline").innerHTML = ""; $("clientCount").textContent = "Loading…"; return;
     }
     if (S.mode === "error") { tbody.innerHTML = ""; $("pipeline").innerHTML = ""; $("clientCount").textContent = ""; return; }
     if (noLeadsRole()) {
@@ -199,7 +189,7 @@
     }
     var sc = scope(), list = sortList(applyCard(base()));
     shown = list.length; total = sc.length;
-    renderPipeline(sc); renderPtWork(sc); renderActiveFilters();
+    renderPipeline(sc); renderActiveFilters();
     $("clientCount").textContent = list.length + (list.length === 1 ? " client" : " clients") + " · needs attention first, then fewest days left";
     lastList = list.map(function (p) { return p.id; });
     tbody.innerHTML = list.map(row).join("");
@@ -224,10 +214,6 @@
       return;
     }
     var tr = e.target.closest("tr[data-id]"); if (tr) openProfile(tr.dataset.id);
-  });
-  $("ptWork").addEventListener("click", function (e) {
-    var c = e.target.closest("[data-ptw]"); if (!c) return;
-    S.ptw = S.ptw === c.dataset.ptw ? "" : c.dataset.ptw; if (S.ptw) S.card = ""; syncControls(); render();
   });
   $("pipeline").addEventListener("click", function (e) {
     var c = e.target.closest("[data-card]"); if (!c) return;

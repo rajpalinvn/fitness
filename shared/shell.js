@@ -37,6 +37,7 @@
     tasks: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 12l3 3 5-6"/>',
     leads: '<path d="M3 4h18l-7 8v6l-4 2v-8L3 4z"/>',
     clients: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5a6.5 6.5 0 0 1 3.5 5.5"/>',
+    ptclients: '<path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/>',
     settings: '<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="7"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1"/>',
     search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>',
     plus: '<path d="M12 5v14M5 12h14"/>',
@@ -167,7 +168,8 @@
       { key: "tasks", label: "Tasks", path: "features/tasks/index.html", badge: "openTasks" }] },
     { label: "CRM", items: [
       { key: "leads", label: "Leads", path: "features/leads/index.html" },
-      { key: "clients", label: "Clients", path: "features/clients/index.html" }] },
+      { key: "clients", label: "Clients", path: "features/clients/index.html" },
+      { key: "ptclients", label: "PT clients", path: "features/pt-clients/index.html", perm: "ptclients.view" }] },   // #152
     // #142: Reports group, shown only when a report's grid row is not None.
     { label: "Reports", perm: "reports.collections", items: [
       { key: "collections", label: "Collections", path: "features/reports/collections.html", perm: "reports.collections" }] }
@@ -178,7 +180,7 @@
     dueToday: { cls: "amber", say: "follow-ups due today" },
     openTasks: { cls: "neutral", say: "open tasks" }
   };
-  App.built = ["today", "leads", "clients", "settings", "collections"]; // screens that exist; others show a toast instead of a broken link
+  App.built = ["today", "leads", "clients", "ptclients", "settings", "collections"]; // screens that exist; others show a toast instead of a broken link
 
   var app, root, active, isTablet = window.matchMedia("(max-width: 1024px)");
 
@@ -202,7 +204,7 @@
         '<div class="sb-name">Fitness Labs</div><div class="sb-branch">' + esc(App.branchName(App.state.branchId)) + "</div></div></div>" +
       '<nav class="sb-nav" aria-label="Main">' + GROUPS.filter(function (g) { var s = g.perm && App.can(g.perm); return !g.perm || (s && s !== "None"); }).map(function (g) {
         return '<div class="sb-group"><div class="sb-group-label">' + g.label + "</div>" +
-          g.items.map(function (n) { return navItem(n, counts); }).join("") + "</div>";
+          g.items.filter(function (n) { var s = n.perm && App.can(n.perm); return !n.perm || (s && s !== "None"); }).map(function (n) { return navItem(n, counts); }).join("") + "</div>";
       }).join("") + "</nav>" +
       '<div class="sb-bottom">' + navItem(SETTINGS, counts) +
         '<button class="nav-item sb-toggle" data-sb-toggle data-tip="' + (collapsed ? "Expand sidebar" : "Collapse sidebar") +

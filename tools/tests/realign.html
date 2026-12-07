@@ -30,9 +30,9 @@ part(function (done) {
       role("MXM");   // Meera, Golf Course
       var vis = A().visibleClients("all");
       ok("clients.view MXM = Branch", A().can("clients.view") === "Branch" && vis.length > 0 && vis.every(function (p) { return p.branchId === "b3"; }), vis.map(function (p) { return p.id; }).join());
-      ok("PT work cards shown to the MXM", !q("#ptWork").hidden && qa("#ptWork [data-ptw]").length === 5 && /Never assessed/.test(text("#ptWork")) && /Re-assess due/.test(text("#ptWork")) && /PT active/.test(text("#ptWork")));
+      ok("#152 PT work cards moved to PT clients (MXM can view it)", !q("#ptWork") && A().can("ptclients.view") === "Branch");
       role("Sales Executive");
-      ok("SE (no pt.quote): no PT work cards", q("#ptWork").hidden);
+      ok("SE: no PT clients page", A().can("ptclients.view") === "None" || !A().can("ptclients.view"));
     });
     step("Part 1: assessments + work state", function () {
       role("CEO");
@@ -41,9 +41,6 @@ part(function (done) {
       ok("Rohit: open client quote -> Quote sent", A().Assess.work(person("p12")) === "quote");
       ok("Kabir: running PT -> PT active", A().Assess.work(person("p18")) === "pt");
       ok("Harsh: never assessed", A().Assess.work(person("p13")) === "never");
-      click(q('#ptWork [data-ptw="reassess"]'));
-      ok("card filters the list", qa("#rows tr[data-id]").length >= 1 && Array.prototype.every.call(qa("#rows tr[data-id]"), function (r) { return A().Assess.work(person(r.dataset.id)) === "reassess"; }));
-      click(q('#ptWork [data-ptw="reassess"]'));
     });
     step("Part 1: MXM starts a PT quote on a client; active client = PT trial only", function () {
       role("MXM");
