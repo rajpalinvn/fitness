@@ -1121,3 +1121,10 @@ and a reason; already booked sessions stay with the old trainer (assumption, to 
 ("New clients only") and "Requires an active membership" apply to MEMBERSHIP trials only; every active PT trial package at the branch can
 be booked. A lost lead still needs re-opening first (lifecycle rule). If the branch has no PT trial package, Book PT trial says "No PT
 trial package for this branch — ask the CEO to add one" and the Book button is disabled.
+
+### 154 · Part 18.6: trial day confirmed by the client's PIN (2026-12-04)
+154. Every booked PT trial day has its own client PIN, shown in the client app (Home, "PT trial · Day X of N", next 3 days). The
+trainer's "Attended: Yes" in the day log needs that PIN; a wrong PIN shows "N tries left"; after the policy's wrong-PIN limit (default
+5) the day locks, the MXM is told and gets Unlock in Today › PT session issues ("Trial day"). "Attended: No" needs no PIN; the reason
+(and remark) stay required. Editing a day already confirmed does not ask again. People with a running or coming PT trial (leads too)
+can sign in to the client app to see their PIN; Book stays closed until they buy PT.

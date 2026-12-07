@@ -106,7 +106,7 @@
     return D.ptQuotes.filter(function (q) { var p = App.byId(D.people, q.personId); return q.status === "Open" && p && inTopBranch(p) && App.scopeAllows("pt.quote", p, { strictOwn: true }) && App.daysFromToday(q.validTill + "T12:00:00") <= 2; })
       .sort(function (a, b) { return a.validTill < b.validTill ? -1 : 1; }).map(function (q) { return { q: q, p: App.byId(D.people, q.personId) }; });
   }
-  function sessionIssues() { return quoteRole() ? App.PT.disputes().map(function (s) { return { s: s, p: App.byId(D.people, s.personId) }; }).concat(App.PT.pinLocks().map(function (s) { return { s: s, p: App.byId(D.people, s.personId), lock: true }; })).filter(function (x) { return inTopBranch(x.p) && App.scopeAllows("pt.quote", x.p, { strictOwn: true }); }) : []; }
+  function sessionIssues() { return quoteRole() ? App.PT.disputes().map(function (s) { return { s: s, p: App.byId(D.people, s.personId) }; }).concat(App.PT.pinLocks().map(function (s) { return { s: s, p: App.byId(D.people, s.personId), lock: true }; })).concat(App.PT.dayPinLocks().map(function (x) { return { s: { id: x.t.id, date: x.date, time: (App.PT.trialDays(x.t).filter(function (d) { return d.date === x.date; })[0] || {}).slot || "", trainerUserId: x.t.trainerUserId, pinFails: x.t.dayPins[x.date].fails }, p: x.p, lock: true, day: x.date, trial: x.t.id }; })).filter(function (x) { return inTopBranch(x.p) && App.scopeAllows("pt.quote", x.p, { strictOwn: true }); }) : []; }
   var PT_SECTIONS = [
     { k: "ptint", area: "m", t: "PT interest", ic: "user", tone: "amber", get: ptInterest, words: "from Sales · book a trial or decline", show: quoteRole,
       empty: "No PT interest waiting", allToast: "All open PT interest for your branch is listed here",
@@ -154,8 +154,8 @@
     { k: "ptissues", area: "m", t: "PT session issues", ic: "alert", tone: "red", get: sessionIssues, words: "\"I was there\" / trainer didn't come / PIN locked", show: quoteRole,
       empty: "No session issues",
       row: function (x) {
-        if (x.lock) return row({ open: x.p.id, tab: "membership", title: esc(x.p.name) + ' <span class="muted">· ' + esc(App.fmtIsoDate(x.s.date)) + " " + esc(App.PT.timeText(x.s.time)) + "</span>",
-          sub: "Trainer " + esc(App.userTag(x.s.trainerUserId)) + " · wrong PIN " + (x.s.pinFails || 0) + " times", status: '<span class="badge badge-danger" data-pin-locked>PIN locked</span>', action: btn("ptunlock", "Unlock", { s: x.s.id }) });
+        if (x.lock) return row({ open: x.p.id, tab: "membership", title: esc(x.p.name) + ' <span class="muted">· ' + esc(App.fmtIsoDate(x.s.date)) + (x.s.time ? " " + esc(App.PT.timeText(x.s.time)) : "") + "</span>",
+          sub: (x.day ? "Trial day · " : "") + "Trainer " + esc(App.userTag(x.s.trainerUserId)) + " · wrong PIN " + (x.s.pinFails || 0) + " times", status: '<span class="badge badge-danger" data-pin-locked>PIN locked</span>', action: x.day ? btn("ptunlockday", "Unlock", { t: x.trial, d: x.day }) : btn("ptunlock", "Unlock", { s: x.s.id }) });
         return row({ open: x.p.id, tab: "membership", title: esc(x.p.name) + ' <span class="muted">· ' + esc(App.fmtIsoDate(x.s.date)) + " " + esc(App.PT.timeText(x.s.time)) + "</span>",
           sub: "Trainer " + esc(App.userTag(x.s.trainerUserId)) + " · " + (x.s.dispute.kind === "wasThere" ? "client says \"I was there\"" : "client says the trainer didn't come"),
           status: App.PT.badge(x.s), action: btn("ptdecide", "Decide", { s: x.s.id }) });
@@ -385,6 +385,7 @@
       if (d.act === "ptform") { var pp = App.byId(D.people, d.p); App.PTUI.form(d.p, App.Assess.open(pp).n); }
       if (d.act === "ptdecide") App.PTUI.decide(d.s);
       if (d.act === "ptunlock") App.PTUI.unlock(d.s);
+      if (d.act === "ptunlockday") App.PTUI.unlockDay(d.t, d.d);
       if (d.act === "ff") App.addFfId(d.p);
       if (d.act === "renew") App.Renew.open(d.p);
       if (d.act === "fob") App.assignFob(d.p);

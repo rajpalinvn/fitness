@@ -179,6 +179,12 @@
       var h = '<p class="muted">' + esc(App.fmtIsoDate(date)) + " · " + esc(t.package) + "</p>" +
         field("Attended?", true, '<div class="seg" role="radiogroup">' + [[true, "Yes"], [false, "No"]].map(function (x) { var on = S.attended === x[0];
           return '<button type="button" class="seg-btn' + (on ? " active" : "") + '" role="radio" aria-checked="' + on + '" data-att="' + x[0] + '">' + x[1] + "</button>"; }).join("") + "</div>", "", err.att);
+      // #154: "Attended: Yes" is confirmed by the client's PIN for this day (not needed when it was already confirmed).
+      var dp = PT.dayPin(t, date), confirmed = ex && ex.attended;
+      if (S.attended === true && !confirmed) h += dp.locked
+        ? '<div class="callout callout-warn" data-day-locked>' + icon("lock") + "<span>PIN locked after " + dp.fails + " wrong tries. The MXM checks and unlocks it.</span></div>"
+        : '<div class="field"><label for="dlPin">Client PIN <span class="req">*</span></label><input class="input mpin-in" id="dlPin" inputmode="numeric" maxlength="' + (PT.rules().pinLength || 4) + '" placeholder="••••" value="' + esc(S.pin || "") + '">' +
+          '<span class="hint">The client shows this day\'s PIN in the member app.</span>' + (err.pin ? '<span class="error" data-pin-err>' + esc(err.pin) + "</span>" : "") + "</div>";
       if (S.attended === true) h += field("What was done", true, chips("done", PT.DONE, S.done, true), "", err.done) +
         '<div class="field"><label>Body values <span class="muted">(optional)</span></label><div class="form-grid form-grid-3">' + [["weight", "Weight", "kg"]].concat(PT.BODY).map(function (b) {
           return '<label class="mini-field">' + b[1] + ' <span class="cell-sub">' + b[2] + '</span><input class="input" type="number" min="0" data-body="' + b[0] + '" value="' + esc(S.body[b[0]] == null ? "" : S.body[b[0]]) + '"></label>'; }).join("") + "</div></div>" +
@@ -192,7 +198,7 @@
       }
       m.body.innerHTML = h;
     }
-    function keep() { var r = m.body.querySelector("#dlRemark"); if (r) S.remark = r.value; Array.prototype.forEach.call(m.body.querySelectorAll("[data-body]"), function (i) { S.body[i.dataset.body] = i.value === "" ? null : Number(i.value); }); }
+    function keep() { var r = m.body.querySelector("#dlRemark"); if (r) S.remark = r.value; var pi = m.body.querySelector("#dlPin"); if (pi) S.pin = pi.value.trim(); Array.prototype.forEach.call(m.body.querySelectorAll("[data-body]"), function (i) { S.body[i.dataset.body] = i.value === "" ? null : Number(i.value); }); }
     m.body.onclick = function (e) {
       var a = e.target.closest("[data-att]"), c = e.target.closest("[data-chip]"), ns = e.target.closest("[data-nslot]");
       if (a) { keep(); S.attended = a.dataset.att === "true"; draw(); }
@@ -207,6 +213,12 @@
       if (S.attended === null) err.att = "Choose Yes or No.";
       if (S.attended === true && !S.done.length) err.done = "Pick what was done.";
       if (S.attended === false) { if (!S.reason) err.reason = "Choose a reason."; if (!String(S.remark || "").trim()) err.remark = "Add a remark."; if (S.reason === "Client moved it" && (!S.newDate || !S.newSlot)) err.newDate = "Pick the new day and a free slot."; }
+      if (S.attended === true && !(ex && ex.attended) && !err.done) {   // #154 PIN check last, so a wrong PIN is not used up by other errors
+        var dp2 = PT.dayPin(t, date);
+        if (dp2.locked) err.pin = "PIN locked";
+        else if (!S.pin) err.pin = "Enter the client's PIN.";
+        else if (!PT.enterDayPin(t, date, S.pin)) { err.pin = dp2.locked ? "PIN locked · the MXM is told" : "PIN does not match · " + PT.dayTriesLeft(t, date) + (PT.dayTriesLeft(t, date) === 1 ? " try" : " tries") + " left"; S.pin = ""; if (dp2.locked) App.toast("PIN locked · the MXM is told", "error"); }
+      }
       if (Object.keys(err).length) { draw(); return; }
       var body = {}; Object.keys(S.body).forEach(function (k2) { if (S.body[k2] != null) body[k2] = S.body[k2]; });
       PT.logDay(t, date, S.attended ? { attended: true, done: S.done, body: body, remark: String(S.remark || "").trim() } : { attended: false, reason: S.reason, remark: S.remark.trim(), newDate: S.newDate || null, newSlot: S.newSlot || null }, me().id);
@@ -369,6 +381,20 @@
       '<p class="hint mt-2" data-pay-rules>Trainer paid: Done, No-show, Late cancel. Trainer miss: only if the MXM decides for the trainer. Only the trainer marks Done, with the client\'s PIN.</p></section>';
   }
   // #145: MXM unlocks a PIN-locked session (5 wrong PINs). The trainer can then type the PIN again.
+  // #154: unlock a trial day PIN (MXM).
+  function unlockDay(trialId, date) {
+    var p = D.people.filter(function (x) { return (x.trials || []).some(function (t) { return t.id === trialId; }); })[0]; if (!p) return;
+    var t = p.trials.filter(function (x) { return x.id === trialId; })[0], d = PT.dayPin(t, date), m = App.makeModal("ptUnlockDayModal");
+    m.title.textContent = "Trial day PIN locked · " + p.name;
+    m.body.innerHTML = '<dl class="kv"><dt>Trial day</dt><dd>' + esc(App.fmtIsoDate(date)) + " · " + esc(t.package) + "</dd><dt>Trainer</dt><dd>" + esc(App.userName(t.trainerUserId)) + "</dd><dt>Wrong PIN</dt><dd>" + d.fails + " times</dd></dl>" +
+      '<p class="muted">Check with the client and the trainer, then unlock so the trainer can type the PIN again.</p>';
+    m.foot.innerHTML = '<button class="btn" data-close>Cancel</button><button class="btn btn-primary" data-save>Unlock PIN</button>';
+    m.foot.querySelector("[data-save]").onclick = function () {
+      PT.unlockDayPin(t, date, me().id); App.addTimeline(p.id, "milestone", "PT trial day " + App.fmtIsoDate(date) + " · PIN unlocked by " + App.firstName(me()));
+      App.close(m.el); App.toast("PIN unlocked", "success"); App.dataChanged();
+    };
+    App.openModal("ptUnlockDayModal");
+  }
   function unlock(sid) {
     var s = App.byId(D.ptSessions, sid); if (!s || !s.pinLocked) return;
     var p = person(s.personId), m = App.makeModal("ptUnlockModal");
@@ -384,5 +410,5 @@
     App.openModal("ptUnlockModal");
   }
 
-  App.PTUI = { interest: interest, decline: decline, bookTrial: bookTrial, dayLog: dayLog, form: form, noSale: noSale, backup: backup, decide: decide, unlock: unlock, sessionsHtml: sessionsHtml, ageText: ageText, isMxm: isMxm };
+  App.PTUI = { interest: interest, decline: decline, bookTrial: bookTrial, dayLog: dayLog, form: form, noSale: noSale, backup: backup, decide: decide, unlock: unlock, unlockDay: unlockDay, sessionsHtml: sessionsHtml, ageText: ageText, isMxm: isMxm };
 })();

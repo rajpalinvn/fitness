@@ -122,6 +122,67 @@ S(LEADS, 1280, "CEO", function () {
   A().closeAll(); A().closeAll();
 });
 
+// ---------- 6. Trial day confirmed by the client's PIN (#154) ----------
+var TR61 = null;
+S(T + "?as=u13", 1280, "CEO", function () {
+  var p = A().byId(D().people, "p61"), t = p.trials[0], PTx = A().PT, day = PTx.trialDays(t).filter(function (d) { return d.date <= A().todayIso() && !PTx.logOf(t, d.date); })[0];
+  ok("6 seed: Meghna's PT trial has a day to log", !!day);
+  if (!day) return;
+  TR61 = { t: t.id, d: day.date };
+  var pin = PTx.dayPin(t, day.date).pin;
+  ok("6 each trial day has a PIN (stable)", /^\d{4,6}$/.test(pin) && PTx.dayPin(t, day.date).pin === pin);
+  A().PTUI.dayLog(t.id, day.date);
+  click(q('#ptDayModal [data-att="true"]'));
+  ok("6 Attended Yes asks for the client PIN", !!q("#ptDayModal #dlPin"));
+  click(q('#ptDayModal [data-chip="done"]'));
+  click(q("#ptDayModal [data-save]"));
+  ok("6 PIN required", /Enter the client's PIN/.test(text("#ptDayModal")) && !PTx.logOf(t, day.date));
+  var wrong = pin === "0000" ? "1111" : "0000";
+  setv(q("#dlPin"), wrong); click(q("#ptDayModal [data-save]"));
+  ok("6 wrong PIN: tries left shown, day not logged", /PIN does not match · 4 tries left/.test(text("#ptDayModal")) && !PTx.logOf(t, day.date), text("#ptDayModal [data-pin-err]"));
+  for (var i = 0; i < 4; i++) { setv(q("#dlPin"), wrong); click(q("#ptDayModal [data-save]")); }
+  ok("6 5 wrong PINs: locked", !!PTx.dayPin(t, day.date).locked && !!q("#ptDayModal [data-day-locked]"));
+  ok("6 MXM told", D().notifications.some(function (n) { return /Trial day PIN locked/.test(n.text); }));
+  A().closeAll(); A().closeAll();
+});
+S("../../features/today/index.html", 1280, "MXM", function () {
+  if (!TR61) return;
+  // data resets on each page load in the mockup: lock the day here (5 wrong PINs), then the MXM unlocks it.
+  var t0 = A().byId(D().people, "p61").trials[0], good = A().PT.dayPin(t0, TR61.d).pin;
+  for (var i = 0; i < 5; i++) A().PT.enterDayPin(t0, TR61.d, good === "0000" ? "1111" : "0000");
+  A().dataChanged();
+  var b = q('[data-act="ptunlockday"]');
+  ok("6 MXM Today: trial day PIN locked + Unlock", !!b && /Trial day/.test(text('[data-sec="ptissues"], body')));
+  if (!b) return;
+  click(b); click(q("#ptUnlockDayModal [data-save]"));
+  var t = A().byId(D().people, "p61").trials[0];
+  ok("6 Unlock resets the tries", !A().PT.dayPin(t, TR61.d).locked && A().PT.dayTriesLeft(t, TR61.d) === 5);
+});
+S(T + "?as=u13", 1280, "CEO", function () {
+  if (!TR61) return;
+  var p = A().byId(D().people, "p61"), t = p.trials[0], PTx = A().PT;
+  // locks don't survive a reload in the mockup (data resets) -> right PIN on a fresh page
+  A().PTUI.dayLog(t.id, TR61.d); click(q('#ptDayModal [data-att="true"]')); click(q('#ptDayModal [data-chip="done"]'));
+  setv(q("#dlPin"), PTx.dayPin(t, TR61.d).pin); click(q("#ptDayModal [data-save]"));
+  ok("6 right PIN: day logged as attended", !!PTx.logOf(t, TR61.d) && PTx.logOf(t, TR61.d).attended === true);
+  var nx = PTx.trialDays(t).filter(function (d) { return !PTx.logOf(t, d.date); })[0];
+  if (nx) {
+    A().PTUI.dayLog(t.id, nx.date); click(q('#ptDayModal [data-att="false"]'));
+    ok("6 Attended No: no PIN asked", !q("#ptDayModal #dlPin"));
+    click(q("#ptDayModal [data-save]"));
+    ok("6 Attended No: reason required", /Choose a reason/.test(text("#ptDayModal")));
+    A().closeAll(); A().closeAll();
+  }
+});
+S(C + "?as=p61", 390, "CEO", function () {
+  var p = A().byId(D().people, "p61"), t = p.trials[0], c = q("[data-trial-pin]");
+  ok("6 client app: trial-only person can sign in, Home shows trial day PIN", !!c && !!c.querySelector("[data-pin]"));
+  if (c) { var k = c.dataset.trialPin.split("|"); ok("6 shown PIN = that day's PIN", c.querySelector("[data-pin]").textContent === A().PT.dayPin(t, k[1]).pin); }
+  click(q('[data-mtab="book"]'));
+  ok("6 trial-only: Book explains, no error", /Booking sessions opens once you buy PT/.test(text(".mapp-body")) && !badText());
+  ok("6 no horizontal scroll at 390", noHScroll());
+});
+
 // ---------- run ----------
 var i = 0;
 function nextStep() {

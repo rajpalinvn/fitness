@@ -1435,6 +1435,37 @@
     while (d <= end && n < 60) { out.push({ date: d, slot: t.slot || null }); d = addDays(d, 1); n++; }
     return out;
   };
+  // #154: each trial day has its own client PIN (shown in the client app). "Attended: Yes" needs it; wrong PIN N times (policy
+  // pinLockAfter) locks that day until the MXM unlocks it. Stored per trial per date in t.dayPins.
+  PT.dayPin = function (t, date) {
+    t.dayPins = t.dayPins || {};
+    if (!t.dayPins[date]) {
+      var h = 0, k = t.id + "|" + date, n = PT.rules().pinLength || 4, pin = "";
+      for (var i = 0; i < k.length; i++) h = (h * 31 + k.charCodeAt(i)) % 1000003;
+      for (var j = 0; j < n; j++) { pin += String(h % 10); h = Math.floor(h / 10) + 7 * (j + 3); }
+      t.dayPins[date] = { pin: pin, fails: 0, locked: null };
+    }
+    return t.dayPins[date];
+  };
+  PT.dayTriesLeft = function (t, date) { return Math.max(0, (PT.rules().pinLockAfter || 5) - PT.dayPin(t, date).fails); };
+  PT.enterDayPin = function (t, date, pin) {
+    var d = PT.dayPin(t, date); if (d.locked) return false;
+    if (String(pin) !== String(d.pin)) {
+      d.fails++;
+      if (!PT.dayTriesLeft(t, date)) {
+        d.locked = { at: new Date().toISOString() };
+        var p = DUMMY.people.filter(function (x) { return (x.trials || []).indexOf(t) > -1; })[0];
+        if (p) PT.mxmNotice(p, "Trial day PIN locked · " + p.name + " · " + App.fmtIsoDate(date) + " · wrong PIN " + d.fails + " times");
+      }
+      return false;
+    }
+    d.fails = 0; d.confirmedAt = new Date().toISOString(); return true;
+  };
+  PT.unlockDayPin = function (t, date, by) { var d = PT.dayPin(t, date); d.locked = null; d.fails = 0; d.unlockedBy = by; d.unlockedAt = new Date().toISOString(); };
+  PT.dayPinLocks = function () {
+    var out = []; DUMMY.people.forEach(function (p) { (p.trials || []).forEach(function (t) { Object.keys(t.dayPins || {}).forEach(function (d) { if (t.dayPins[d].locked && !PT.logOf(t, d)) out.push({ p: p, t: t, date: d }); }); }); });
+    return out;
+  };
   PT.logsOf = function (t) { return (DUMMY.trialDays || []).filter(function (x) { return x.trialId === t.id; }); };
   PT.logOf = function (t, date) { return PT.logsOf(t).filter(function (x) { return x.date === date; })[0] || null; };
   PT.dayNo = function (t) { var ds = PT.trialDays(t), today = App.todayIso(), i = ds.map(function (d) { return d.date; }).indexOf(today); return i < 0 ? null : i + 1; };

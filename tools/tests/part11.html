@@ -156,7 +156,7 @@ part(function (done) {
       click(q("#ptDayModal [data-save]")); ok("attended required", /Choose Yes or No/.test(text("#ptDayModal")));
       click(q('#ptDayModal [data-att="true"]')); click(q("#ptDayModal [data-save]")); ok("what was done required", /Pick what was done/.test(text("#ptDayModal")));
       ok("5 activities", qa('#ptDayModal [data-chip="done"]').length === 5);
-      click(chip(q("#ptDayModal"), "Strength")); setVal('#ptDayModal [data-body="weight"]', "67"); click(q("#ptDayModal [data-save]"));
+      click(chip(q("#ptDayModal"), "Strength")); setVal('#ptDayModal [data-body="weight"]', "67"); setVal("#dlPin", A().PT.dayPin(person("p61").trials[0], iso(0)).pin); click(q("#ptDayModal [data-save]"));
       var lg = A().PT.logOf(person("p61").trials[0], iso(0));
       ok("saved attended + body value", lg && lg.attended && lg.done.join() === "Strength" && lg.body.weight === 67);
       A().PTUI.dayLog("tr61", iso(1)); click(q('#ptDayModal [data-att="false"]'));

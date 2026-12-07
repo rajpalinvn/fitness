@@ -10,7 +10,18 @@
   function meId() { var q = /[?&]as=(p\d+)/.exec(location.search); return (q && q[1]) || ss(KEY); }
   function me() { return App.byId(D.people, meId()); }
   function el() { return document.getElementById("mapp"); }
-  function ptClients() { return D.people.filter(function (p) { return p.kind === "Client" && p.pt && App.packageStatus(p.pt) && App.packageStatus(p.pt).key !== "expired"; }); }
+  // #154: PT clients, plus anyone with a PT trial still running or coming (they need the trial day PIN).
+  function ptTrials(p) { return (p.trials || []).filter(function (t) { return t.type === "PT" && !App.Trial.isEnded(t); }); }
+  function ptClients() { return D.people.filter(function (p) { return (p.kind === "Client" && p.pt && App.packageStatus(p.pt) && App.packageStatus(p.pt).key !== "expired") || ptTrials(p).length; }); }
+  // Trial days still to come (today or later, not logged): each shows its own PIN (#154).
+  function trialDayCards(p) {
+    var out = [];
+    ptTrials(p).forEach(function (t) { var ds = PT.trialDays(t); ds.forEach(function (d, i) { if (d.date >= App.todayIso() && !PT.logOf(t, d.date)) out.push({ t: t, d: d, n: i + 1, of: ds.length }); }); });
+    return out.slice(0, 3).map(function (x) {
+      return '<div class="mcard" data-trial-pin="' + x.t.id + "|" + x.d.date + '"><div class="mcard-row"><strong>PT trial · Day ' + x.n + " of " + x.of + '</strong><span class="badge badge-info">' + esc(x.d.date === App.todayIso() ? "Today" : App.fmtIsoDate(x.d.date)) + "</span></div>" +
+        "<div>" + esc(App.fmtIsoDate(x.d.date)) + (x.d.slot ? " · " + esc(PT.timeText(x.d.slot)) : "") + " · " + esc(App.userName(x.t.trainerUserId)) + "</div>" +
+        '<div class="cell-sub">Show this PIN to your trainer. It confirms you came for this trial day.</div><div class="mpin" data-pin>' + esc(PT.dayPin(x.t, x.d.date).pin) + "</div></div>"; }).join("");
+  }
   function trainer(p) { return App.byId(D.users, p.pt.trainerUserId); }
   function when(s) { return App.fmtIsoDate(s.date) + " · " + PT.timeText(s.time); }
   function notices(p) { return D.clientNotices.filter(function (n) { return n.personId === p.id; }); }
@@ -44,11 +55,13 @@
   function popups(p) { return list(p).filter(function (s) { return s.status === "Requested" && s.requestedBy === "trainer"; }); }
   // ---------- Home ----------
   function home(p) {
+    if (!p.pt) return '<h2 class="mh2">Your PT trial</h2>' + (trialDayCards(p) || '<div class="mcard state">' + icon("calendar") + "<p>No trial day coming.</p></div>") +
+      '<p class="hint">After the trial your trainer shares a plan. Booking sessions opens once you buy PT.</p>';
     var t = trainer(p), next = list(p).filter(function (s) { return s.status === "Booked" && PT.at(s.date, s.time) > new Date(Date.now() - PT.rules(s.policyV).graceMinutes * 60000); })[0];
     var asked = list(p).filter(function (s) { return s.status === "Requested" && s.requestedBy === "client"; });
     var un = App.ptUnlockedOf(p), use = App.ptUsable(p), used = Math.min(un, PT.used(p));
     var wide = App.mappWide(768), out = {};
-    out.pop = popups(p).map(function (s) {
+    out.pop = trialDayCards(p) + popups(p).map(function (s) {
       return '<div class="mcard mpop" role="alertdialog" aria-label="Session request" data-popup="' + s.id + '"><strong>' + esc(App.firstName(App.byId(D.users, s.trainerUserId))) + " asks: PT session " + esc(App.fmtDay(s.date + "T12:00:00").split(",")[0] + " " + App.fmtIsoDate(s.date).replace(/ \d{4}$/, "")) + " · " + esc(PT.timeText(s.time)) + "</strong>" +
         '<div class="mbtns"><button class="btn" data-cdecline="' + s.id + '">Decline</button><button class="btn btn-primary" data-caccept="' + s.id + '">Accept</button></div></div>'; }).join("");
     out.pt = '<div class="mcard" data-pt-card><div class="mcard-row"><h3>' + esc(p.pt.package) + '</h3><span class="cell-sub">with ' + esc(t.name) + "</span></div>" +
@@ -80,6 +93,7 @@
   }
   // ---------- Book ----------
   function book(p) {
+    if (!p.pt) return '<div class="mcard state">' + icon("info") + "<p>Booking sessions opens once you buy PT. Your trial days are on Home.</p></div>";
     var t = trainer(p), free = PT.freeSlots(t.id, S.bookDate), r = PT.rules(), left = App.ptUsable(p);
     if (r.whoCanBook === "Trainer only") return '<div class="mcard state">' + icon("info") + "<p>Your trainer books your sessions. You accept them on Home.</p></div>";
     return '<div class="mcol mbook"><p class="muted">Pick a free slot of ' + esc(t.name) + ". " + esc(App.firstName(t)) + " accepts it.</p>" +
