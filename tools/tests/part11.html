@@ -233,7 +233,7 @@ part(function (done) {
       ok("next session shows a 4-digit PIN", /^\d{4}$/.test(text("[data-pin]").replace(/\s/g, "")));
     });
     step("J: book from free slots (trainer accepts)", function () {
-      click(q('[data-mtab="book"]')); setVal("#bkDay", iso(5));
+      click(q('[data-mtab="book"]')); var bn = 5; while (new Date(iso(bn) + "T00:00").getDay() === 0) bn++; setVal("#bkDay", iso(bn));
       var c = q("[data-bt]"); ok("free slot chips", !!c);
       var n0 = D().ptSessions.length; click(c); click(q("[data-book]"));
       var s = D().ptSessions[D().ptSessions.length - 1];

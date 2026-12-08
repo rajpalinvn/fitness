@@ -44,6 +44,7 @@
     minus: '<path d="M5 12h14"/>',
     calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
     building: '<path d="M4 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16M16 9h3a1 1 0 0 1 1 1v11M3 21h18M8 7h4M8 11h4M8 15h4"/>',
+    bug: '<rect x="8" y="6" width="8" height="13" rx="4"/><path d="M12 10v9M9 4l1.5 2M15 4l-1.5 2M8 11H4M16 11h4M8 16H4.5M16 16h3.5"/>',
     bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"/>',
     "chevron-down": '<path d="M6 9l6 6 6-6"/>',
     "chevrons-left": '<path d="M11 17l-5-5 5-5M18 17l-5-5 5-5"/>',
@@ -221,7 +222,8 @@
   }
 
   // ---------- What's new (#124) ----------
-  App.buildLine = function () { var b = DUMMY.build || {}; return "Build " + App.empty(b.date) + " · " + App.empty(b.commit); };
+  // #155: "Version 0.18.0 · built 8 Dec 2026" (+ commit) in the sidebar footer.
+  App.buildLine = function () { var b = DUMMY.build || {}; return "Version " + App.empty(b.version) + " · built " + (b.date ? App.fmtIsoDate(b.date) : "—") + " · " + App.empty(b.commit); };
   App.WhatsNew = {
     // "Seen" is remembered per user in localStorage (#125). Wrapped: storage can be blocked.
     key: function () { return "mock.newsSeen." + ((App.demoUser() || {}).id || "anon"); },
@@ -292,6 +294,7 @@
         '<button class="demo-chip" data-dd="user" aria-haspopup="menu" title="Demo tool: change the role you are viewing as">' + App.icon("eye") +
           '<span class="dc-long">Demo · Viewing as:</span><span class="dc-short">Demo:</span><strong>' + esc(role) + "</strong></button>" +
         '<button class="btn btn-primary" data-new-lead>' + App.icon("plus") + "Lead</button>" +
+        '<button class="btn btn-ghost icon-btn" data-report-bug title="Report a bug" aria-label="Report a bug">' + App.icon("bug") + "</button>" +   // #155
         '<div class="dd">' +
           '<button class="pill" data-dd="branch" aria-haspopup="menu" aria-expanded="false" aria-label="Branch: ' + esc(App.branchName(br)) + '">' +
             App.icon("building") + '<span class="pill-text">' + esc(App.branchName(br)) + "</span>" + App.icon("chevron-down", "ico-sm") + "</button>" +
@@ -321,6 +324,7 @@
             // #150: Trainer opens the trainer app as a demo trainer; "Client (member app)" opens the client app as a demo client.
             DUMMY.roles.map(function (r) { return r.key === "TRAINER" ? menuItem('data-demo-app="trainer"', esc(r.name) + ' <span class="cell-sub">· trainer app</span>', false) : menuItem('data-role="' + esc(r.name) + '"', esc(r.name), r.name === role); }).join("") +
             menuItem('data-demo-app="client"', 'Client (member app)', false) +
+            menuItem('data-demo-app="bugs"', 'SuperAdmin · bug reports', false) +
             '<div class="dd-sep"></div>' +
             menuItem('data-toast="My profile comes later" data-toast-kind=""', "My profile", null, "user") +
             menuItem('data-toast="Sign out is not part of the mockup" data-toast-kind=""', "Sign out", null, "logout") +
@@ -466,7 +470,8 @@
       return;
     }
     if ((t = e.target.closest("[data-branch]"))) { closeDD(true); App.setBranch(t.dataset.branch); return; }
-    if ((t = e.target.closest("[data-demo-app]"))) { closeDD(true); location.href = root + App.demoAppUrl(t.dataset.demoApp); return; }
+    if ((t = e.target.closest("[data-report-bug]"))) { closeDD(true); App.reportBug(); return; }
+    if ((t = e.target.closest("[data-demo-app]"))) { if (t.dataset.demoApp === "bugs") { closeDD(true); try { sessionStorage.setItem("mock.platform", "1"); } catch (x) {} location.href = root + "features/platform/bug-reports.html"; return; } closeDD(true); location.href = root + App.demoAppUrl(t.dataset.demoApp); return; }
     if ((t = e.target.closest("[data-role]"))) { closeDD(true); App.setRole(t.dataset.role); return; }
     if ((t = e.target.closest("[data-whats-new]"))) { App.WhatsNew.open(); return; }
     if ((t = e.target.closest("[data-mark-read]"))) {   // "Mark all read" (#120)
@@ -589,6 +594,46 @@
 //   -> { body } (the scroll area). The login screen uses the same header without tabs.
 // #148: true when the window is at least this wide (phone < 768, tablet 768-1023, desktop 1024+).
 App.mappWide = function (px) { try { return window.matchMedia("(min-width: " + (px || 1024) + "px)").matches; } catch (e) { return false; } };
+// #155 Report a bug: what happened (required) + optional screenshot; page, user, role, time and version are added automatically.
+App.reportBug = function (o) {
+  o = o || {};
+  var D = window.DUMMY, esc = App.esc, u = App.demoUser ? App.demoUser() : null, m = App.makeModal("bugModal"), b = D.build || {};
+  var page = (document.querySelector(".tb-title") && document.querySelector(".tb-title").textContent) || document.title.split(" · ")[0];
+  var info = { page: page, url: location.pathname.split("/").slice(-3).join("/"), userId: u ? u.id : null, role: (App.state && App.state.role) || "", at: new Date().toISOString(), version: b.version || "" };
+  m.title.textContent = "Report a bug";
+  m.body.innerHTML = '<div class="field"><label for="bugText">What happened? <span class="req">*</span></label><textarea class="input" id="bugText" rows="4" placeholder="What did you do, what did you expect, what happened instead?">' + esc(o.text || "") + '</textarea><span class="error" data-bug-err hidden>Tell us what happened.</span></div>' +
+    '<div class="field"><label for="bugShot">Screenshot <span class="muted">(optional)</span></label><input class="input" type="file" id="bugShot" accept="image/*"></div>' +
+    '<div class="field"><label>Added automatically</label><dl class="kv" data-bug-info><dt>Page</dt><dd>' + esc(info.page || "—") + "</dd><dt>User</dt><dd>" + esc(u ? u.name : "Not set yet") + "</dd><dt>Role</dt><dd>" + esc(info.role || "—") +
+    "</dd><dt>Time</dt><dd>" + esc(App.formatDate(info.at)) + "</dd><dt>Version</dt><dd>" + esc(App.buildLine()) + "</dd>" + (o.code ? "<dt>Error</dt><dd>" + esc(o.code) + "</dd>" : "") + "</dl></div>";
+  m.foot.innerHTML = '<button class="btn" data-close>Cancel</button><button class="btn btn-primary" data-save>Send report</button>';
+  m.foot.querySelector("[data-save]").onclick = function () {
+    var t = m.body.querySelector("#bugText").value.trim(), f = m.body.querySelector("#bugShot").files;
+    m.body.querySelector("[data-bug-err]").hidden = !!t; if (!t) return;
+    var n = 1001 + D.bugReports.length, id = "BUG-" + n;
+    D.bugReports.unshift(Object.assign({ id: id, text: t, screenshot: f && f[0] ? f[0].name : null, status: "Open", errCode: o.code || null }, info));
+    App.close(m.el); App.toast("Thanks · " + id + " sent to the support team", "success"); App.dataChanged && App.dataChanged();
+  };
+  App.openModal("bugModal");
+};
+// #155: every error screen says "Something went wrong · ERR-xxxx" (a code to quote in a bug report).
+App.errCode = function () { return "ERR-" + (Date.now() % 65536).toString(16).toUpperCase().padStart(4, "0"); };
+(function () {
+  function stamp() {
+    var els = document.querySelectorAll(".banner-danger:not([hidden]), .state");
+    Array.prototype.forEach.call(els, function (el) {
+      if (el.querySelector("[data-err-code]") || el.closest("[hidden]")) return;
+      if (!el.classList.contains("banner-danger") && !/Couldn.t load/.test(el.textContent)) return;
+      var c = App.errCode(), s = document.createElement("div"); s.className = "err-code"; s.setAttribute("data-err-code", c);
+      s.innerHTML = "Something went wrong · <strong>" + c + '</strong> <button class="link-btn" type="button" data-bug-from="' + c + '">Report a bug</button>';
+      el.appendChild(s);
+    });
+  }
+  document.addEventListener("click", function (e) { var b = e.target.closest && e.target.closest("[data-bug-from]"); if (b) App.reportBug({ code: b.dataset.bugFrom }); });
+  document.addEventListener("DOMContentLoaded", function () {
+    stamp();
+    try { new MutationObserver(function () { stamp(); }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden"] }); } catch (e) {}
+  });
+})();
 // #150: demo entry points from the staff avatar menu, and the way back.
 App.DEMO_TRAINER = "u13"; App.DEMO_CLIENT = "p24";
 App.demoAppUrl = function (k) { return k === "trainer" ? "features/trainer-app/index.html?as=" + App.DEMO_TRAINER : "features/client-app/index.html?as=" + App.DEMO_CLIENT; };

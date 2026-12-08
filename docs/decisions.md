@@ -1128,3 +1128,10 @@ trainer's "Attended: Yes" in the day log needs that PIN; a wrong PIN shows "N tr
 5) the day locks, the MXM is told and gets Unlock in Today › PT session issues ("Trial day"). "Attended: No" needs no PIN; the reason
 (and remark) stay required. Editing a day already confirmed does not ask again. People with a running or coming PT trial (leads too)
 can sign in to the client app to see their PIN; Book stays closed until they buy PT.
+
+### 155 · Part 18 add-on: Report a bug, version line, error code (2026-12-08)
+155. The staff top bar has a "Report a bug" button (bug icon). The box asks "What happened?" (required) and an optional screenshot,
+and shows what is added automatically: page, user, role, time, version. Reports get an id (BUG-nnnn) and status Open. The SuperAdmin
+sees them in a simple list (newest first; Open / Done / All tabs; Mark done / Re-open), opened from the avatar menu "SuperAdmin · bug
+reports" in the demo (platform role, not a tenant role). The sidebar footer shows "Version 0.18.0 · built 8 Dec 2026 · <commit>". Every
+error screen adds "Something went wrong · ERR-xxxx" with a "Report a bug" link that carries the code.

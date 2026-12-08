@@ -46,7 +46,12 @@
   ];
 
   // Build + What's new (#124): sidebar bottom shows "What's new" (unseen count) and a grey version line.
-  var build = { date: "2026-11-20", commit: "abc1234" };
+  // #155: version + build date in the sidebar footer; bug reports (SuperAdmin list).
+  var build = { version: "0.18.0", date: "2026-12-08", commit: "abc1234" };
+  var bugReports = [
+    { id: "BUG-1002", text: "Collections CSV opened a blank tab on my phone.", page: "Reports › Collections", url: "features/reports/collections.html", userId: "u12", role: "Finance", at: day(-1, 17, 40), version: "0.17.2", screenshot: null, status: "Open" },
+    { id: "BUG-1001", text: "Branch switcher showed the old branch after I came back to Today.", page: "Today", url: "features/today/index.html", userId: "u4", role: "Club Manager", at: day(-6, 11, 5), version: "0.16.0", screenshot: "switcher.png", status: "Done", doneAt: day(-4, 10, 0), doneBy: "u1" }
+  ];
   var releaseNotes = [
     { id: "rn3", date: "2026-11-20", title: "Branches & staff", text: "Branch form with region, city, state, PIN and GSTIN. Branch switcher grouped by region." },
     { id: "rn2", date: "2026-11-19", title: "Releasing soon", text: "Today shows leads that will be released to Unassigned soon." },
@@ -985,7 +990,7 @@
       ["dupRef", "Duplicate payment reference", ["CEO", "RM", "CM", "SM", "SE", "MXM", "TR", "FIN", "MKT", "HR"]]],
     notifyRoles: ["RM", "CM", "SM"],
     notifyDefaults: { transferIn: { CM: true }, released: { CM: true }, crossBranch: { CM: true }, dupRef: { CEO: true } },
-    tenants: tenants, branches: branches, regions: regions, states: states, build: build, releaseNotes: releaseNotes, roles: roles, platformRoles: platformRoles, users: users, lists: lists, people: people,
+    tenants: tenants, branches: branches, regions: regions, states: states, build: build, bugReports: bugReports, releaseNotes: releaseNotes, roles: roles, platformRoles: platformRoles, users: users, lists: lists, people: people,
     trainerTypes: trainerTypes, permissionDefs: permissionDefs, settingDefs: settingDefs,
     followUps: followUps, workTasks: workTasks, timeline: timeline, packages: packages,
     keyFobs: keyFobs, gstSlabs: gstSlabs, items: items, itemStock: itemStock, stockMoves: stockMoves,

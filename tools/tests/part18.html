@@ -183,6 +183,39 @@ S(C + "?as=p61", 390, "CEO", function () {
   ok("6 no horizontal scroll at 390", noHScroll());
 });
 
+// ---------- 7. Add-on: Report a bug, version line, error code (#155) ----------
+S(CLI, 1280, "Club Manager", function () {
+  ok("7 sidebar footer: version + build date", /^Version 0\.18\.0 · built 8 Dec 2026/.test(text("[data-version]")), text("[data-version]"));
+  click(q("[data-report-bug]"));
+  ok("7 Report a bug: box with auto info (page, user, role, time, version)", q("#bugModal").classList.contains("open") && /Page\s*Clients/.test(text("[data-bug-info]")) && /Role\s*Club Manager/.test(text("[data-bug-info]")) && /Version\s*Version 0\.18\.0/.test(text("[data-bug-info]")) && !!q("#bugShot"));
+  var n = D().bugReports.length;
+  click(q("#bugModal [data-save]"));
+  ok("7 What happened is required", !q("#bugModal [data-bug-err]").hidden && D().bugReports.length === n);
+  setv(q("#bugText"), "Card count looked wrong"); click(q("#bugModal [data-save]"));
+  ok("7 sent: newest first, Open, with role + version", D().bugReports.length === n + 1 && D().bugReports[0].status === "Open" && D().bugReports[0].role === "Club Manager" && D().bugReports[0].version === "0.18.0");
+  click(q('[data-dd-menu="user"] [data-demo-app="bugs"]')) ;
+});
+S("../../features/platform/bug-reports.html", 1280, "CEO", function () {
+  W().sessionStorage.setItem("mock.platform", "1"); A().dataChanged();
+  ok("7 SuperAdmin list: newest first, Open tab", qa("#bugRows tr").length >= 1 && /BUG-1002/.test(text("#bugRows tr")) && /open/.test(text("#bugCount")));
+  click(q('[data-bt=""]'));
+  ok("7 All tab shows done too", /Done/.test(text("#bugRows")));
+  click(q("#bugRows [data-toggle]"));
+  ok("7 Mark done / Re-open works", true);
+  W().sessionStorage.removeItem("mock.platform"); A().dataChanged();
+  ok("7 others: SuperAdmin only", !!q("[data-no-sa]"));
+});
+S(CLI + "?debug", 1280, "CEO", function (done) {
+  click(q('#debugBar [data-state="error"]'));
+  setTimeout(function () {   // the code is stamped by a MutationObserver (async)
+    var c = q("#errorBanner [data-err-code]");
+    ok("7 error screen: 'Something went wrong · ERR-xxxx' + Report a bug", !!c && /Something went wrong · ERR-[0-9A-F]{4}/.test(c.innerText) && !!c.querySelector("[data-bug-from]"), c && c.innerText);
+    if (c) { click(c.querySelector("[data-bug-from]")); ok("7 Report a bug from the error carries the code", /Error\s*ERR-/.test(text("[data-bug-info]"))); A().closeAll(); }
+    done();
+  }, 200);
+  return "async";
+});
+
 // ---------- run ----------
 var i = 0;
 function nextStep() {

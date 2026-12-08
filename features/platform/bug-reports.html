@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bug reports · Fitness Labs</title>
+  <link rel="stylesheet" href="../../shared/tokens.css">
+  <link rel="stylesheet" href="../../shared/styles.css">
+  <script src="../../shared/data.js"></script>
+  <script src="../../shared/app.js"></script>
+  <script src="../../shared/shell.js"></script>
+</head>
+<body>
+<!-- #155 SuperAdmin (platform) list of bug reports: newest first, Open / Done. Opened from the avatar menu "SuperAdmin · bug reports". -->
+<div class="app" data-shell="bugs" data-title="Bug reports · SuperAdmin" data-root="../../">
+  <main class="main">
+    <div class="page-head"><span class="muted" id="bugCount"></span><span class="spacer"></span>
+      <div class="seg" role="tablist" id="bugTabs">
+        <button class="seg-btn active" data-bt="Open" role="tab">Open</button><button class="seg-btn" data-bt="Done" role="tab">Done</button><button class="seg-btn" data-bt="" role="tab">All</button>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table class="table" id="bugTable">
+        <thead><tr><th>Report</th><th>What happened</th><th>Page</th><th>From</th><th>Version</th><th>Screenshot</th><th>Status</th><th>Action</th></tr></thead>
+        <tbody id="bugRows"></tbody>
+      </table>
+    </div>
+    <div id="bugState"></div>
+  </main>
+</div>
+<script>
+(function () {
+  var D = window.DUMMY, esc = App.esc, S = { tab: "Open" };
+  function isSA() { try { return sessionStorage.getItem("mock.platform") === "1"; } catch (e) { return false; } }
+  function render() {
+    var st = document.getElementById("bugState"), rows = document.getElementById("bugRows"); st.innerHTML = "";
+    if (!isSA()) { rows.innerHTML = ""; document.getElementById("bugCount").textContent = ""; st.innerHTML = '<div class="state" data-no-sa><h3>Only the SuperAdmin sees bug reports</h3><p class="muted">Open it from the avatar menu: View as › SuperAdmin · bug reports.</p></div>'; return; }
+    var all = D.bugReports.slice().sort(function (a, b) { return a.at < b.at ? 1 : -1; }), l = all.filter(function (b) { return !S.tab || b.status === S.tab; });
+    document.getElementById("bugCount").textContent = all.filter(function (b) { return b.status === "Open"; }).length + " open · " + all.length + " in all · newest first";
+    rows.innerHTML = l.map(function (b) {
+      return '<tr data-bug="' + esc(b.id) + '"><td><strong>' + esc(b.id) + '</strong><div class="cell-sub">' + esc(App.formatDate(b.at)) + "</div></td><td>" + esc(b.text) + (b.errCode ? '<div class="cell-sub">' + esc(b.errCode) + "</div>" : "") + "</td><td>" + esc(b.page || "—") +
+        "</td><td>" + esc(App.userName(b.userId)) + '<div class="cell-sub">' + esc(b.role || "—") + "</div></td><td>" + esc(b.version || "—") + "</td><td>" + (b.screenshot ? esc(b.screenshot) : '<span class="muted">—</span>') + "</td>" +
+        '<td><span class="badge ' + (b.status === "Open" ? "badge-warning" : "badge-success") + '">' + esc(b.status) + "</span></td>" +
+        '<td><button class="btn btn-sm" data-toggle="' + esc(b.id) + '">' + (b.status === "Open" ? "Mark done" : "Re-open") + "</button></td></tr>"; }).join("");
+    if (!l.length) st.innerHTML = '<div class="state"><h3>' + (S.tab === "Open" ? "No open bug reports" : "Nothing here") + "</h3></div>";
+  }
+  document.addEventListener("click", function (e) {
+    var t = e.target.closest("[data-bt]"); if (t) { S.tab = t.dataset.bt; Array.prototype.forEach.call(document.querySelectorAll("[data-bt]"), function (x) { x.classList.toggle("active", x === t); }); render(); return; }
+    var g = e.target.closest("[data-toggle]"); if (g) { var b = App.byId(D.bugReports, g.dataset.toggle); b.status = b.status === "Open" ? "Done" : "Open"; b.doneAt = b.status === "Done" ? new Date().toISOString() : null; App.toast(b.id + " · " + b.status, "success"); render(); }
+  });
+  document.addEventListener("mock:data", render);
+  document.addEventListener("DOMContentLoaded", render);
+})();
+</script>
+</body>
+</html>
