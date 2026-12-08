@@ -189,6 +189,18 @@
           : App.Cross.myOwnPending(p) ? '<span class="badge badge-warning" data-own-pending>Asked to own · waiting for approval</span>' : "") + "</div>";
   }
 
+  // ---------- #156 summary strip under the name: Due · Lifetime · PT sessions left (no wallet) ----------
+  function moneyStrip(p, client) {
+    var m = App.moneyOf(p); if (!client && !m.hasPayments) return "";
+    var ptRun = client && p.pt && App.packageStatus(p.pt) && App.packageStatus(p.pt).key !== "expired" && new Date(p.pt.start) <= new Date();
+    var left = ptRun ? p.pt.sessions - Math.min(App.ptUnlockedOf(p), App.PT ? App.PT.used(p) : 0) : null;
+    return '<div class="pd-strip" data-money-strip>' +
+      (m.due > 0 ? '<button type="button" class="pd-chip pd-chip-red" data-pd="pay" data-item="' + m.dueWhat + '" data-strip="due" title="Collect payment">Due <strong>' + App.fmtMoney(m.due) + "</strong></button>"
+        : '<span class="pd-chip pd-chip-green" data-strip="due">Due <strong>' + App.fmtMoney(0) + "</strong></span>") +
+      '<span class="pd-chip" data-strip="lifetime" title="Total paid minus refunds">Lifetime <strong>' + App.fmtMoney(m.lifetime) + "</strong></span>" +
+      (ptRun ? '<span class="pd-chip" data-strip="pt">PT sessions left <strong>' + left + "</strong></span>" : "") + "</div>";
+  }
+
   // ---------- LEFT column ----------
   function left(p) {
     var lost = isLost(p), client = isClient(p), owner = p.ownerUserId ? App.userName(p.ownerUserId) : null;
@@ -198,7 +210,7 @@
         '<h2 class="pd-name">' + esc(p.name) + "</h2>" +
         '<div class="pd-mobile">' + esc(p.cc + " " + p.mobile) +
           '<button class="btn btn-ghost icon-btn btn-xs" data-pd="copy" aria-label="Copy mobile number" title="Copy">' + icon("copy", "ico-sm") + "</button></div>" +
-        (client ? corpLine(p) : "") +
+        (client ? corpLine(p) : "") + moneyStrip(p, client) +
         '<div class="cell-sub">' + esc(App.branchName(p.branchId)) + " · " + (client ? "Client since " + esc(App.fmtDate(p.joinedAt)) : "Created " + esc(App.fmtDay(p.createdAt))) + "</div></div>" +
       // #137 I: at most 3 badges. Client = Client + ONE status + source. Lead = Lead + stage (or the running trial) + one more
       // (a flag such as Re-opened / Transferred in / Trial ended, else the temperature). Source and temperature also sit in the facts below.

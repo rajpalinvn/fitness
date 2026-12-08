@@ -1135,3 +1135,9 @@ and shows what is added automatically: page, user, role, time, version. Reports 
 sees them in a simple list (newest first; Open / Done / All tabs; Mark done / Re-open), opened from the avatar menu "SuperAdmin · bug
 reports" in the demo (platform role, not a tenant role). The sidebar footer shows "Version 0.18.0 · built 8 Dec 2026 · <commit>". Every
 error screen adds "Something went wrong · ERR-xxxx" with a "Report a bug" link that carries the code.
+
+### 156 · Part 19: profile summary strip (2026-12-08)
+156. Under the name on the client profile: "Due ₹x" (open balances of all packages; green at ₹0, red above 0 and a click opens Collect
+payment for that package), "Lifetime ₹y" (everything this person paid: membership and PT packages incl. past and next, paid trials, key
+fob deposits and accessories, minus refunds) and "PT sessions left N" (only while PT is running; sessions minus used). No wallet. A lead
+shows the strip only when it has payments (e.g. a paid trial); a lead never shows the PT chip.

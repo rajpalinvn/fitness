@@ -467,6 +467,16 @@
   };
   App.discountRuleText = function (role) { var r = App.discountRule(role); return "Max " + r.pct + "%" + (r.cap ? " · " + App.fmtMoney(r.cap) : "") + " for your role"; };
   App.minFirstPayPct = function () { var v = DUMMY.salesRules && DUMMY.salesRules.minFirstPayPct; return typeof v === "number" ? v : 0; };
+  // #156 money summary for the profile strip. Due = open balances; Lifetime = everything paid (packages incl. past / next, paid
+  // trials, plus ledger extras: key fob deposits, accessories) minus refunds. No wallet.
+  App.moneyOf = function (p) {
+    var lines = [p.membership, p.pt, p.nextMembership, p.nextPt].concat(p.pastMemberships || [], p.pastPts || []).filter(Boolean);
+    var due = lines.reduce(function (s, l) { return s + App.payBalance(l.payment); }, 0), paid = lines.reduce(function (s, l) { return s + (l.payment ? l.payment.paid || 0 : 0); }, 0);
+    (p.trials || []).forEach(function (t) { if (t.kind === "paid") paid += t.paid || 0; });
+    (DUMMY.collections || []).forEach(function (x) { if (x.personId !== p.id || x.noCash) return; if (x.amount < 0) paid += x.amount; else if (x.type === "Key fob deposit" || x.type === "Accessories") paid += x.amount; });
+    var duePay = lines.filter(function (l) { return App.payBalance(l.payment); })[0];
+    return { due: Math.round(due * 100) / 100, lifetime: Math.round(paid * 100) / 100, dueWhat: duePay ? (duePay === p.pt ? "pt" : "membership") : null, hasPayments: paid !== 0 || due > 0 };
+  };
   App.payBalance = function (pay) { return pay ? Math.max(0, Math.round((pay.total - pay.paid) * 100) / 100) : 0; };
   App.activePayMethods = function () { return DUMMY.paymentMethods.filter(function (m) { return m.active; }); };
   // Duplicate payment reference (#116): same method + same reference anywhere in the company (cheque: same bank + number).
