@@ -13,6 +13,8 @@ Every question we have not decided yet. When one is decided, move it to
 | Q40 | **Today for the trainer** | Spec: a late Intro session shows in the trainer's Today. Trainers work in the trainer app. | Product owner | Trainer app › Assessments tab lists intro sessions (late = red) and assigned assessments. |
 | Q42 | **Upgrade: credit line on the client's bill / receipt** (upgrade spec) | Show "Old: <package> (billed) ₹x · New ₹y · Difference ₹z" on the client's receipt too, or only on the staff screen? Draft: both. | CEO + Accounts | Staff screen (step 2) and the Transactions row show old, new and difference; no printed receipt in the mockup. |
 | Q43 | **Upgrade when the old package has a pending free item / is a trial** | Spec covers Active / Renewal due only. | Operations head | Trials and corporate memberships can't be upgraded (button hidden); free items stay as they are. |
+| Q44 | **Not counted shift: who counts it later** (cash close) | Spec: an auto-closed shift shows red for the CM. | CEO | The CM / RM / CEO (Check day row) can enter a count + reason; then the day can be checked. |
+| Q45 | **Shift close by roles other than SE** | Spec says the SE. Who else may close a shift when no SE is at the desk? | Operations head | Grid row "Close my shift": SE, SM, CM (editable). |
 
 ## Parked (later phase)
 

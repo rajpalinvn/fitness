@@ -93,31 +93,31 @@ load(PG, function () {
         ok("CM scope: own branch", /Your branches: Sec 31/.test(text("#scopeLine")) && !q("#cBranch"));
         ok("only Sec 31 rows", qa("[data-cash-row]").length > 0 && Array.prototype.every.call(qa("[data-cash-row]"), function (r) { return /^b1\|/.test(r.dataset.cashRow); }));
         var today = q('[data-cash-row="b1|' + iso(0) + '"]');
-        ok("today open with Close day", today && /Open/.test(today.innerText) && !!today.querySelector("[data-close-day]"));
-        // #146: opening / in / out / expected / counted / difference; reason when not 0; closed day locked.
-        var cin = 0, cout = 0; D().collections.forEach(function (x) { if (x.branchId === "b1" && x.method === "Cash" && dayOf(x.at) === iso(0)) { if (x.amount > 0) cin += x.amount; else cout -= x.amount; } });
+        ok("today: shift open (#167: no Close day)", today && /Shift open/.test(today.innerText) && !today.querySelector("[data-close-day]"));
+        var cin = 0, cout = 0; D().collections.forEach(function (x) { if (x.branchId === "b1" && x.method === "Cash" && !x.noCash && dayOf(x.at) === iso(0)) { if (x.amount > 0) cin += x.amount; else cout -= x.amount; } });
         var y = D().cashDays.filter(function (c) { return c.branchId === "b1" && c.date === iso(-1); })[0];
-        // #159: cash taken yesterday after the close counts today
         D().collections.forEach(function (x) { if (x.branchId === "b1" && x.method === "Cash" && !x.noCash && dayOf(x.at) === iso(-1) && new Date(x.at) > new Date(y.at)) cin += x.amount; });
         ok("opening = yesterday's counted cash", today.children[2].innerText.indexOf(rupees(y.counted)) > -1, today.children[2].innerText);
         ok("expected = opening + in − out", today.children[5].innerText.indexOf(rupees(y.counted + cin - cout)) > -1, today.children[5].innerText);
-        ok("past day: Closed · locked by Sunita + note", /Closed · locked[\s\S]*Sunita[\s\S]*Handed to bank pickup/.test(text('[data-cash-row="b1|' + iso(-1) + '"]')) || iso(-1) < iso(-((new Date().getDay() + 6) % 7)));
-        click(today.querySelector("[data-close-day]"));
-        ok("close day modal: opening, in, out, expected", /Opening cash/.test(text("#closeDayModal")) && /Expected in the drawer/.test(text("#closeDayModal")));
-        click(q("#closeDayModal [data-save]")); ok("counted cash required", /Enter the counted cash/.test(text("#closeDayModal")));
-        var cnt = q("#cdCount"); cnt.value = String(y.counted + cin - cout - 50); cnt.dispatchEvent(new (W().Event)("input", { bubbles: true }));
-        ok("difference shown live (− ₹50 short)", /− ₹50 short/.test(text("[data-cd-diff]")) && !q("[data-cd-reason-f]").hidden);
-        click(q("#closeDayModal [data-save]")); ok("reason required when not 0", /A reason is needed/.test(text("#closeDayModal")));
-        q("#cdReason").value = "Change given twice"; q("#cdNote").value = "Counted twice"; click(q("#closeDayModal [data-save]"));
+        ok("past day: Checked by Sunita", /Checked[\s\S]*Sunita/.test(text('[data-cash-row="b1|' + iso(-1) + '"]')) || iso(-1) < iso(-((new Date().getDay() + 6) % 7)));
+        A().Cash.closeMine();
+        ok("close my shift: opening, expected", /Opening cash handed over/.test(text("#shiftModal")) && /Cash expected/.test(text("#shiftModal")));
+        click(q("#shiftModal [data-save]")); ok("counted cash required", /Enter the cash counted/.test(text("#shiftModal")));
+        var cnt = q("#shCount"); cnt.value = String(y.counted + cin - cout - 50); cnt.dispatchEvent(new (W().Event)("input", { bubbles: true }));
+        ok("difference shown live (− ₹50 short)", /− ₹50 short/.test(text("[data-shift-diff]")) && !q("[data-sh-reason-f]").hidden);
+        click(q("#shiftModal [data-save]")); ok("reason required when not 0", /reason is needed/.test(text("#shiftModal")));
+        q("#shReason").value = "Change given twice"; click(q("#shiftModal [data-save]"));
         var tr = q('[data-cash-row="b1|' + iso(0) + '"]');
-        ok("today closed + locked, difference − ₹50 with reason", /Closed · locked[\s\S]*Sunita[\s\S]*Change given twice[\s\S]*Counted twice/.test(tr.innerText) && /− ₹50/.test(tr.querySelector("[data-diff]").innerText) && !tr.querySelector("[data-close-day]"));
+        ok("today: all shifts closed, difference − ₹50, Check day", /All shifts closed/.test(tr.innerText) && /− ₹50/.test(tr.querySelector("[data-diff]").innerText) && !!tr.querySelector("[data-check-day]"));
+        click(tr.querySelector("[data-check-day]")); click(q("#checkDayModal [data-save]"));
+        ok("today checked + locked", /Checked[\s\S]*Sunita/.test(q('[data-cash-row="b1|' + iso(0) + '"]').innerText));
         ok("no bad text", !badText(), badText());
       });
       session("Regional Manager");
       load(PG + "?range=custom", function () {
         step("A: RM region", function () {
           ok("RM: Sec 31 + Sec 65", /Sec 31, Sec 65/.test(text("#scopeLine")) && !!q("#cBranch"));
-          ok("RM cannot close a day", !q("[data-close-day]") || (tab("cash"), !q("[data-close-day]")));
+          ok("RM: no Close day (#167: RM checks days instead)", !q("[data-close-day]") || (tab("cash"), !q("[data-close-day]")));
         });
         session("Sales Executive");
         load(PG + "?range=custom&tab=entries", function () {

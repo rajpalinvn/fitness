@@ -4,6 +4,7 @@ var a = location.hash.slice(1).split(","), id = a[0], w = +a[1], tab = a[2];
 if (id === "page") {
   try { sessionStorage.setItem("mock.role", decodeURIComponent(a[3] || "CEO")); sessionStorage.setItem("mock.branch", "all"); } catch (e) {}
   var pf = document.getElementById("f"); pf.style.width = a[2] + "px"; pf.style.height = "800px"; pf.src = "../../" + decodeURIComponent(a[1]);
+  if (a[4] === "shift") pf.onload = function () { setTimeout(function () { pf.contentWindow.App.Cash.closeMine(); }, 700); };   // #167 Close my shift screen
   throw "page mode";
 }
 var f = document.getElementById("f"); f.style.width = w + "px"; f.style.height = "800px";

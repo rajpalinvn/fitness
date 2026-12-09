@@ -1223,3 +1223,16 @@ included membership becomes the Next membership from the day after the old one e
 ### 166 · Intro session: RM may assign (2026-12-09)
 166. Q41 decided: CEO, RM, CM, MXM and SE may assign an intro session (onboarding). Done by the GT trainer or SE / MXM / CM.
 
+### 167 · Cash drawer closed by shift (2026-12-09, docs/cash-close-spec.md, option B with every suggested answer)
+167. The person holding the cash closes their own **shift**: a shift starts at sign-in / the first cash entry and ends at **Close my
+shift** (Today › My shift, or Collections › Close my shift): cash payments in the shift, opening cash handed over, cash expected,
+cash counted, difference (reason required), Close shift. The shift locks; the next cash goes to the next shift. One drawer per
+branch; the last SE out closes. A forgotten shift auto-closes 12 h after it started as **Not counted** (red for the CM; the CM can
+count it later with a reason). The old **Close day** step is replaced: Collections › Cash drawer lists days per branch with their
+shifts and a **Cash day** page (every shift: closed by, expected, counted, status OK / Difference / Not counted / Open; day total);
+when all shifts are closed the CM, RM or CEO taps **Check day** (locks the day). Finance sees the drawer, view only. A shift
+difference above the setting **Cash difference alert** (₹500, System › General settings › Advanced) notifies the RM (Notification
+rules › Cash shift difference). Kept: cash taken after a closed shift / day goes to the next open one (#159); opening = last counted
+cash. Grid: new row reports.shiftClose (SE, SM, CM); reports.cashClose now means Check day (RM added, Branch); reports.cashView adds
+Finance (Branch). Seeded closed days = two closed shifts each + the CM's check; Sec 65 yesterday has a Not counted shift.
+

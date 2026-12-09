@@ -126,7 +126,7 @@ J(CL, 1280, "Club Manager", function () {
 J(CL, 1280, "CEO", function () {
   ok("B no upgrade on an expired package (p21)", !!A().Upgrade.why(P("p21"), "m"));
   ok("B Annual: no bigger membership -> button disabled with reason", /No bigger/.test(A().Upgrade.why(P("p12"), "m")));
-  ok("B no new permission row", D().permissionDefs.length === 60);
+  ok("B no new permission row", D().permissionDefs.length === 61);
 });
 // Membership client buys Premium PT: normal sale, membership included = Next membership (day after the old one ends)
 J(CL, 1280, "Sales Executive", function () {

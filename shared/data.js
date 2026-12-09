@@ -163,8 +163,10 @@
     // #142: Reports › Collections. Own = only what I collected; Branch = my branches (RM: own region); All = every branch.
     { key: "reports.collections",   module: "Reports",  label: "Collections report (money in / out)",                type: "scope",  defaults: { SE: "Own", CM: "Branch", RM: "Branch", CEO: "All", FIN: "All" } },
     // #146: Cash drawer tab (view) and Close day (count + lock). RM views own region.
-    { key: "reports.cashView",      module: "Reports",  label: "View cash drawer",                                    type: "scope",  defaults: { CM: "Branch", RM: "Branch", CEO: "All" } },
-    { key: "reports.cashClose",     module: "Reports",  label: "Close day (count cash, lock the day)",                type: "scope",  defaults: { CM: "Branch", CEO: "All" } },
+    { key: "reports.cashView",      module: "Reports",  label: "View cash drawer",                                    type: "scope",  defaults: { CM: "Branch", RM: "Branch", FIN: "Branch", CEO: "All" } },   // #167: Finance view only
+    { key: "reports.cashClose",     module: "Reports",  label: "Check day (cash drawer: all shifts closed, check the day)", type: "scope",  defaults: { CM: "Branch", RM: "Branch", CEO: "All" } },   // #167: replaces "Close day"
+    // #167 (docs/cash-close-spec.md, option B): the person holding the cash closes their own shift (count + difference with a reason).
+    { key: "reports.shiftClose",    module: "Reports",  label: "Close my shift (count the branch drawer at the end of my shift)", type: "tick", defaults: { SE: true, SM: true, CM: true } },
     { key: "payments.refund",       module: "Payments", label: "Refund / cancel a payment (no screen yet)",       type: "tick",   defaults: {} },
     { key: "clients.view",          module: "Clients",  label: "View clients",                                          type: "scope",  defaults: { SE: "Branch", SM: "Branch", CM: "Branch", RM: "Branch", MXM: "Branch", CEO: "All" } },
     { key: "ptclients.view",        module: "Clients",  label: "View PT clients (trainers see their own in the trainer app)", type: "scope", defaults: { SE: "Own", MXM: "Branch", CM: "Branch", RM: "Branch", CEO: "All" } },   // #152; #162 SE Own (renews PT for own clients)
@@ -220,6 +222,8 @@
     { key: "assessEveryDays",          label: "Re-assessment every",                    def: 45, min: 7, max: 365, unit: "days", by: "CEO", page: "assessment", hint: "Next due = close date + this many days. New clients are due on their join date." },
     { key: "assessWindowDays",         label: "Finish window",                          def: 7, min: 1, max: 30, unit: "days", by: "CEO", page: "assessment", hint: "An assessment must be closed within this many days of its date; after that it shows Overdue in red." },
     { key: "assessDailyCap", adv: true,           label: "Max new due per day (whole company)",    def: "", min: 1, max: 999, unit: "assessments (empty = no cap)", by: "CEO", page: "assessment", hint: "Smooths the load: the nightly job opens at most this many new Due assessments per day." },
+    // #167: a shift difference above this amount also notifies the RM (Notification rules › Cash difference).
+    { key: "cashDiffAlert", adv: true, label: "Cash difference alert (notify the RM above)", def: 500, min: 0, max: 100000, unit: "₹", by: "CEO", hint: "When a closed shift's counted cash differs from the expected cash by more than this, the RM gets a notification." },
     { key: "newLeadAssignment",        label: "New-lead assignment",                    def: "Manual", options: ["Manual", "Round-robin", "Round-robin among on-shift staff"], by: "CEO", hint: "Round-robin and on-shift round-robin come later (need shift data, docs/lead-lifecycle.md)." }
   ];
 
@@ -995,9 +999,9 @@
     // Notification rules (#108): event -> roles (short) that get it, for their own branch(es). Directly involved people always get it.
     // 3rd element = the roles that can be ticked for that event (default RM / CM / SM). "Duplicate payment reference" (#117): any role, default CEO.
     notifyEvents: [["transferIn", "Lead transferred in"], ["released", "Lead released (inactive)"], ["crossBranch", "Cross-branch work on a lead (follow-up / sale)"], ["quoteRequested", "PT quote requested"],
-      ["dupRef", "Duplicate payment reference", ["CEO", "RM", "CM", "SM", "SE", "MXM", "TR", "FIN", "MKT", "HR"]]],
+      ["dupRef", "Duplicate payment reference", ["CEO", "RM", "CM", "SM", "SE", "MXM", "TR", "FIN", "MKT", "HR"]], ["cashDiff", "Cash shift difference above the alert amount"]],
     notifyRoles: ["RM", "CM", "SM"],
-    notifyDefaults: { transferIn: { CM: true }, released: { CM: true }, crossBranch: { CM: true }, dupRef: { CEO: true } },
+    notifyDefaults: { transferIn: { CM: true }, released: { CM: true }, crossBranch: { CM: true }, dupRef: { CEO: true }, cashDiff: { RM: true } },
     tenants: tenants, branches: branches, regions: regions, states: states, build: build, bugReports: bugReports, releaseNotes: releaseNotes, roles: roles, platformRoles: platformRoles, users: users, lists: lists, people: people,
     trainerTypes: trainerTypes, permissionDefs: permissionDefs, settingDefs: settingDefs,
     followUps: followUps, workTasks: workTasks, timeline: timeline, packages: packages,
@@ -1225,6 +1229,36 @@
         c.reason = c.reason || null; delete c.short; byB[c.branchId] = c.counted;
       });
     })();
+    // #167 Cash close by shift (option B). Every seeded closed day = two shifts (morning SE 07:00–15:00, evening SE 15:00 – the old close time),
+    // closed by the SE holding the cash; the old day close is now the CM's "Check day". Shift expected = opening + cash in − cash out in its time.
+    // Open on purpose: Sec 31 today (Priya's shift, started 07:00), Sec 65 today (Arjun). Sec 65 yesterday: the evening SE forgot -> auto-closed
+    // after 12 h as "Not counted" (red for the CM), so that day is not done and can't be checked.
+    var SE = { b1: ["u6", "u5"], b2: ["u7", "u20"], b3: ["u10", "u11"] };
+    function cashBetween(b, from, to) { var cin = 0, cout = 0; D.collections.forEach(function (x) { if (x.branchId === b && x.method === "Cash" && !x.noCash && new Date(x.at) >= new Date(from) && (!to || new Date(x.at) <= new Date(to))) { if (x.amount >= 0) cin += x.amount; else cout -= x.amount; } }); return { cin: cin, cout: cout }; }
+    function hourOf(date, h) { var d = new Date(date + "T00:00"); d.setHours(h, 0, 0, 0); return d.toISOString(); }
+    D.cashShifts = []; var sq = 0;
+    function shift(b, date, h0, end, by, opening, status, extra) {
+      var start = hourOf(date, h0), io = cashBetween(b, start, end), exp = opening + io.cin - io.cout;
+      var s = Object.assign({ id: "sh" + (++sq), branchId: b, startAt: start, endAt: end, openedBy: by, closedBy: status === "Closed" ? by : null, status: status, opening: opening, cashIn: io.cin, cashOut: io.cout, expected: exp, counted: status === "Closed" ? exp : null, diff: status === "Closed" ? 0 : null, reason: null, auto: false }, extra || {});
+      D.cashShifts.push(s); return s;
+    }
+    D.cashDays.slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; }).forEach(function (c) {
+      var mid = hourOf(c.date, 15), a = shift(c.branchId, c.date, 0, mid, SE[c.branchId][0], c.opening, "Closed");
+      var e = shift(c.branchId, c.date, 15, c.at, SE[c.branchId][1], a.counted, "Closed");
+      if (c.diff) { e.counted = e.expected + c.diff; e.diff = c.diff; e.reason = c.reason; }
+      c.checkedBy = c.byUserId; c.checkedAt = c.at;   // the old "Close day" record = the CM's day check
+    });
+    // Sec 65 yesterday: the evening shift was never closed -> auto-closed 12 h after it started, "Not counted".
+    var y = dd(-1), lastB2 = D.cashDays.filter(function (c) { return c.branchId === "b2"; }).sort(function (a, b) { return a.date < b.date ? 1 : -1; })[0];
+    var y1 = shift("b2", y, 0, hourOf(y, 15), "u7", lastB2.counted, "Closed");
+    var y2s = hourOf(y, 15), y2e = new Date(new Date(y2s).getTime() + 12 * 3600e3).toISOString();
+    shift("b2", y, 15, y2e, "u20", y1.counted, "Not counted", { auto: true, closedBy: null });
+    // Today: open shifts (the drawer is still in use).
+    var lastB1 = D.cashShifts.filter(function (x) { return x.branchId === "b1"; }).slice(-1)[0];
+    shift("b1", dd(0), 7, null, "u6", lastB1.counted, "Open");
+    shift("b2", dd(0), 7, null, "u7", y1.counted, "Open", { note: "Opening = last counted cash (the Not counted shift is not trusted)" });
+    // the open shifts started 3 hours ago (sign-in), so the 12-hour auto-close never hits them while the demo runs
+    D.cashShifts.forEach(function (x) { if (x.status === "Open") x.startAt = new Date(Date.now() - 3 * 3600e3).toISOString(); });
   })(window.DUMMY);
   // ---------- #160–#163 Release 2 (docs/release-2-spec.md): Assessment, Onboarding checklist ----------
   (function (D) {

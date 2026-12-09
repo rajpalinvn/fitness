@@ -115,7 +115,15 @@
       .sort(function (a, b) { return (App.Assessment.overdue(b) ? 1 : 0) - (App.Assessment.overdue(a) ? 1 : 0) || (a.dueDate < b.dueDate ? -1 : 1); });
   }
   function obLate() { var u = me(); return App.Onboarding && u && App.state.role === "Sales Executive" ? App.Onboarding.lateFor(u, "SE").filter(function (x) { return inTopBranch(x.p); }) : []; }
+  // #167 My shift (cash drawer): the person holding the cash closes their shift here or on Collections.
+  function myShift() { var C = App.Cash; if (!C || !C.can() || !C.myBranch()) return []; var sh = C.openShift(C.myBranch()) || C.ensure(); return sh ? [C.live(sh)] : []; }
   var R2_SECTIONS = [
+    { k: "shift", area: "m", t: "My shift", ic: "collections", tone: "amber", get: myShift, words: "close it when you hand over the cash", show: function () { return !!App.Cash && App.Cash.can() && !!App.Cash.myBranch(); },
+      empty: "No open shift", allToast: "Collections › Cash drawer shows every shift of the day",
+      row: function (s) {
+        return row({ title: "Shift since " + esc(App.fmtTime(s.startAt)) + ' <span class="muted">· ' + esc(App.branchName(s.branchId)) + "</span>", sub: "Opening " + App.fmtMoney(s.opening) + " · cash in " + App.fmtMoney(s.cashIn) + " · expected " + App.fmtMoney(s.expected),
+          status: '<span class="badge badge-info">Open</span>', action: btn("shiftclose", "Close my shift", {}) });
+      } },
     { k: "assess", area: "m", t: "Assessments", ic: "assessments", tone: "amber", get: assessList, words: "due or in progress", show: asMgr,
       empty: "No assessment due", all: "../assessments/index.html",
       row: function (r) {
@@ -407,6 +415,7 @@
       if (d.act === "ptform") { var pp = App.byId(D.people, d.p); App.PTUI.form(d.p, App.Assess.open(pp).n); }
       if (d.act === "ptdecide") App.PTUI.decide(d.s);
       if (d.act === "asWork") App.Assessment.wizard(d.id);
+      if (d.act === "shiftclose") App.Cash.closeMine();
       if (d.act === "obopen") App.openProfile(d.p, { tab: "tasks" });
       if (d.act === "ptunlock") App.PTUI.unlock(d.s);
       if (d.act === "ptunlockday") App.PTUI.unlockDay(d.t, d.d);

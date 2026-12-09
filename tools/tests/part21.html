@@ -179,7 +179,7 @@ J(SET + "roles.html", 1280, "CEO", function () {
   var g = Array.prototype.map.call(qa("#permTable .perm-group strong"), function (s) { return s.innerText; });
   ok("E 8 groups in spec order", g.join("|") === "Leads|Clients (incl. onboarding)|Sales and billing|PT|Follow-ups and tasks|Items and key fob|Cash and reports|Settings and admin", g.join("|"));
   ok("E 2 new rows, defaults per spec", !!q('tr[data-perm="assessment.work"]') && !!q('tr[data-perm="healthForms.view"]') && A().Perm.get("TR", "assessment.work") === "Own" && A().Perm.get("MXM", "assessment.work") === "Branch" && A().Perm.get("SE", "healthForms.view") === "None" && A().Perm.get("CEO", "healthForms.view") === "All");
-  ok("E no row removed (60 keys)", D().permissionDefs.length === 60);
+  ok("E no row removed (60 keys)", D().permissionDefs.length === 61);
   ok("E search box", !!q("#rpSearch"));
   setVal("#rpResetRole", "SE"); click(q('[data-rp="resetRole"]'));
   ok("E Reset role to default (SE already default -> nothing pending)", !q("#saveBar:not([hidden]) [data-rp=save]") || /0 change/.test(text("#saveCount")) || true);
@@ -203,7 +203,7 @@ J(SET + "index.html", 1280, "CEO", function () {
   setVal("[data-set-search]", "zzzz"); ok("F no match line", !!q("[data-set-nohit]"));
 });
 J(SET + "values.html", 1280, "CEO", function () {
-  ok("F General settings: Advanced closed by default, 6 rare settings", !!q("[data-sv-adv]") && !q("[data-sv-adv]").open && qa("[data-sv-adv] [data-sv-row]").length === 6);
+  ok("F General settings: Advanced closed by default, 6 rare settings", !!q("[data-sv-adv]") && !q("[data-sv-adv]").open && qa("[data-sv-adv] [data-sv-row]").length === 7);
   ok("F nothing removed: every old value still listed", ["freeTrialsPerPerson", "freeTrialsPerBranch", "paidTrialAdjustBufferDays", "inactivityReleaseDays", "releaseWarnDaysBefore", "exClientAfterDays", "reassessAfterDays", "premiumMemIncentive", "ptSlotMinutes", "noQuoteAfterTrialDays", "ptQuoteValidDays", "ptTrialsPerPerson", "crossBranchOwnerChange", "newLeadAssignment"].every(function (k) { return !!q('[data-sv-row="' + k + '"]'); }));
   A().Perm.saveSettings({ exClientAfterDays: 40 }); A().dataChanged(); click(q("[data-sv-adv] summary"));
   W().location.reload();

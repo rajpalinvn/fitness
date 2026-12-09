@@ -151,12 +151,12 @@ then(CA, "CEO", function () {
 then(COL + "&tab=cash", "Club Manager", function () {
   step("4: CM sees + closes", function () {
     ok("columns", /Opening[\s\S]*Cash in[\s\S]*Cash out[\s\S]*Expected[\s\S]*Counted[\s\S]*Difference/.test(text("[data-cash] thead")));
-    ok("seeded difference with reason", /− ₹100/.test(Dc().body.innerText) && /change given twice/.test(Dc().body.innerText));
-    ok("Close day button on today", !!q('[data-close-day="b1|' + A().todayIso() + '"]'));
+    ok("seeded difference (day) + reason on the shift", /− ₹100/.test(Dc().body.innerText) && (click(q('[data-cash-day="b1|' + (function () { var d = new Date(); d.setDate(d.getDate() - 4); return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); })() + '"]')), /change given twice/.test(Dc().body.innerText)));
+    ok("#167: no Close day; today = shift open", !q("[data-close-day]"));
   });
 });
 then(COL + "&tab=cash", "Regional Manager", function () {
-  step("4: RM views, can't close", function () { ok("RM sees rows, no Close day", qa("[data-cash-row]").length > 0 && !q("[data-close-day]")); });
+  step("4: RM views, can't close", function () { ok("RM sees rows, no Close day (#167: checks days)", qa("[data-cash-row]").length > 0 && !q("[data-close-day]")); });
 });
 then(COL + "&tab=cash", "Sales Executive", function () {
   step("4: SE has no cash drawer", function () { ok("cash tab hidden for SE", q('[data-ctab="cash"]').hidden && !q("[data-cash]")); });
@@ -164,8 +164,8 @@ then(COL + "&tab=cash", "Sales Executive", function () {
 then(COL, "Finance", function () {
   step("6: Finance views Collections (All)", function () {
     ok("Finance: Collections, all branches", /Reports/i.test(text(".sidebar")) && /All branches/.test(text("#scopeLine")) && qa("[data-card]").length >= 7);
-    ok("Finance: no cash drawer tab (not in the defaults)", q('[data-ctab="cash"]').hidden);
-    ok("grid defaults", A().Perm.get("FIN", "reports.collections") === "All" && A().Perm.get("CM", "reports.cashClose") === "Branch" && A().Perm.get("RM", "reports.cashClose") === "None" && A().Perm.get("RM", "reports.cashView") === "Branch" && A().Perm.get("CEO", "reports.cashClose") === "All");
+    ok("Finance: cash drawer tab, view only (#167)", !q('[data-ctab="cash"]').hidden);
+    ok("grid defaults", A().Perm.get("FIN", "reports.collections") === "All" && A().Perm.get("CM", "reports.cashClose") === "Branch" && A().Perm.get("RM", "reports.cashClose") === "Branch" && A().Perm.get("RM", "reports.cashView") === "Branch" && A().Perm.get("CEO", "reports.cashClose") === "All");
   });
 });
 run(0);

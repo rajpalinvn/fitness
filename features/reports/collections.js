@@ -5,7 +5,7 @@
   var METHODS = ["Cash", "UPI", "Card", "Bank transfer"];
   var TYPES = ["Sale payment", "Due collection", "Paid trial", "Key fob deposit", "Accessories", "Refund out", "Deposit forfeited"];
   var RANGES = [["today", "Today"], ["yesterday", "Yesterday"], ["week", "This week"], ["month", "This month"], ["custom", "Custom"]];
-  var S = { state: "normal", tab: "summary", range: "today", from: "", to: "", branch: "", method: "", by: "", type: "", q: "" };
+  var S = { day: "", state: "normal", tab: "summary", range: "today", from: "", to: "", branch: "", method: "", by: "", type: "", q: "" };
   function $(id) { return document.getElementById(id); }
   function iso(d) { return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
   function dayOf(at) { return iso(new Date(at)); }
@@ -111,49 +111,105 @@
       '</tbody><tfoot><tr data-total><td><strong>Total</strong></td>' + (multi ? "<td></td>" : "") + METHODS.map(function (m) { return '<td class="num"><strong>' + App.fmtMoney(all.m[m]) + "</strong></td>"; }).join("") +
       '<td class="num"><strong>' + (all.out ? "− " + App.fmtMoney(all.out) : App.fmtMoney(0)) + '</strong></td><td class="num"><strong>' + money(all.net) + "</strong></td></tr></tfoot></table></div>";
   }
-  // ---------- Cash drawer (#146) ----------
-  // Grid rows: reports.cashView (CEO All, RM / CM Branch) and reports.cashClose (CEO All, CM Branch).
-  // Per branch per day: opening (= previous closed day's counted cash; first day = the float), cash in, cash out (refunds),
-  // expected = opening + in − out, counted, difference = counted − expected (reason required when not 0). A closed day is locked.
+  // ---------- Cash drawer (#146, changed by #167 · docs/cash-close-spec.md, option B) ----------
+  // Grid rows: reports.cashView (CEO All, RM / CM / Finance Branch: view) · reports.cashClose = "Check day" (CEO All, RM / CM Branch)
+  // · reports.shiftClose = "Close my shift" (SE, SM, CM). Per branch per day = its shifts (App.Cash in shared/cash.js):
+  // opening (first shift), cash in, cash out, expected, counted (last shift), difference (sum of shift differences).
+  // A day is done when all its shifts are closed; then the CM / RM / CEO "Check day". "Close day" is gone (replaced by the shifts).
+  var CA = App.Cash;
   function scopeHas(key, b) { var sc = App.can(key), u = me(); return sc === "All" || (sc === "Branch" && !!u && u.branchIds.indexOf(b) > -1); }
   function cashView() { var sc = App.can("reports.cashView"); return !!sc && sc !== "None"; }
-  function closed(b, d) { return D.cashDays.filter(function (c) { return c.branchId === b && c.date === d; })[0] || null; }
-  function canClose(b) { return scopeHas("reports.cashClose", b); }
-  // #159: cash taken after its day was closed counts in the NEXT OPEN day (a closed day stays locked).
+  function checked(b, d) { return D.cashDays.filter(function (c) { return c.branchId === b && c.date === d && c.checkedBy; })[0] || null; }
+  function closed(b, d) { return checked(b, d); }   // kept name: a checked day (older callers)
+  function canCheck(b) { return scopeHas("reports.cashClose", b); }
+  // #159 kept: cash taken after its shift / day was closed counts in the NEXT open shift (and so its day).
   function nextDay(d) { var t = new Date(d + "T00:00"); t.setDate(t.getDate() + 1); return iso(t); }
-  function cashDayOf(x) { var d = dayOf(x.at), cl, n = 0; while ((cl = closed(x.branchId, d)) && new Date(x.at) > new Date(cl.at) && n++ < 60) d = nextDay(d); return d; }
-  function cashIO(b, d) { var cin = 0, cout = 0, late = 0, from = null; D.collections.forEach(function (x) { if (x.branchId === b && cashDayOf(x) === d && x.method === "Cash" && !x.noCash) { if (x.amount >= 0) cin += x.amount; else cout -= x.amount; if (dayOf(x.at) !== d) { late += x.amount; from = dayOf(x.at); } } }); return { cin: cin, cout: cout, late: late, from: from }; }
-  function lastClosedBefore(b, d) { return D.cashDays.filter(function (c) { return c.branchId === b && c.date < d; }).sort(function (a, c) { return a.date < c.date ? 1 : -1; })[0] || null; }
-  function openDayBefore(b, d) {   // an earlier day with cash that is still open -> close that first (days close in order)
-    return D.collections.map(function (x) { return x.branchId === b && x.method === "Cash" && !x.noCash ? cashDayOf(x) : null; }).filter(function (x) { return x && x < d && !closed(b, x); }).sort()[0] || null;
-  }
+  function cashDayOf(x) { var s = CA.shiftFor(x); return s ? CA.dayOf(s) : dayOf(x.at); }
+  function dayShifts(b, d) { return CA.shiftsOf(b).filter(function (s) { return CA.dayOf(s) === d; }).map(CA.live); }
+  function dayDone(b, d) { var l = dayShifts(b, d); return l.length > 0 && l.every(function (s) { return s.status === "Closed"; }); }
+  function lateOf(b, d) { var late = 0, from = null; D.collections.forEach(function (x) { if (x.branchId === b && CA.isCash(x) && cashDayOf(x) === d && dayOf(x.at) !== d) { late += x.amount; from = dayOf(x.at); } }); return { late: late, from: from }; }
   function drawer(b, d) {
-    var cl = closed(b, d); if (cl) return { opening: cl.opening, cin: cl.cashIn, cout: cl.cashOut, expected: cl.expected, counted: cl.counted, diff: cl.diff, cl: cl };
-    var io = cashIO(b, d), prev = lastClosedBefore(b, d), opening = prev ? prev.counted : (D.cashFloat[b] || 0);
-    return { opening: opening, cin: io.cin, cout: io.cout, expected: opening + io.cin - io.cout, counted: null, diff: null, cl: null, late: io.late, lateFrom: io.from };
+    var l = dayShifts(b, d), lt = lateOf(b, d);
+    if (!l.length) { var cin = 0, cout = 0; D.collections.forEach(function (x) { if (x.branchId === b && CA.isCash(x) && cashDayOf(x) === d) { if (x.amount >= 0) cin += x.amount; else cout -= x.amount; } }); var op = CA.lastCounted(b);
+      return { shifts: l, opening: op, cin: cin, cout: cout, expected: op + cin - cout, counted: null, diff: null, late: lt.late, lateFrom: lt.from }; }
+    var cin2 = 0, cout2 = 0, diff = 0, nc = false; l.forEach(function (s) { cin2 += s.cashIn; cout2 += s.cashOut; if (s.status === "Closed") diff += s.diff || 0; else nc = true; });
+    var last = l[l.length - 1];
+    return { shifts: l, opening: l[0].opening, cin: cin2, cout: cout2, expected: l[0].opening + cin2 - cout2, counted: !nc ? last.counted : null, diff: !nc ? diff : null, late: lt.late, lateFrom: lt.from };
+  }
+  function dayStatus(b, d, x) {
+    var ck = checked(b, d), l = x.shifts, nc = l.filter(function (s) { return s.status === "Not counted"; }).length, open = l.filter(function (s) { return s.status === "Open"; }).length;
+    var head = l.length + (l.length === 1 ? " shift" : " shifts") + " · ";
+    if (ck) return '<span class="badge badge-success" data-locked data-day-st="checked">' + icon("check", "ico-xs") + "Checked</span>" + '<div class="cell-sub">' + esc(head) + "by " + esc(App.userLabel(ck.checkedBy)) + " · " + esc(App.fmtTime(ck.checkedAt)) + "</div>";
+    if (nc) return '<span class="badge badge-danger" data-day-st="notcounted">' + nc + " not counted</span>" + '<div class="cell-sub">' + esc(head) + "a shift was auto-closed</div>";
+    if (open) return '<span class="badge badge-info" data-day-st="open">Shift open</span>' + '<div class="cell-sub">' + esc(head) + "closes at the end of the shift</div>";
+    if (!l.length) return '<span class="badge badge-warning" data-day-st="noshift">No shift</span>';
+    return '<span class="badge badge-warning" data-day-st="tocheck">All shifts closed</span>' + (canCheck(b) ? ' <button class="btn btn-sm" data-check-day="' + b + "|" + d + '">Check day</button>' : "");
   }
   function cash() {
     if (!cashView()) return '<div class="state" data-noaccess>' + icon("lock") + "<h3>You can't see the cash drawer</h3><p>Ask an admin for the \"View cash drawer\" permission.</p></div>";
+    if (S.day) return cashDay(S.day);
     var sp = span(), keys = {}, list = [];
-    D.collections.forEach(function (x) { var d = cashDayOf(x); if (x.method === "Cash" && !x.noCash && d >= sp[0] && d <= sp[1] && scopeHas("reports.cashView", x.branchId) && (!S.branch || x.branchId === S.branch)) keys[d + "|" + x.branchId] = 1; });
-    D.cashDays.forEach(function (c) { if (c.date >= sp[0] && c.date <= sp[1] && scopeHas("reports.cashView", c.branchId) && (!S.branch || c.branchId === S.branch)) keys[c.date + "|" + c.branchId] = 1; });
+    D.collections.forEach(function (x) { var d = cashDayOf(x); if (CA.isCash(x) && d >= sp[0] && d <= sp[1] && scopeHas("reports.cashView", x.branchId) && (!S.branch || x.branchId === S.branch)) keys[d + "|" + x.branchId] = 1; });
+    (D.cashShifts || []).forEach(function (s) { var d = CA.dayOf(s); if (d >= sp[0] && d <= sp[1] && scopeHas("reports.cashView", s.branchId) && (!S.branch || s.branchId === S.branch)) keys[d + "|" + s.branchId] = 1; });
     list = Object.keys(keys).sort().reverse().map(function (k) { var p = k.split("|"); return { date: p[0], b: p[1] }; });
     if (!list.length) return '<div class="state" data-cash-empty>' + icon("collections") + "<h3>No cash in this period</h3><p>Cash payments and cash refunds show here per branch per day.</p></div>";
-    return '<p class="muted">Cash only, for the whole branch (the method, type and staff filters don\'t apply here). Expected = opening + cash in − cash out. A closed day is locked.</p>' +
-      '<p class="callout" data-cash-rollover>' + icon("info") + "<span>Cash taken after a day is closed goes to the next open day.</span></p>" +
-      '<div class="table-wrap"><table class="table" data-cash><thead><tr><th>Date</th><th>Branch</th><th class="num">Opening</th><th class="num">Cash in</th><th class="num">Cash out</th><th class="num">Expected</th><th class="num">Counted</th><th class="num">Difference</th><th>Day</th></tr></thead><tbody>' +
+    return '<p class="muted">Cash only, for the whole branch (the method, type and staff filters don\'t apply here). Expected = opening + cash in − cash out. The person holding the cash closes their shift; the CM, RM or CEO checks the day.' + (App.can("reports.cashClose") === "None" || !App.can("reports.cashClose") ? " You can view only." : "") + "</p>" +
+      '<p class="callout" data-cash-rollover>' + icon("info") + "<span>Cash taken after a shift or day is closed goes to the next open one.</span></p>" +
+      '<div class="table-wrap"><table class="table" data-cash><thead><tr><th>Date</th><th>Branch</th><th class="num">Opening</th><th class="num">Cash in</th><th class="num">Cash out</th><th class="num">Expected</th><th class="num">Counted</th><th class="num">Difference</th><th>Day</th><th></th></tr></thead><tbody>' +
       list.map(function (g) {
-        var x = drawer(g.b, g.date), cl = x.cl, day;
-        if (cl) day = '<span class="badge badge-success" data-locked>' + icon("lock", "ico-xs") + "Closed · locked</span>" + '<div class="cell-sub">by ' + esc(App.userLabel(cl.byUserId)) + " · " + esc(App.fmtTime(cl.at)) + "</div>" +
-          (cl.reason ? '<div class="cell-sub">Reason: ' + esc(cl.reason) + "</div>" : "") + (cl.note ? '<div class="cell-sub">“' + esc(cl.note) + "”</div>" : "");
-        else {
-          var before = openDayBefore(g.b, g.date);
-          day = '<span class="badge badge-warning">Open</span>' + (canClose(g.b) ? (before ? '<div class="cell-sub">Close ' + esc(fmtDate(before)) + " first</div>" : ' <button class="btn btn-sm" data-close-day="' + g.b + "|" + g.date + '">Close day</button>') : "");
-        }
-        return '<tr data-cash-row="' + g.b + "|" + g.date + '"' + (cl ? ' class="row-locked"' : "") + "><td>" + esc(fmtDate(g.date)) + "</td><td>" + esc(App.branchName(g.b)) + '</td><td class="num">' + App.fmtMoney(x.opening) +
+        var x = drawer(g.b, g.date), ck = checked(g.b, g.date), nc = x.shifts.some(function (s) { return s.status === "Not counted"; });
+        return '<tr data-cash-row="' + g.b + "|" + g.date + '"' + (ck ? ' class="row-locked"' : nc ? ' class="row-alert"' : "") + "><td>" + esc(fmtDate(g.date)) + "</td><td>" + esc(App.branchName(g.b)) + '</td><td class="num">' + App.fmtMoney(x.opening) +
           '</td><td class="num amt-in">' + App.fmtMoney(x.cin) + (x.late ? '<div class="cell-sub" data-late>incl. ' + App.fmtMoney(x.late) + " taken after " + esc(fmtDate(x.lateFrom)) + " was closed</div>" : "") + '</td><td class="num' + (x.cout ? " amt-out" : "") + '">' + (x.cout ? "− " + App.fmtMoney(x.cout) : App.fmtMoney(0)) + '</td><td class="num"><strong>' + App.fmtMoney(x.expected) + "</strong></td>" +
-          '<td class="num">' + (x.counted == null ? '<span class="muted">—</span>' : App.fmtMoney(x.counted)) + '</td><td class="num' + (x.diff ? " amt-out" : "") + '" data-diff>' + (x.diff == null ? '<span class="muted">—</span>' : x.diff ? (x.diff < 0 ? "− " : "+ ") + App.fmtMoney(Math.abs(x.diff)) : App.fmtMoney(0)) + "</td><td>" + day + "</td></tr>";
+          '<td class="num">' + (x.counted == null ? '<span class="muted">—</span>' : App.fmtMoney(x.counted)) + '</td><td class="num' + (x.diff ? " amt-out" : "") + '" data-diff>' + (x.diff == null ? '<span class="muted">—</span>' : x.diff ? (x.diff < 0 ? "− " : "+ ") + App.fmtMoney(Math.abs(x.diff)) : App.fmtMoney(0)) + "</td><td>" + dayStatus(g.b, g.date, x) + "</td>" +
+          '<td><button class="btn btn-sm btn-ghost" data-cash-day="' + g.b + "|" + g.date + '">Shifts</button></td></tr>';
       }).join("") + "</tbody></table></div>";
+  }
+  // Cash day page (per branch): every shift of the day, day total, Check day (CM / RM / CEO). Finance: view only.
+  function cashDay(key) {
+    var k = key.split("|"), b = k[0], d = k[1], x = drawer(b, d), ck = checked(b, d);
+    var crumbs = App.crumbsHtml([["Collections", "?tab=summary"], ["Cash drawer", "#", "data-cash-back"], [App.branchName(b) + " · " + fmtDate(d), "#"]]);
+    return '<div class="cash-day" data-cash-dayview="' + key + '">' + crumbs + '<h2 class="sec-title">Cash day · ' + esc(App.branchName(b)) + " · " + esc(fmtDate(d)) + "</h2>" +
+      '<div class="table-wrap"><table class="table" data-shifts><thead><tr><th>Shift</th><th>Closed by</th><th class="num">Opening</th><th class="num">Cash in</th><th class="num">Cash out</th><th class="num">Expected</th><th class="num">Counted</th><th class="num">Difference</th><th>Status</th></tr></thead><tbody>' +
+      (x.shifts.length ? x.shifts.map(function (s) {
+        return '<tr data-shift="' + s.id + '"' + (s.status === "Not counted" ? ' class="row-alert"' : "") + "><td>" + esc(App.fmtTime(s.startAt)) + " – " + (s.endAt ? esc(App.fmtTime(s.endAt)) + (dayOf(s.endAt) !== d ? ' <span class="cell-sub">' + esc(fmtDate(dayOf(s.endAt))) + "</span>" : "") : "now") +
+          '<div class="cell-sub">opened by ' + esc(App.userLabel(s.openedBy)) + "</div></td><td>" + (s.closedBy ? esc(App.userLabel(s.closedBy)) : s.status === "Not counted" ? '<span class="text-danger">Nobody · auto-closed</span>' : '<span class="muted">—</span>') + "</td>" +
+          '<td class="num">' + App.fmtMoney(s.opening) + '</td><td class="num amt-in">' + App.fmtMoney(s.cashIn) + '</td><td class="num">' + (s.cashOut ? "− " + App.fmtMoney(s.cashOut) : App.fmtMoney(0)) + '</td><td class="num"><strong>' + App.fmtMoney(s.expected) + "</strong></td>" +
+          '<td class="num">' + (s.counted == null ? '<span class="muted">—</span>' : App.fmtMoney(s.counted)) + '</td><td class="num' + (s.diff ? " amt-out" : "") + '">' + (s.diff == null ? '<span class="muted">—</span>' : s.diff ? (s.diff < 0 ? "− " : "+ ") + App.fmtMoney(Math.abs(s.diff)) : App.fmtMoney(0)) + (s.reason ? '<div class="cell-sub">' + esc(s.reason) + "</div>" : "") + "</td>" +
+          "<td>" + CA.statusBadge(s) + "</td></tr>"; }).join("") : '<tr><td colspan="9"><div class="state">No shift on this day.</div></td></tr>') +
+      "</tbody><tfoot><tr data-day-total><td><strong>Day total</strong></td><td></td><td class=\"num\">" + App.fmtMoney(x.opening) + '</td><td class="num">' + App.fmtMoney(x.cin) + '</td><td class="num">' + (x.cout ? "− " + App.fmtMoney(x.cout) : App.fmtMoney(0)) + '</td><td class="num"><strong>' + App.fmtMoney(x.expected) + '</strong></td><td class="num">' + (x.counted == null ? "—" : App.fmtMoney(x.counted)) + '</td><td class="num">' + (x.diff == null ? "—" : (x.diff < 0 ? "− " : x.diff ? "+ " : "") + App.fmtMoney(Math.abs(x.diff))) + "</td><td>" + dayStatus(b, d, x) + "</td></tr></tfoot></table></div>" +
+      (ck ? "" : !dayDone(b, d) ? '<p class="hint" data-check-why>Check day comes when every shift of the day is closed' + (x.shifts.some(function (s) { return s.status === "Not counted"; }) ? ". A Not counted shift needs a count from the CM before the day can be checked." : ".") + "</p>" : "") +
+      (!ck && x.shifts.some(function (s) { return s.status === "Not counted"; }) && canCheck(b) ? '<button class="btn" data-count-nc="' + key + '">Count the not-counted shift</button>' : "") + "</div>";
+  }
+  // Check day: once all shifts are closed. The day is then locked (no edits).
+  function checkDay(key) {
+    var k = key.split("|"), b = k[0], d = k[1]; if (checked(b, d) || !canCheck(b) || !dayDone(b, d)) return;
+    var x = drawer(b, d), m = App.makeModal("checkDayModal");
+    m.title.textContent = "Check day · " + App.branchName(b) + " · " + fmtDate(d);
+    m.body.innerHTML = '<dl class="kv kv-wide"><dt>Shifts</dt><dd>' + x.shifts.length + "</dd><dt>Expected</dt><dd>" + App.fmtMoney(x.expected) + "</dd><dt>Counted (last shift)</dt><dd>" + App.fmtMoney(x.counted) + "</dd><dt>Difference</dt><dd>" + (x.diff ? (x.diff < 0 ? "− " : "+ ") + App.fmtMoney(Math.abs(x.diff)) : "₹0") + "</dd></dl>" +
+      '<div class="field"><label for="ckNote">Note</label><textarea class="input" id="ckNote" rows="2" placeholder="Optional, e.g. handed to bank pickup"></textarea></div><p class="hint">Checked days are locked.</p>';
+    m.foot.innerHTML = '<button class="btn" data-close>Cancel</button><button class="btn btn-primary" data-save>Check day</button>';
+    m.foot.querySelector("[data-save]").onclick = function () {
+      var note = m.body.querySelector("#ckNote").value.trim(), now = new Date().toISOString();
+      D.cashDays.push({ branchId: b, date: d, byUserId: me().id, at: now, checkedBy: me().id, checkedAt: now, note: note || null, reason: null, opening: x.opening, cashIn: x.cin, cashOut: x.cout, expected: x.expected, counted: x.counted, diff: x.diff });
+      App.close(m.el); App.toast("Day checked · " + App.branchName(b) + " · " + fmtDate(d), "success"); render();
+    };
+    App.openModal("checkDayModal");
+  }
+  // A Not counted shift: the CM counts it later (count + reason), so the day can be checked.
+  function countNotCounted(key) {
+    var k = key.split("|"), s = dayShifts(k[0], k[1]).filter(function (x) { return x.status === "Not counted"; })[0]; if (!s || !canCheck(k[0])) return;
+    var real = App.byId(D.cashShifts, s.id), m = App.makeModal("countNcModal");
+    m.title.textContent = "Count a not-counted shift";
+    m.body.innerHTML = '<p class="muted">Expected ' + App.fmtMoney(s.expected) + " · auto-closed " + esc(App.fmtTime(s.endAt)) + '</p><div class="field"><label for="ncCount">Cash counted <span class="req">*</span></label><input class="input input-num" type="number" min="0" id="ncCount"></div>' +
+      '<div class="field"><label for="ncReason">Reason <span class="req">*</span></label><input class="input" id="ncReason" placeholder="e.g. SE forgot to close; counted by CM next morning"></div><span class="error" data-nc-err hidden>Enter the count and a reason.</span>';
+    m.foot.innerHTML = '<button class="btn" data-close>Cancel</button><button class="btn btn-primary" data-save>Save count</button>';
+    m.foot.querySelector("[data-save]").onclick = function () {
+      var c = m.body.querySelector("#ncCount").value, r = m.body.querySelector("#ncReason").value.trim();
+      m.body.querySelector("[data-nc-err]").hidden = c !== "" && !!r; if (c === "" || !r) return;
+      Object.assign(real, { status: "Closed", counted: Number(c), diff: Math.round((Number(c) - s.expected) * 100) / 100, reason: r, closedBy: me().id });
+      App.close(m.el); App.toast("Shift counted", "success"); render();
+    };
+    App.openModal("countNcModal");
   }
   function methodRef(x) { return x.noCash ? '<span class="muted">No cash · kept from deposit</span>' : esc(x.method) + (x.ref ? '<div class="cell-sub mono">' + esc(x.ref) + "</div>" : ""); }
   function entries(list) {
@@ -175,6 +231,7 @@
       $("panel").innerHTML = '<div class="state" data-noaccess>' + icon("lock") + "<h3>You can't see collections</h3><p>Ask an admin for the \"Collections report\" permission.</p></div>"; return;
     }
     $("colTabs").hidden = false; $("exportBtn").hidden = false;
+    $("shiftBtn").hidden = !(App.Cash && App.Cash.can() && App.Cash.myBranch());   // #167
     $("scopeLine").textContent = s === "All" ? "All branches" : s === "Own" ? "Only what you collected" : "Your branches: " + App.userBranches(u);
     if (S.state === "loading") { $("filters").innerHTML = ""; $("cards").innerHTML = '<div class="col-cards">' + new Array(7).join('<div class="col-card"><div class="skeleton"></div><div class="skeleton"></div></div>') + "</div>"; $("panel").innerHTML = '<div class="card"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>'; return; }
     if (S.state === "error") { $("filters").innerHTML = ""; $("cards").innerHTML = ""; $("panel").innerHTML = ""; $("exportBtn").hidden = true; return; }
@@ -211,45 +268,18 @@
     App.toast("Exported " + list.length + (list.length === 1 ? " entry" : " entries") + " · " + name, "success");
   }
 
-  // ---------- Close day (#146): count the cash; difference needs a reason; the day is then locked ----------
-  function closeDay(key) {
-    var k = key.split("|"), b = k[0], d = k[1]; if (closed(b, d) || !canClose(b) || openDayBefore(b, d)) return;
-    var x = drawer(b, d), m = App.makeModal("closeDayModal");
-    m.title.textContent = "Close day · " + App.branchName(b) + " · " + fmtDate(d);
-    m.body.innerHTML = '<dl class="kv kv-wide"><dt>Opening cash</dt><dd>' + App.fmtMoney(x.opening) + "</dd><dt>Cash in</dt><dd>" + App.fmtMoney(x.cin) + "</dd><dt>Cash out (refunds)</dt><dd>" + App.fmtMoney(x.cout) +
-      "</dd><dt>Expected in the drawer</dt><dd><strong data-expected>" + App.fmtMoney(x.expected) + "</strong></dd></dl>" +
-      '<div class="field mt-3"><label for="cdCount">Counted cash <span class="req">*</span></label><input class="input input-num" type="number" min="0" step="1" id="cdCount" placeholder="Count the drawer"><span class="hint" data-cd-diff>Difference: —</span><span class="error" data-cd-err hidden></span></div>' +
-      '<div class="field" data-cd-reason-f hidden><label for="cdReason">Reason for the difference <span class="req">*</span></label><input class="input" id="cdReason" placeholder="e.g. change given twice"><span class="error" data-cd-rerr hidden></span></div>' +
-      '<div class="field"><label for="cdNote">Note</label><textarea class="input" id="cdNote" rows="2" placeholder="Optional, e.g. handed to bank pickup"></textarea></div>' +
-      '<p class="hint">Once closed, the day is locked: it can\'t be edited.</p>';
-    var cnt = m.body.querySelector("#cdCount");
-    function diff() { var v = cnt.value; if (v === "") return null; return Math.round((Number(v) - x.expected) * 100) / 100; }
-    cnt.addEventListener("input", function () {
-      var dv = diff(); m.body.querySelector("[data-cd-diff]").textContent = "Difference: " + (dv == null ? "—" : dv === 0 ? "₹0 · matches" : (dv < 0 ? "− " : "+ ") + App.fmtMoney(Math.abs(dv)) + (dv < 0 ? " short" : " over"));
-      m.body.querySelector("[data-cd-reason-f]").hidden = !dv;
-    });
-    m.foot.innerHTML = '<button class="btn" data-close>Cancel</button><button class="btn btn-primary" data-save>Close and lock day</button>';
-    m.foot.querySelector("[data-save]").onclick = function () {
-      var dv = diff(), er = m.body.querySelector("[data-cd-err]"), rr = m.body.querySelector("[data-cd-rerr]"), reason = m.body.querySelector("#cdReason").value.trim();
-      er.hidden = rr.hidden = true;
-      if (dv == null || Number(cnt.value) < 0) { er.textContent = "Enter the counted cash."; er.hidden = false; return; }
-      if (dv && !reason) { rr.textContent = "A reason is needed when the count doesn't match."; rr.hidden = false; return; }
-      var note = m.body.querySelector("#cdNote").value.trim();
-      D.cashDays.push({ branchId: b, date: d, byUserId: me().id, at: new Date().toISOString(), note: note || null, reason: dv ? reason : null,
-        opening: x.opening, cashIn: x.cin, cashOut: x.cout, expected: x.expected, counted: Number(cnt.value), diff: dv });
-      App.close(m.el); App.toast("Day closed and locked · " + App.branchName(b) + " · " + fmtDate(d), "success"); render();
-    };
-    App.openModal("closeDayModal");
-  }
-
   // ---------- Events ----------
   document.addEventListener("click", function (e) {
     var t;
     if ((t = e.target.closest("[data-range]"))) { S.range = t.dataset.range; if (S.range === "custom" && !S.from) { S.from = plus(-6); S.to = App.todayIso(); } render(); return; }
-    if ((t = e.target.closest("[data-ctab]"))) { S.tab = t.dataset.ctab; render(); return; }
+    if ((t = e.target.closest("[data-ctab]"))) { S.tab = t.dataset.ctab; S.day = ""; render(); return; }
     if (e.target.closest("[data-clear]")) { S.branch = S.method = S.by = S.type = S.q = ""; render(); return; }
     if ((t = e.target.closest("[data-open]"))) { e.preventDefault(); App.openProfile(t.dataset.open); return; }
-    if ((t = e.target.closest("[data-close-day]"))) { closeDay(t.dataset.closeDay); return; }
+    if ((t = e.target.closest("[data-check-day]"))) { checkDay(t.dataset.checkDay); return; }   // #167
+    if ((t = e.target.closest("[data-cash-day]"))) { S.day = t.dataset.cashDay; render(); return; }
+    if (e.target.closest("[data-cash-back]")) { e.preventDefault(); S.day = ""; render(); return; }
+    if ((t = e.target.closest("[data-count-nc]"))) { countNotCounted(t.dataset.countNc); return; }
+    if (e.target.closest("[data-shift-close]")) { App.Cash.closeMine(); return; }
     if (e.target.closest("[data-export]")) { exportCsv(); return; }
     if (e.target.closest("[data-retry]")) { S.state = "normal"; render(); return; }
   });
@@ -265,10 +295,11 @@
     var q = document.getElementById("cQ"); if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
   });
   document.addEventListener("mock:context", function () { S.branch = S.by = ""; render(); });
+  document.addEventListener("mock:data", function () { render(); });   // #167: shift closed from the header / Today
   document.addEventListener("DOMContentLoaded", function () {
     var b = $("debugBar"); b.hidden = !App.isDebug();
     b.addEventListener("click", function (e) { var s = e.target.closest("[data-state]"); if (!s) return; S.state = s.dataset.state; render(); if (S.state === "loading") setTimeout(function () { S.state = "normal"; render(); }, 700); });
-    var q = new URLSearchParams(location.search); if (q.get("range")) S.range = q.get("range"); if (S.range === "custom") { S.from = plus(-6); S.to = App.todayIso(); } if (q.get("tab")) S.tab = q.get("tab");
+    var q = new URLSearchParams(location.search); if (q.get("range")) S.range = q.get("range"); if (S.range === "custom") { S.from = plus(-6); S.to = App.todayIso(); } if (q.get("tab")) S.tab = q.get("tab"); if (q.get("day")) S.day = q.get("day");
     render();
   });
 })();

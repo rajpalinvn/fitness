@@ -83,7 +83,7 @@ J("../../features/leads/index.html", 1280, "CEO", function () {
 J("../../features/clients/index.html", 1280, "CEO", function () { ok("B clients: no Call / WhatsApp buttons", !q('[data-act="call"]') && !q('[data-act="wa"]')); });
 // ---------- B. Cash after a closed day -> next open day ----------
 J("../../features/reports/collections.html?range=custom&tab=cash", 1280, "CEO", function () {
-  ok("B cash drawer says it", /Cash taken after a day is closed goes to the next open day/.test(text("[data-cash-rollover]")));
+  ok("B cash drawer says it", /Cash taken after a shift or day is closed goes to the next open one/.test(text("[data-cash-rollover]")));
   var late = q("[data-late]");
   ok("B late cash shown on the next open day, not on the closed day", !!late && /incl\. ₹299 taken after/.test(late.innerText) && !late.closest("tr").classList.contains("row-locked"), late && late.innerText);
 });

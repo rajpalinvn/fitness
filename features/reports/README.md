@@ -78,3 +78,19 @@ Date, Time, Receipt / refund no., Person, Type, Method, Reference, Amount (− f
 
 ## 5. Status
 Ready for review. Screens only: new payments made in Convert / Renew in the mockup do not write ledger rows yet (the real app writes one per receipt / refund).
+
+## Part 23 (#167): cash drawer closed by shift
+
+| Screen | For |
+|---|---|
+| Close my shift (modal; Today › My shift or Collections header) | Cash payments in the shift, opening handed over, cash in / out, expected, counted, difference + reason. Grid row reports.shiftClose (SE, SM, CM). |
+| Collections › Cash drawer | One row per branch per day: opening, in, out, expected, counted, difference, Day status (Checked · Shift open · n not counted (red) · All shifts closed + **Check day**), Shifts button. |
+| Cash day page (`?tab=cash&day=b1|YYYY-MM-DD`) | Breadcrumb Collections › Cash drawer › Branch · date; every shift (time, opened / closed by, opening, in, out, expected, counted, difference + reason, status OK / Difference / Not counted / Open); day total; Check day; count a Not counted shift. |
+
+| Field | Type | Required | Unique | Default | Notes |
+|---|---|---|---|---|---|
+| Cash counted | number ₹ | Yes | — | — | Difference = counted − expected |
+| Reason | text | When difference ≠ 0 | — | — | Above the alert amount the RM is notified |
+| Check day note | text | No | — | — | Day locks |
+
+Removed: the old Close day button / modal (replaced by shifts + Check day). Kept: rollover of late cash, opening = last counted, Finance / RM / CM / CEO scopes. States: loading, empty, error, no access, view only (Finance), Not counted (red).

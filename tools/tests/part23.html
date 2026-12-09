@@ -1,0 +1,102 @@
+<!doctype html>
+<html><head><meta charset="utf-8"></head><body><pre id="out">running</pre>
+<iframe id="f" style="width:1280px;height:900px"></iframe>
+<script>
+// Part 23 (#167, docs/cash-close-spec.md option B): cash drawer closed by shift; CM / RM / CEO check the day; Finance views.
+var out = [], fr = document.getElementById("f");
+function ok(name, cond, extra) { out.push((cond ? "PASS " : "FAIL ") + name + (extra != null && !cond ? "  [" + extra + "]" : "")); }
+function W() { return fr.contentWindow; } function Dc() { return W().document; } function A() { return W().App; } function D() { return W().DUMMY; }
+function q(s) { return Dc().querySelector(s); } function qa(s) { return Dc().querySelectorAll(s); }
+function text(s) { var e = q(s); return e ? e.innerText : ""; }
+function click(el) { if (!el) throw new Error("missing element"); el.dispatchEvent(new (W().MouseEvent)("click", { bubbles: true })); }
+function setVal(s, v) { var e = q(s); if (!e) throw new Error("missing " + s); e.value = v; e.dispatchEvent(new (W().Event)("input", { bubbles: true })); e.dispatchEvent(new (W().Event)("change", { bubbles: true })); }
+function badText() { return /\bnull\b|\bundefined\b|Jan 0001|\[object Object\]|NaN|Invalid Date/.exec(Dc().body.innerText); }
+function noHScroll() { var e = Dc().documentElement; return e.scrollWidth <= e.clientWidth + 1; }
+function iso(o) { var d = new Date(); d.setDate(d.getDate() + o); return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
+var COL = "../../features/reports/collections.html?range=custom&tab=cash", jobs = [];
+function J(url, w, role, fn) { jobs.push([url, w, role, fn]); }
+function run() {
+  if (!jobs.length) { document.getElementById("out").textContent = out.join("\n"); return; }
+  var j = jobs.shift(); fr.style.width = j[1] + "px";
+  fr.onload = function () {
+    fr.onload = null;
+    if (W().sessionStorage.getItem("mock.role") !== j[2]) { W().sessionStorage.setItem("mock.role", j[2]); W().sessionStorage.setItem("mock.branch", "all"); fr.onload = function () { fr.onload = null; setTimeout(go, 600); }; fr.src = j[0] + (j[0].indexOf("?") > -1 ? "&" : "?") + "r=" + Date.now(); return; }
+    setTimeout(go, 600);
+  };
+  function go() { try { j[3](j[1], j[2]); } catch (e) { ok(j[2] + " @" + j[1] + " threw", false, e.message); } run(); }
+  fr.src = j[0];
+}
+J("../../docs/cash-close-spec.md", 1280, "CEO", function () {
+  var t = Dc().body.innerText;
+  ok("spec copy: top line names the Claude Doc, date + rev", /^Copy of the Claude Doc https:\/\/claude\.ai\/artifact\/HBtew6Ld9igeGF1RrtFU9Y, as of 2026-12-09 \(doc rev 7\)/.test(t.trim()));
+  ok("spec copy: all sections", ["How it works today", "The problem", "Three options", "How B works", "Suggestion and questions"].every(function (h) { return t.indexOf(h) > -1; }));
+});
+J(COL, 1280, "CEO", function () {
+  var P = A().Perm;
+  ok("grid: Close my shift (SE, SM, CM) · Check day (CM / RM Branch, CEO All) · Finance views the drawer", P.get("SE", "reports.shiftClose") === true && P.get("RM", "reports.cashClose") === "Branch" && P.get("FIN", "reports.cashView") === "Branch" && /Check day/.test(D().permissionDefs.filter(function (d) { return d.key === "reports.cashClose"; })[0].label));
+  ok("setting: cash difference alert ₹500 (Advanced)", A().setting("cashDiffAlert") === 500 && D().settingDefs.filter(function (d) { return d.key === "cashDiffAlert"; })[0].adv);
+  ok("no Close day button any more", !q("[data-close-day]"));
+  ok("checked day: badge + shifts count + by", /Checked/.test(text('[data-cash-row="b1|' + iso(-2) + '"]')) && /2 shifts/.test(text('[data-cash-row="b1|' + iso(-2) + '"]')));
+  ok("forgotten shift: Sec 65 yesterday 'not counted', red row", /not counted/.test(text('[data-cash-row="b2|' + iso(-1) + '"]')) && q('[data-cash-row="b2|' + iso(-1) + '"]').classList.contains("row-alert"));
+  ok("kept rule: cash after a closed day goes to the next open one (₹299)", /incl\. ₹299 taken after/.test(text('[data-cash-row="b1|' + iso(0) + '"]')));
+  ok("today: shift open", /Shift open/.test(text('[data-cash-row="b1|' + iso(0) + '"]')));
+  click(q('[data-cash-day="b1|' + iso(-2) + '"]'));
+  ok("cash day page: breadcrumb + every shift (closed by, expected, counted, status) + day total", /Collections\s*›\s*Cash drawer\s*›\s*Sec 31/.test(text("[data-crumbs]")) && qa("[data-shifts] tbody tr[data-shift]").length === 2 && !!q("[data-day-total]") && /OK|Difference/.test(text("[data-shifts]")));
+  click(q("[data-cash-back]")); ok("back to the drawer list", !!q("[data-cash]"));
+  click(q('[data-cash-day="b2|' + iso(-1) + '"]'));
+  ok("not-counted shift: 'Nobody · auto-closed', can't check yet", /Nobody · auto-closed/.test(text("[data-shifts]")) && /Not counted/.test(text("[data-shifts]")) && !q("[data-check-day]") && !!q("[data-check-why]"));
+  click(q("[data-count-nc]")); setVal("#ncCount", "3648"); setVal("#ncReason", "SE forgot; counted by CM next morning"); click(q("#countNcModal [data-save]"));
+  ok("CM counts it -> all shifts closed -> Check day", !!q("[data-check-day]"));
+  click(q("[data-check-day]")); click(q("#checkDayModal [data-save]"));
+  ok("day checked + locked", /Checked/.test(text("[data-day-total]")));
+  // auto-close after 12 h
+  var s = { id: "shT", branchId: "b3", startAt: new Date(Date.now() - 13 * 3600e3).toISOString(), endAt: null, openedBy: "u10", status: "Open", opening: 2000, cashIn: 0, cashOut: 0, expected: 2000, counted: null, diff: null, reason: null };
+  D().cashShifts.push(s); A().Cash.autoClose();
+  ok("forgotten shift auto-closes 12 h after it started as Not counted", s.status === "Not counted" && s.auto && new Date(s.endAt) - new Date(s.startAt) === 12 * 3600e3);
+});
+J(COL, 1280, "Sales Executive", function () {
+  ok("SE: Close my shift button (no cash drawer tab)", !!q("#shiftBtn") && !q("#shiftBtn").hidden);
+  var sh = A().Cash.openShift("b1");
+  click(q("#shiftBtn"));
+  ok("shift screen: cash payments in the shift, opening handed over, expected", qa("[data-shift-list] li").length >= 1 && /₹299/.test(text("[data-shift-list]")) && !!q("[data-shift-open]") && !!q("[data-shift-exp]"));
+  click(q("#shiftModal [data-save]")); ok("counted required", /Enter the cash counted/.test(text("#shiftModal")));
+  var exp = A().Cash.live(sh).expected;
+  setVal("#shCount", String(exp - 600)); click(q("#shiftModal [data-save]")); ok("difference needs a reason", /reason is needed/.test(text("#shiftModal")));
+  var n0 = D().notifications.length;
+  setVal("#shReason", "Change given twice"); click(q("#shiftModal [data-save]"));
+  ok("shift closed: counted, difference −₹600, reason", sh.status === "Closed" && sh.diff === -600 && sh.reason === "Change given twice" && sh.closedBy === "u6");
+  var nt = D().notifications[0];
+  ok("difference above ₹500 notifies the RM", D().notifications.length === n0 + 1 && nt.event === "cashDiff" && nt.toUserIds.indexOf("u3") > -1);
+  var x = { id: "colNext", no: "S31-000999", at: new Date(Date.now() + 60e3).toISOString(), branchId: "b1", personId: "p7", type: "Accessories", method: "Cash", ref: null, amount: 100, gstRate: 18, gst: 15.25, byUserId: "u5", noCash: false };
+  D().collections.push(x);
+  ok("next cash does not go into the closed shift", A().Cash.shiftFor(x) !== sh);
+  var s2 = A().Cash.ensure();
+  ok("next shift starts at sign-in, opening = last counted", s2 && s2 !== sh && s2.opening === exp - 600 && A().Cash.shiftFor(x) === s2);
+});
+J("../../features/today/index.html", 1280, "Sales Executive", function () {
+  ok("Today (SE): My shift with Close my shift", !!q("#sec-shift") && /Close my shift/.test(text("#sec-shift")));
+  click(q('#sec-shift [data-act="shiftclose"]')); ok("opens the shift screen", !!q("#shiftModal.open, #shiftModal") && /Close my shift/.test(text("#shiftModal")));
+});
+J(COL, 1280, "Club Manager", function () {
+  // CM closes the open shift (she is at the desk), then checks the day
+  A().Cash.closeMine(); setVal("#shCount", String(A().Cash.live(A().Cash.openShift("b1")).expected)); click(q("#shiftModal [data-save]"));
+  ok("CM: today's day = all shifts closed -> Check day", !!q('[data-check-day="b1|' + iso(0) + '"]'));
+  click(q('[data-check-day="b1|' + iso(0) + '"]')); click(q("#checkDayModal [data-save]"));
+  ok("CM checked today", /Checked/.test(text('[data-cash-row="b1|' + iso(0) + '"]')));
+});
+J(COL, 1280, "Finance", function () {
+  ok("Finance: cash drawer visible, view only (no Check / Count buttons)", !!q("[data-cash]") && !q("[data-check-day]") && /view only/.test(text("#panel")));
+  click(q("[data-cash-day]")); ok("Finance: day page without actions", !q("[data-check-day]") && !q("[data-count-nc]"));
+});
+J(COL, 1280, "Regional Manager", function () { ok("RM: sees Sec 31 + Sec 65 days; may check", /Sec 31/.test(text("[data-cash]")) && /Sec 65/.test(text("[data-cash]"))); });
+J("../../features/settings/values.html", 1280, "CEO", function () { ok("setting under System › General settings › Advanced", !!q('[data-sv-adv] [data-sv-row="cashDiffAlert"]')); });
+["CEO", "Regional Manager", "Club Manager", "MXM", "Sales Executive", "Finance"].forEach(function (role) { [1280, 1024].forEach(function (w) {
+  J(COL, w, role, function (w, role) {
+    var view = !!A().can("reports.cashView") && A().can("reports.cashView") !== "None";
+    ok(role + " @" + w + " cash drawer " + (view ? "shown" : "hidden (tab)"), view ? !!q("[data-cash]") : !q("[data-cash]"));
+    if (view && q("[data-cash-day]")) { click(q("[data-cash-day]")); ok(role + " @" + w + " day page: no bad text, no page scroll", !badText() && noHScroll(), badText()); }
+    ok(role + " @" + w + " no bad text, no page scroll", !badText() && noHScroll(), badText());
+  });
+}); });
+run();
+</script></body></html>
