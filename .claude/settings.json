@@ -1,11 +1,20 @@
 {
   "$schema": "https://json.schemastore.org/claude-code-settings.json",
   "permissions": {
+    "defaultMode": "acceptEdits",
     "allow": [
       "Bash",
       "Bash(bash tools/run-tests.sh)",
       "Bash(git add *)",
       "Bash(git commit *)",
+      "Bash(git push origin main)",
+      "Bash(git pull:*)",
+      "Bash(git fetch:*)",
+      "Bash(git status:*)",
+      "Bash(git log:*)",
+      "Bash(git diff:*)",
+      "Bash(python:*)",
+      "Bash(node:*)",
       "Bash(python -c \"import playwright; print\\('pw ok'\\)\")"
     ],
     "deny": [
@@ -34,9 +43,6 @@
       "Bash(ssh:*)",
       "Bash(scp:*)",
       "Bash(git clone:*)",
-      "Bash(git push:*)",
-      "Bash(git pull:*)",
-      "Bash(git fetch:*)",
       "PowerShell(Remove-Item:*)",
       "PowerShell(rm:*)",
       "PowerShell(del:*)",
@@ -52,6 +58,8 @@
       "PowerShell(winget:*)",
       "PowerShell(choco:*)"
     ],
-    "additionalDirectories": []
+    "additionalDirectories": [
+      "D:\\Rajpal Singh 2\\Antigravity-2\\fitness-review-drop\\inbox\\mockup"
+    ]
   }
 }
