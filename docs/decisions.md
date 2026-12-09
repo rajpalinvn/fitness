@@ -1197,3 +1197,29 @@ No PT. ptclients.view: SE Own (sell / renew actions only: Bill quote, Renew).
 list; forms list) and **Club › Onboarding** (checklist items). General settings: common values first, rare ones under Advanced
 (closed); every value has a default, a help line and "Reset to default". Nothing existing removed or renamed except the PT trial
 wording of #160.
+
+### 164 · Part 22: profile Transactions and Items tabs (2026-12-09)
+164. A client profile has two more tabs: **Transactions** (every money entry, newest first: sale bill with receipt no., payment
+(method), partial payment, due collected, refund, key fob deposit taken / returned / forfeited, upgrade difference + upgrade
+payment, paid trial, accessories; columns date · what · package / item · amount (+ / −) · method · receipt no. · by · branch;
+filter by type; Total paid on top = Lifetime, Due = Due; bills show what was charged and are not counted as money in) and
+**Items** (FF ID, key fob with number, status, deposit and Return / Lost / Replace; free items; items and accessories given). The
+Plans tab shows packages only: the Corporate sub-tab and the free-items list left Plans (old links to Plans › Corporate open Items).
+Tasks = every task linked to the person: the Onboarding master task with its 5 sub-tasks, manual tasks and system tasks (tagged);
+follow-ups stay in the Timeline.
+
+### 165 · Part 22: Upgrade (2026-12-09, docs/upgrade-spec.md)
+165. Upgrade = a button on the running package's card in Plans (Active / Renewal due; not trials, corporate, expired). Same type,
+higher price only. Three steps in the drawer work mode: Choose package (price + amount to pay) · Price difference (old billed,
+new, difference, old due carried over, to pay, period with the same start) · Pay (normal payment, partial → due date, discount on
+the difference within the seller's limit). One save: the old line is kept as "Upgraded" (amounts unchanged), the package continues
+as the new one from its original start (end = start + new length; PT sessions = new total, used carry over; trainer and booked
+sessions unchanged); one new bill for the difference (+ old due). Entries: Plans card note "Upgraded from <old> on <date>",
+Transactions rows, timeline "Upgraded A → B by <seller> · difference ₹x · paid ₹y", collections sale tagged "Upgrade". Who = the
+Sell rows (membership: sell membership + convert scope; PT / Premium PT: MXM / CM via pt.quote or sell PT direct). No new grid row.
+Membership client buying Premium PT is a normal new sale: the running membership continues, the PT part starts at once, the
+included membership becomes the Next membership from the day after the old one ends (already so in Buy PT; tested).
+
+### 166 · Intro session: RM may assign (2026-12-09)
+166. Q41 decided: CEO, RM, CM, MXM and SE may assign an intro session (onboarding). Done by the GT trainer or SE / MXM / CM.
+

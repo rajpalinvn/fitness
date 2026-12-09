@@ -227,3 +227,24 @@ States: card hidden when nothing applies; Buy PT errors as Convert payment (mini
 - PT card wording: "PT trial #N" (was Assessment #N), "Form done" (was Assessed), "No PT trial yet".
 - Left column adds two cards under NEXT STEP: **Onboarding n/5** (items, who / when, Assign + Mark done for the Intro session) and **Assessment** (stage + detail, last outcome, next due, progress, Start / Continue / Open assessment). Tasks tab: one Onboarding row that expands.
 - The Assessment wizard opens in the drawer work mode (see features/assessments/README.md).
+
+## Part 22 (#164–#166)
+**Tabs (client):** Timeline · Tasks · Details · Docs · Plans · **Transactions** · **Items**.
+
+| Screen | For |
+|---|---|
+| Transactions | Every money entry, newest first; filter chips All · Bills · Payments · Upgrades · Key fob · Items · Refunds; Total paid (= Lifetime) · Due · Billed on top. |
+| Items | FF ID + key fob (number, status, deposit, Return / Lost / Replace) · free items · items and accessories given. |
+| Plans | Packages only (no Corporate sub-tab, no free items). Running card: **Upgrade** button (disabled with the reason when not allowed); upgraded card: "Upgraded from <old> on <date>". |
+| Upgrade (drawer work mode `#upMode`) | 1 Choose package · 2 Price difference (read only) · 3 Pay. See docs/upgrade-spec.md. |
+| Tasks | Onboarding master task (5 sub-tasks) + manual and system tasks (tag Manual / System). Follow-ups stay in the Timeline. |
+
+| Field (Upgrade) | Type | Required | Unique | Default | Notes |
+|---|---|---|---|---|---|
+| New package | card choice | Yes | — | — | Same type, higher price, active at the branch |
+| Discount on the difference | number ₹ | No | — | 0 | Within the seller's discount limit |
+| Amount now | number ₹ | Yes | — | To pay | 0 … To pay; less = Due |
+| Due by | date | If partial | — | — | |
+| Method + reference | select + text | Yes (amount > 0) | — | first active method | Shared payment part (duplicate reference warning) |
+
+States: transactions empty ("No money entries yet"), no entries of a type, Upgrade done state, field errors; button disabled with reason (PT for SE, no bigger package).

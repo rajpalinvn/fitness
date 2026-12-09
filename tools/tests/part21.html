@@ -75,7 +75,7 @@ J("../../features/trainer-app/index.html?as=u13", 1280, "CEO", function () {
   click(q('[data-mtab="assess"]'));
   ok("B/C trainer app: Assessments tab with my assessments + intro sessions", /My assessments/.test(text("#mapp")) && /Meghna Pillai/.test(text("#mapp")) && /Intro sessions/.test(text("#mapp")) && /Nandini Kapoor/.test(text("#mapp")));
   click(q('[data-my-assess="as2"] [data-r2="asWork"]'));
-  ok("C trainer works steps 2–4 only (no step 1 / outcome)", !!q("#asWizardModal [data-as-wizard]") && q("#asWizardModal [data-as-wizard]").dataset.step >= 2 && !q("#asWizardModal #asTrainer"));
+  ok("C trainer works steps 2–4 only (no step 1 / outcome)", !!q("#asWizardModal [data-as-wizard]") && q("#asWizardModal [data-as-wizard]").dataset.step >= 2 && !q("#asWizardModal #asWzTrainer"));
   A().closeAll();
 });
 // ---------- C. Assessment module ----------
@@ -93,7 +93,7 @@ J("../../features/clients/index.html", 1280, "MXM", function () {
   click(q('[data-as-card] [data-r2="asWork"]'));
   ok("C wizard in the drawer (work mode), 5 steps", !!q("#asMode [data-as-wizard]") && qa("#asMode .stepper .step").length === 5);
   click(q('#asMode [data-asw="next"]')); ok("C step 1 needs trainer", /Choose the trainer/.test(text("#asMode")));
-  setVal("#asTrainer", "u13"); click(q('#asMode [data-asw="next"]'));
+  setVal("#asWzTrainer", "u13"); click(q('#asMode [data-asw="next"]'));
   ok("C step 1 -> In progress, window = date + 7", X.open(P("p60")).status === "InProgress" && !!X.open(P("p60")).windowEnd);
   click(q('#asMode [data-asw="next"]')); ok("C step 2: required form must be uploaded", /Upload this form to go on/.test(text("#asMode")));
   X.open(P("p60")); var wz = q("#asMode [data-as-wizard]");
@@ -132,6 +132,11 @@ ROLES.forEach(function (role) { WIDTHS.forEach(function (w) {
   });
 }); });
 J(AS, 1280, "MXM", function () {
+  click(q('#asTable [data-act="work"]'));
+  ok("C wizard trainer dropdown has its own id (not the page's trainer filter)", qa('[id="asTrainer"]').length === 1 && qa('[id="asWzTrainer"]').length === 1);
+  var dd = q('#asMode [data-sel="asWzTrainer"]') || q('[data-sel="asWzTrainer"]');
+  ok("C wizard dropdown lists only this branch's trainers and selects", !!dd && !q('[data-sel="asWzTrainer"][data-val="u8"]') && (click(q('[data-sel="asWzTrainer"][data-val="u13"]')), q("#asWzTrainer").value === "u13"));
+  A().closeAll();
   ok("C MXM sees Golf Course only; overdue on top in red", Array.prototype.every.call(qa("#asTable tr[data-as]"), function (r) { return /Golf Course/.test(r.innerText); }) && /Overdue/.test(text("#asTable tbody tr")));
   click(q('[data-card="overdue"]')); ok("C Overdue card filters", qa("#asTable tr[data-as]").length >= 1 && Array.prototype.every.call(qa("#asTable tr[data-as]"), function (r) { return /Overdue/.test(r.innerText); }));
   click(q('#asTable [data-act="resched"]')); setVal("#asNewDate", A().todayIso()); setVal("#asReason", "Client asked");

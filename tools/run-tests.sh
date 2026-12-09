@@ -30,9 +30,9 @@ run_chrome() { "$CHROME" --headless=new --disable-gpu --hide-scrollbars --allow-
 
 TOTAL_PASS=0; TOTAL_FAIL=0; STATUS=0
 echo "Mockup tests  $(date '+%Y-%m-%d %H:%M')"
-for suite in shell profile features convert masters today quicklead payments clients roles access trial ownership answers renewal lifecycle ptquote nodecision values branches clientwork realign part7 part8 part9 part10 part11 part12 part13 part14 part15 part16 part17 part18 part19 part20 part21 console; do
+for suite in shell profile features convert masters today quicklead payments clients roles access trial ownership answers renewal lifecycle ptquote nodecision values branches clientwork realign part7 part8 part9 part10 part11 part12 part13 part14 part15 part16 part17 part18 part19 part20 part21 part22 console; do
   RES="$OUT/$suite.txt"
-  run_chrome --window-size=1400,1000 --virtual-time-budget=$( { [ "$suite" = console ] || [ "$suite" = part20 ] || [ "$suite" = part21 ]; } && echo 240000 || echo 30000) --dump-dom "$BASE/tools/tests/$suite.html" \
+  run_chrome --window-size=1400,1000 --virtual-time-budget=$( { [ "$suite" = console ] || [ "$suite" = part20 ] || [ "$suite" = part21 ] || [ "$suite" = part22 ]; } && echo 240000 || echo 30000) --dump-dom "$BASE/tools/tests/$suite.html" \
     | sed -n '/<pre id="out">/,/<\/pre>/p' | sed 's/<[^>]*>//g; s/&gt;/>/g; s/&lt;/</g; s/&amp;/\&/g' > "$RES"
   P=$(grep -c '^PASS' "$RES"); F=$(grep -c '^FAIL' "$RES")
   if [ "$P" -eq 0 ] && [ "$F" -eq 0 ]; then echo "  $suite: DID NOT FINISH (see $RES)"; STATUS=1; continue; fi

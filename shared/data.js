@@ -1298,5 +1298,23 @@
       { personId: "p50", at: day(-8, 18), kind: "milestone", text: "Assessment closed · Agreed to PT · quote next", by: "u9" },
       { personId: "p19", at: day(0, 9, 15), kind: "milestone", text: "Assessment due today · PT interest from Priya", by: "u6" });
   })(window.DUMMY);
+  // ---------- #164 Part 22 (docs/upgrade-spec.md): one finished Upgrade + RM assigns intro sessions ----------
+  (function (D) {
+    function day(o, h, m) { var d = new Date(); d.setDate(d.getDate() + o); d.setHours(h == null ? 10 : h, m || 0, 0, 0); return d.toISOString(); }
+    function P(id) { return D.people.filter(function (p) { return p.id === id; })[0]; }
+    // Harsh (Sec 65): Quarterly ₹8,000 (paid, started 3 Dec) -> Half-Yearly ₹14,000 yesterday by Arjun. Difference ₹6,000 paid by UPI.
+    // Same start date; end = start + 180 days. Old line keeps its amounts and shows "Upgraded"; one new bill for the difference.
+    var p = P("p13"), m = p.membership, at = day(-1, 17, 20), s = new Date(m.start); s.setDate(s.getDate() + 179);
+    m.upgrades = [{ at: at, byUserId: "u7", branchId: "b2", from: { packageId: "pk5", package: "Quarterly Membership", billed: 8000, end: m.end }, to: { packageId: "pk6", package: "Half-Yearly Membership", price: 14000 },
+      diff: 6000, oldDue: 0, discount: 0, toPay: 6000, paid: 6000, receiptNo: "S65-000071", gstRate: 5 }];
+    m.packageId = "pk6"; m.package = "Half-Yearly Membership"; m.price = 14000; m.finalPrice = 14000; m.end = s.toISOString();
+    m.payment.total += 6000; m.payment.paid += 6000;
+    m.payment.receipts.push({ no: "S65-000071", at: at, by: "u7", upgrade: true, rows: [{ method: "UPI", amount: 6000, ref: "UPI-77120901", slip: null }] });
+    D.collections.push({ id: "colU1", no: "S65-000071", at: at, branchId: "b2", personId: "p13", type: "Sale payment", tag: "Upgrade", method: "UPI", ref: "UPI-77120901",
+      amount: 6000, gstRate: 5, gst: Math.round(6000 * 5 / 105 * 100) / 100, byUserId: "u7", note: "Upgrade Quarterly → Half-Yearly Membership", noCash: false });
+    // #165: a SYSTEM task (created by the system, not by staff) shows on the profile Tasks tab with a "System" tag.
+    D.workTasks.push({ id: "t20", title: "Collect key fob · membership ended", assignedUserId: "u6", dueAt: day(1, 18), priority: "Medium", personId: "p22", status: "Open", note: "Created by the system", system: true });
+    D.timeline.push({ personId: "p13", at: at, kind: "milestone", text: "Upgraded Quarterly → Half-Yearly Membership by Arjun · difference ₹6,000 · paid ₹6,000", by: "u7" });
+  })(window.DUMMY);
   packages.forEach(function (p) { p.tenantId = "t1"; });
 })();

@@ -27,6 +27,8 @@ f.onload = function () { setTimeout(function () {
     if (tab === "outcome3") { d.querySelector('[data-talk="yes"]').click(); d.querySelector('#fuOutcomeModal [data-chip="outcome"][data-v="fo2"]').click(); d.querySelector("#fuSetNext").click(); var w = d.querySelector('#fuOutcomeModal [data-chip="nonext"][data-v="Waiting for client"]'); if (w) w.click(); }
     if (tab === "outcome2") { var y = d.querySelector('[data-talk="yes"]'); if (y) y.click(); var c = d.querySelector('#fuOutcomeModal [data-chip="outcome"][data-v="fo2"]'); if (c) c.click(); var n = d.querySelector("#fuONote"); if (n) n.value = "Busy at work, call next week"; } }, 100);
   else if (tab === "quicklead") setTimeout(function () { W.App.closeProfile(); W.App.QuickLead.open({ mobile: "90000 01234" }); d.querySelector('[data-ql="more"]').click(); }, 100);
+  // #165: Upgrade steps 1-3 on the running membership (up1 / up2 / up3)
+  else if (/^up[123]$/.test(tab)) setTimeout(function () { W.App.Upgrade.open(id, "m"); var n = +tab.slice(2); if (n > 1) { d.querySelector("#upMode [data-up-pkg]").click(); d.querySelector('#upMode [data-up="next"]').click(); } if (n > 2) d.querySelector('#upMode [data-up="next"]').click(); }, 100);
   else if (tab) setTimeout(function () { d.querySelector('[data-tab-k="' + tab + '"]').click(); }, 100);
 }, 600); };
 try { if (a[3]) { sessionStorage.setItem("mock.role", decodeURIComponent(a[3])); sessionStorage.setItem("mock.branch", "all"); } } catch (e) {}

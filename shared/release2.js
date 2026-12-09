@@ -129,7 +129,7 @@
         var h = stepper() + '<p class="muted" data-as-detail>' + esc(AS.detail(r)) + "</p>";
         if (step === 1) {
           if (!mgr) return h + '<p class="hint">MXM / CM picks the trainer and the date.</p>';
-          h += fld("Trainer", true, '<select class="input" id="asTrainer"><option value="">Choose a trainer</option>' + trainersAt(p.branchId).map(function (u) { return '<option value="' + u.id + '"' + (u.id === C.trainer ? " selected" : "") + ">" + esc(u.name) + "</option>"; }).join("") + "</select>", err.trainer) +
+          h += fld("Trainer", true, '<select class="input" id="asWzTrainer"><option value="">Choose a trainer</option>' + trainersAt(p.branchId).map(function (u) { return '<option value="' + u.id + '"' + (u.id === C.trainer ? " selected" : "") + ">" + esc(u.name) + "</option>"; }).join("") + "</select>", err.trainer) +
             fld("Date", true, '<input class="input" type="date" id="asDate" value="' + esc(C.date) + '">', err.date, "Must finish within " + (setNum("assessWindowDays") || 7) + " days of this date.");
           if (r.status === "InProgress") h += '<button class="btn btn-sm" data-asw="resched">' + icon("calendar", "ico-sm") + "Reschedule</button>" + (r.resched.length ? ' <span class="muted">Rescheduled ' + r.resched.length + "×</span>" : "");
           return h;
@@ -170,10 +170,10 @@
           '<span class="stack">' + (step <= 4 || !mgr ? '<button class="btn" data-asw="save">Save and continue later</button>' : "") +
           (last ? '<button class="btn btn-primary" data-asw="close">Close assessment</button>' : step < 5 ? '<button class="btn btn-primary" data-asw="next">Next</button>' : "") + "</span>";
       }
-      function draw() { box.body.innerHTML = '<div class="as-wiz" data-as-wizard="' + r.id + '" data-step="' + step + '">' + body() + "</div>"; foot(); var s = box.body.querySelector("#asTrainer"); if (s) App.enhanceSelect(s); }
+      function draw() { box.body.innerHTML = '<div class="as-wiz" data-as-wizard="' + r.id + '" data-step="' + step + '">' + body() + "</div>"; foot(); var s = box.body.querySelector("#asWzTrainer"); if (s) App.enhanceSelect(s); }
       function read() {
         var g = function (q) { var e = box.body.querySelector(q); return e ? e.value : null; };
-        if (step === 1 && mgr) { C.trainer = g("#asTrainer") || ""; C.date = g("#asDate") || ""; }
+        if (step === 1 && mgr) { C.trainer = g("#asWzTrainer") || ""; C.date = g("#asDate") || ""; }
         if (step === 2 && g("#asDocNote") != null) C.doctorNote = g("#asDocNote");
         if (step === 3) Array.prototype.forEach.call(box.body.querySelectorAll("[data-as-num]"), function (i) { C.numbers[i.dataset.asNum] = i.value === "" ? null : Number(i.value); });
         if (step === 4) { C.goal = g("#asGoal"); C.strengths = g("#asStr"); C.weak = g("#asWeak"); }
@@ -272,7 +272,7 @@
       }); });
       return out;
     },
-    canAssign: function (p) { var r = App.state.role; return ["Sales Executive", "MXM", "Club Manager"].indexOf(r) > -1 && App.scopeAllows("clients.view", p) || App.isTopRole(); },
+    canAssign: function (p) { var r = App.state.role; return ["Sales Executive", "MXM", "Club Manager", "Regional Manager"].indexOf(r) > -1   /* #166: RM too (Q41) */ && App.scopeAllows("clients.view", p) || App.isTopRole(); },
     canDone: function (p) { var u = me(); return OB.canAssign(p) || (p.intro && p.intro.assignedUserId === u.id); },
     list: function (p) {
       var it = OB.items(p);

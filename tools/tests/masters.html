@@ -243,8 +243,8 @@ load(PK, function () {
                 ok("fob deposit recorded", f.deposit && f.deposit.amount === 1200 && /deposit ₹1,200 collected/.test(f.history[f.history.length - 1].text));
                 ok("towel stock down by one", D().itemStock.filter(function (x) { return x.itemId === "it4" && x.branchId === "b1"; })[0].qty === 39);
                 click(q('#sellMode [data-cv="done"]'));
-                click(q('[data-pkg-k="membership"]'));
-                ok("membership tab shows free items", /Pending issue/.test(text(".pd-scroll")) && /Issued/.test(text(".pd-scroll")));
+                click(q('[data-tab-k="items"]'));
+                ok("Items tab shows free items (#164: moved out of Plans)", /Pending issue/.test(text(".pd-scroll")) && /Issued/.test(text(".pd-scroll")));
               });
               step("replace fob: lost = new deposit, damaged = moved", function () {
                 W().App.openProfile("p7", { state: "normal", tab: "membership", pkg: "corp" }); click(q('[data-pd="fobReplace"]'));

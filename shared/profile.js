@@ -74,6 +74,7 @@
 
   // ---------- open ----------
   App.openProfile = function (id, opts) {
+    if (id !== S.id) S.txnF = "all";   // #164: Transactions filter resets for another person
     opts = opts || {};
     if (!drawer) build();
     if (opts.list) S.list = opts.list;
@@ -530,16 +531,19 @@
     var t = [{ k: "timeline", t: "Timeline" }, { k: "tasks", t: "Tasks", n: tasksOf(p).filter(function (x) { return x.status === "Open"; }).length },
       { k: "details", t: "Details" }, { k: "docs", t: "Docs", n: docsOf(p).length }];
     if (isClient(p)) t.push({ k: "membership", t: "Plans" });   // #139 (was "Packages", #138 C): key stays "membership" (deep links)
+    // #164 Part 22: Transactions (every money entry) + Items (key fob, free items, accessories). Plans = packages only.
+    if (isClient(p) && App.Txn) t.push({ k: "txn", t: "Transactions" }, { k: "items", t: "Items" });
     return t;
   }
   function right(p, ro) {
+    if (S.tab === "membership" && S.pkg === "corp") { S.tab = "items"; S.pkg = "all"; }   // #164: old deep links to Plans › Corporate open the Items tab
     var tabs = ro ? tabsFor(p).filter(function (t) { return t.k === "timeline"; }) : tabsFor(p);
     if (!tabs.some(function (t) { return t.k === S.tab; })) S.tab = "timeline";
     var html = '<div class="tabs pd-tabs" role="tablist">' + tabs.map(function (t) {
       return '<button class="tab' + (t.k === S.tab ? " active" : "") + '" role="tab" aria-selected="' + (t.k === S.tab) + '" data-tab-k="' + t.k + '">' +
         t.t + (t.n ? ' <span class="tab-count">' + t.n + "</span>" : "") + "</button>";
     }).join("") + "</div>";
-    var panel = { timeline: timelinePanel, tasks: tasksPanel, details: detailsPanel, docs: docsPanel, membership: membershipPanel }[S.tab](p);
+    var panel = { timeline: timelinePanel, tasks: tasksPanel, details: detailsPanel, docs: docsPanel, membership: membershipPanel, txn: txnPanel, items: itemsPanel }[S.tab](p);
     return html + '<div class="pd-scroll" role="tabpanel">' + panel + "</div>" + (S.tab === "timeline" && !ro ? '<div class="composer" data-composer></div>' : "");
   }
 
@@ -742,7 +746,8 @@
   }
   function tasksPanel(p) {
     var list = tasksOf(p).sort(function (a, b) { return (a.status === "Open" ? 0 : 1) - (b.status === "Open" ? 0 : 1) || new Date(App.dueIso(a)) - new Date(App.dueIso(b)); });
-    var html = '<div class="panel-head"><span class="muted">Staff work linked to ' + esc(p.name.split(" ")[0]) + "</span>" +
+    // #165: every task linked to this person: the Onboarding master task (5 sub-tasks), manual tasks and system tasks. Follow-ups stay in Timeline.
+    var html = '<div class="panel-head"><span class="muted">All tasks linked to ' + esc(p.name.split(" ")[0]) + " · follow-ups are in the Timeline</span>" +
       '<button class="btn btn-sm" data-pd="task">' + icon("plus") + "Task</button></div>";
     html += App.Onboarding ? App.Onboarding.taskRow(p) : "";   // #162: one Onboarding row, expand for the sub-tasks
     if (!list.length) return html + (App.Onboarding && App.Onboarding.has(p) ? "" : '<div class="state">No tasks yet.</div>');
@@ -751,7 +756,7 @@
       var s = taskStatus(t);
       return '<div class="task-row' + (t.status !== "Open" ? " is-closed" : "") + '"><div class="tl-main"><div class="cell-title' + (t.status === "Cancelled" ? " struck" : "") + '">' + esc(t.title) + "</div>" +
         '<div class="cell-sub">Due ' + esc(App.fmtWhen(t.dueAt)) + " · " + esc(App.userName(t.assignedUserId)) + (t.note ? " · " + esc(t.note) : "") + "</div></div>" +
-        '<div class="stack"><span class="badge ' + pri[t.priority] + '">' + esc(t.priority) + '</span><span class="badge ' + s.b + '">' + s.t + "</span></div></div>";
+        '<div class="stack"><span class="badge" data-task-src>' + (t.system || t.createdByUserId === null ? "System" : "Manual") + '</span><span class="badge ' + pri[t.priority] + '">' + esc(t.priority) + '</span><span class="badge ' + s.b + '">' + s.t + "</span></div></div>";
     }).join("");
   }
 
@@ -888,7 +893,7 @@
     var o = { running: 0, next: 1, past: 2 };
     return out.sort(function (a, b) { return o[a.when] - o[b.when] || (a.cat === "pt") - (b.cat === "pt"); });
   }
-  var PKG_TABS = [["all", "All"], ["membership", "Membership"], ["pt", "PT"], ["premium", "Premium PT"], ["corp", "Corporate"]];
+  var PKG_TABS = [["all", "All"], ["membership", "Membership"], ["pt", "PT"], ["premium", "Premium PT"]];   // #164: key fob / FF ID / items moved to the Items tab
   var WHEN_TXT = { running: "active", next: "next", past: "past" };
   function pkgCount(list, k) {
     var c = { running: 0, next: 0, past: 0 };
@@ -946,7 +951,38 @@
     return '<div class="pkg-card pkg-' + x.when + '" data-pkg-card="' + x.cat + "-" + x.when + '"><div class="pkg-card-top"><span class="cell-sub">' + CAT_TXT[x.cat] + "</span>" + whenBadge(x) + "</div>" +
       '<div class="cell-title">' + esc(l.package) + "</div><div class=\"cell-sub\">" + esc(dates) + (lineRate(l) != null ? ' · <span data-gst-card>GST ' + lineRate(l) + "%</span>" : "") + "</div>" +
       (pt && x.when === "running" && x.kind === "pt" ? sessionBar(p) : "") +
-      '<div class="pkg-card-pay"><span class="muted">Payment</span> ' + payBadge(l) + (x.cat === "premium" && p.pt && p.pt.premium && x.when === "running" ? ' <span class="muted">· PT line</span> ' + payBadge(p.pt) : "") + "</div></div>";
+      '<div class="pkg-card-pay"><span class="muted">Payment</span> ' + payBadge(l) + (x.cat === "premium" && p.pt && p.pt.premium && x.when === "running" ? ' <span class="muted">· PT line</span> ' + payBadge(p.pt) : "") + "</div>" +
+      upNote(l) + (x.when === "running" && (x.kind === "membership" || x.kind === "pt") ? upBtn(p, x.kind === "pt" ? "pt" : "m") : "") + "</div>";
+  }
+  // #164 Upgrade (docs/upgrade-spec.md): note on the upgraded card + the button on the running package's card.
+  function upNote(l) {
+    var u = l && (l.upgrades || []).slice(-1)[0]; if (!u) return "";
+    return '<div class="cell-sub up-note" data-up-note>' + icon("history", "ico-sm") + "Upgraded from " + esc(u.from.package.replace(/ Membership$/, "")) + " on " + esc(App.fmtDate(u.at)) + "</div>";
+  }
+  function upBtn(p, which) {
+    if (!App.Upgrade) return "";
+    var why = App.Upgrade.why(p, which);
+    if (why && /running package|Trials|Corporate|No package/.test(why)) return "";
+    return '<div class="pkg-card-act"><button class="btn btn-sm' + (why ? "" : " btn-primary") + '" data-pd="upgrade" data-which="' + which + '"' + (why ? ' disabled title="' + esc(why) + '"' : "") + ">" + icon("swap", "ico-sm") + "Upgrade</button>" +
+      (why ? '<span class="cell-sub" data-up-why>' + esc(why) + "</span>" : "") + "</div>";
+  }
+  // #164 Transactions tab: every money entry, newest first (App.Txn in shared/upgrade.js).
+  function txnPanel(p) { return App.Txn.html(p, S.txnF || "all"); }
+  // #164 Items tab: FF ID, key fob (number, status, deposit, Return / Lost / Replace), free items and accessories given.
+  function itemsPanel(p) {
+    var lines = [p.membership, p.pt, p.nextMembership].concat(p.pastMemberships || []).filter(Boolean);
+    var fob = p.keyFob && D.keyFobs.filter(function (k) { return k.no === p.keyFob; })[0];
+    var free = [], given = [];
+    lines.forEach(function (l) { (l.freeItems || []).forEach(function (f) { free.push({ f: f, l: l }); }); (l.items || []).forEach(function (i) { given.push({ i: i, l: l }); }); });
+    var acc = (D.collections || []).filter(function (c) { return c.personId === p.id && c.type === "Accessories"; });
+    return '<h4 class="sec-title">' + esc(App.CORP_LABEL) + ' <span class="muted">' + esc(corpCount(p)) + "</span></h4>" + corpSection(p) +
+      (fob && fob.deposit ? '<p class="cell-sub" data-fob-deposit>Deposit ' + App.fmtMoney(fob.deposit.amount) + (fob.deposit.refunded ? " · refunded " + App.fmtMoney(fob.deposit.refunded) : " · held") + "</p>" : "") +
+      '<h4 class="sec-title mt-3">Free items</h4>' + (free.length ? '<ul class="item-list" data-free-items>' + free.map(function (x) {
+          var b = x.f.status === "Issued" ? "badge-success" : x.f.status === "Pending issue" ? "badge-warning" : "";
+          return "<li><span>" + esc(x.f.name) + " × " + x.f.qty + ' <span class="cell-sub">· with ' + esc(x.l.package) + '</span></span><span class="badge ' + b + '">' + esc(x.f.status) + "</span></li>"; }).join("") + "</ul>" : '<p class="muted">None.</p>') +
+      '<h4 class="sec-title mt-3">Items and accessories given</h4>' + (given.length || acc.length ? '<ul class="item-list" data-items-given>' +
+          given.map(function (x) { return "<li><span>" + esc(x.i.name) + " × " + x.i.qty + ' <span class="cell-sub">· ' + esc(App.fmtDate(x.i.at)) + (x.i.free ? " · free" + (x.i.reason ? " · " + esc(x.i.reason) : "") : " · " + App.fmtMoney(x.i.price)) + "</span></span></li>"; }).join("") +
+          acc.map(function (c) { return "<li><span>Accessories " + App.fmtMoney(c.amount) + ' <span class="cell-sub">· ' + esc(App.fmtDate(c.at)) + " · " + esc(c.method || "—") + " · " + esc(c.no) + "</span></span></li>"; }).join("") + "</ul>" : '<p class="muted">None.</p>');
   }
   function pkgAll(p, list) {
     return payOverview(p) + '<div class="pkg-grid">' + list.map(function (x) { return pkgCard(p, x); }).join("") + "</div>" + renewRow(p);
@@ -1014,10 +1050,7 @@
         (m.discount ? kv("Discount", App.fmtMoney(m.discount) + " · " + App.empty(m.discountReason)) : "") +
         kv("Final price", App.fmtMoney(m.finalPrice != null ? m.finalPrice : m.price)) + gstKv(m) +
         kv("Sales rep", m.salesRepUserId ? App.userName(m.salesRepUserId) : m.incentive === "No incentive" ? "No incentive (Premium PT membership line)" : "Not set yet") + kv("Client no", p.clientNo) +
-        ((m.freeItems || []).length ? "<dt>Free items</dt><dd>" + m.freeItems.map(function (f) {
-          var b = f.status === "Issued" ? "badge-success" : f.status === "Pending issue" ? "badge-warning" : "";
-          return '<div>' + esc(f.name) + " × " + f.qty + ' <span class="badge ' + b + '">' + esc(f.status) + "</span></div>";
-        }).join("") + "</dd>" : "") + "</dl>" +
+        "</dl>" + upNote(m) + upBtn(p, "m") +
       paySection(payTitle, m, p) +
       '<p class="hint" data-transfer-later>Moving a running membership or PT to another branch comes later as the Add-on "Transfer".</p>';
   }
@@ -1143,6 +1176,7 @@
 
   // ---------- events ----------
   function onClick(e) {
+    var tf = e.target.closest("[data-txn-f]"); if (tf && drawer.contains(tf)) { S.txnF = tf.dataset.txnF; render(); return; }   // #164 Transactions filter
     var t = e.target.closest("[data-pd],[data-tab-k],[data-pkg-k],[data-tl-filter],[data-tl-role],[data-mode]"); if (!t || t.disabled) return;
     var p = P();
     if (t.dataset.pkgK) { S.pkg = t.dataset.pkgK; render(); var np = drawer.querySelector('[data-pkg-k="' + S.pkg + '"]'); if (np) np.focus(); return; }
@@ -1214,6 +1248,7 @@
       case "fobReturn": fobAction("ret"); break;
       case "fobLost": fobAction("lost"); break;
       case "fobReplace": fobAction("replace"); break;
+      case "upgrade": App.Upgrade.open(p.id, t.dataset.which); break;   // #164
       case "fobAssign": fobAction("assign"); break;
     }
   }

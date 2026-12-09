@@ -112,10 +112,10 @@ load(LEADS, function () {
         ok("client tabs include Plans", /Plans/.test(text(".pd-tabs")));
         ok("Divya amber: NEXT STEP Membership renews in 3 days (per package)", q(".pd-left .next-step").classList.contains("amber") && /Membership renews in 3 days/.test(left()));
         ok("no Convert on client", !q('[data-pd="convert"]'));
-        click(q('[data-tab-k="membership"]')); click(q('[data-pkg-k="corp"]'));
+        click(q('[data-tab-k="items"]'));
         ok("fob assigned shown", /KF-S31-0021/.test(text(".pd-scroll")));
         openP("p6"); ok("Ananya is a lead on a paid trial: Convert available, NEXT STEP trial line", !!q('[data-pd="convert"]') && /Paid membership trial · ends in/.test(text(".next-step")));
-        openP("p7"); click(q('[data-tab-k="membership"]')); click(q('[data-pkg-k="corp"]'));
+        openP("p7"); click(q('[data-tab-k="items"]'));
         ok("Vivaan green + fob actions", q(".pd-left .next-step").classList.contains("green") && !!q('[data-pd="fobReturn"]') && !!q('[data-pd="fobLost"]') && !!q('[data-pd="fobReplace"]'));
         var before = D().keyFobs.filter(function (k) { return k.branchId === "b1" && k.status === "In stock"; }).length;
         click(q('[data-pd="fobReplace"]')); click(q("#fobModal [data-save]"));

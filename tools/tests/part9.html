@@ -54,7 +54,7 @@ part(function (done) {
   step("C: Packages tab + sub-tabs", function () {
     openP("p7", "membership");
     ok("tab label Plans (#139)", /Plans/.test(text(".pd-tabs")) && !/Membership/.test(text(".pd-tabs")));
-    ok("sub-tabs All · Membership · PT · Premium PT · Corporate entry", Array.prototype.map.call(qa("[data-pkg-k]"), function (b) { return b.dataset.pkgK; }).join() === "all,membership,pt,premium,corp");
+    ok("sub-tabs All · Membership · PT · Premium PT (#164: Corporate entry moved to the Items tab)", Array.prototype.map.call(qa("[data-pkg-k]"), function (b) { return b.dataset.pkgK; }).join() === "all,membership,pt,premium");
     ok("All: running first, then past; each with payment status", qa("[data-pkg-card]")[0].dataset.pkgCard === "membership-running" && qa("[data-pkg-card]").length === 4 &&
       Array.prototype.every.call(qa("[data-pkg-card]"), function (c) { return /Payment/.test(c.innerText) && c.querySelector(".pkg-card-pay .badge"); }));
     click(q('[data-pkg-k="membership"]'));
@@ -62,7 +62,7 @@ part(function (done) {
     ok("membership payment section on its own", !!q("[data-pay-sec]") && /Membership payment/i.test(text("[data-pay-sec]")));
     click(q('[data-pkg-k="pt"]'));
     ok("PT head: '1 past' (Vivaan has no PT running)", /PT\s*1 past/.test(text("[data-pkg-head]")), text("[data-pkg-head]"));
-    click(q('[data-pkg-k="corp"]'));
+    click(q('[data-tab-k="items"]'));
     ok("Corporate entry: FF ID + key fob + fob actions", /FF-19877/.test(text("[data-corp]")) && !!q('[data-pd="fobReplace"]'));
     openP("p24", "membership"); click(q('[data-pkg-k="pt"]'));
     ok("PT head: '1 active'", /PT\s*1 active/.test(text("[data-pkg-head]")), text("[data-pkg-head]"));

@@ -33,7 +33,7 @@ part(function (done) {
     step("1: Plans / Corporate labels", function () {
       openP("p7", "membership");
       ok("tab 'Plans', key kept", /Plans/.test(text(".pd-tabs")) && !!q('[data-tab-k="membership"].active'));
-      ok("sub-tab 'Corporate'", text('[data-pkg-k="corp"]').trim() === "Corporate");
+      ok("#164 Corporate entry moved to the Items tab (no Plans sub-tab)", !q('[data-pkg-k="corp"]') && /Items/.test(text(".pd-tabs")));
       A().closeProfile();
     });
     step("2: owner: ticked by default; untick needs a reason + warning", function () {

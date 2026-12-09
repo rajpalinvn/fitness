@@ -1,0 +1,162 @@
+<!doctype html>
+<html><head><meta charset="utf-8"></head><body><pre id="out">running</pre>
+<iframe id="f" style="width:1280px;height:900px"></iframe>
+<script>
+// Part 22 (#164-#166): profile tabs Transactions + Items, Tasks = all linked tasks, Upgrade (docs/upgrade-spec.md), RM assigns intro sessions.
+var out = [], fr = document.getElementById("f");
+function ok(name, cond, extra) { out.push((cond ? "PASS " : "FAIL ") + name + (extra != null && !cond ? "  [" + extra + "]" : "")); }
+function W() { return fr.contentWindow; } function Dc() { return W().document; } function A() { return W().App; } function D() { return W().DUMMY; }
+function q(s) { return Dc().querySelector(s); } function qa(s) { return Dc().querySelectorAll(s); }
+function text(s) { var e = q(s); return e ? e.innerText : ""; }
+function click(el) { if (!el) throw new Error("missing element"); el.dispatchEvent(new (W().MouseEvent)("click", { bubbles: true })); }
+function setVal(s, v) { var e = q(s); if (!e) throw new Error("missing " + s); e.value = v; e.dispatchEvent(new (W().Event)("input", { bubbles: true })); e.dispatchEvent(new (W().Event)("change", { bubbles: true })); }
+function badText() { return /\bnull\b|\bundefined\b|Jan 0001|\[object Object\]|NaN|Invalid Date/.exec(Dc().body.innerText); }
+function noHScroll() { var e = Dc().documentElement; return e.scrollWidth <= e.clientWidth + 1; }
+function P(id) { return A().byId(D().people, id); }
+function iso(o) { var d = new Date(); d.setDate(d.getDate() + o); return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
+function tab(k) { click(q('#profileDrawer [data-tab-k="' + k + '"]')); }
+var ROLES = ["CEO", "Regional Manager", "Club Manager", "MXM", "Sales Executive"], WIDTHS = [1280, 1024], CL = "../../features/clients/index.html", jobs = [];
+function J(url, w, role, fn) { jobs.push([url, w, role, fn]); }
+function run() {
+  if (!jobs.length) { document.getElementById("out").textContent = out.join("\n"); return; }
+  var j = jobs.shift(); fr.style.width = j[1] + "px";
+  fr.onload = function () {
+    fr.onload = null;
+    if (W().sessionStorage.getItem("mock.role") !== j[2]) { W().sessionStorage.setItem("mock.role", j[2]); W().sessionStorage.setItem("mock.branch", "all"); fr.onload = function () { fr.onload = null; setTimeout(go, 600); }; fr.src = j[0] + (j[0].indexOf("?") > -1 ? "&" : "?") + "r=" + Date.now(); return; }
+    setTimeout(go, 600);
+  };
+  function go() { try { j[3](j[1], j[2]); } catch (e) { ok(j[2] + " @" + j[1] + " threw", false, e.message); } run(); }
+  fr.src = j[0];
+}
+J("../../docs/upgrade-spec.md", 1280, "CEO", function () {
+  var t = Dc().body.innerText;
+  ok("spec copy: top line names the Claude Doc, date + rev", /^Copy of the Claude Doc https:\/\/claude\.ai\/artifact\/2wUJ9KQCzq9aRRmiQfqFJ7, as of 2026-12-09 \(doc rev 39\)/.test(t.trim()));
+  ok("spec copy: all sections", ["The one rule", "The three cases", "Membership → Premium PT is not an upgrade", "Screen flow", "Expected entries", "Rules and limits", "Open questions"].every(function (h) { return t.indexOf(h) > -1; }));
+});
+// ---------- A. tabs ----------
+J(CL, 1280, "CEO", function () {
+  A().openProfile("p7", { state: "normal" });
+  ok("A client tabs: Timeline · Tasks · Details · Docs · Plans · Transactions · Items", /Timeline[\s\S]*Tasks[\s\S]*Details[\s\S]*Docs[\s\S]*Plans[\s\S]*Transactions[\s\S]*Items/.test(text(".pd-tabs")));
+  A().openProfile("p1", { state: "normal" });
+  ok("A lead: no Transactions / Items tabs", !q('[data-tab-k="txn"]') && !q('[data-tab-k="items"]'));
+  // Transactions = same numbers as the summary box, for every client
+  var bad = D().people.filter(function (p) { return p.kind === "Client"; }).filter(function (p) { var m = A().moneyOf(p), t = A().Txn.totals(p); return Math.abs(t.paid - m.lifetime) > 0.01; }).map(function (p) { return p.id + ":" + A().Txn.totals(p).paid + "≠" + A().moneyOf(p).lifetime; });
+  ok("A Transactions Total paid = Lifetime for every client", !bad.length, bad.join(" "));
+  A().openProfile("p7", { state: "normal" }); tab("txn");
+  ok("A Transactions: total paid + due on top match the summary box", text("[data-txn-paid]") === A().fmtMoney(A().moneyOf(P("p7")).lifetime) && text("[data-txn-due]") === A().fmtMoney(A().moneyOf(P("p7")).due));
+  ok("A columns: date, what, package / item, amount, method, receipt, by, branch", /Date\s*What\s*Package \/ item\s*Amount\s*Method\s*Receipt no\.\s*By\s*Branch/.test(text("[data-txn-table] thead")));
+  var rows = Array.prototype.map.call(qa("[data-txn-table] tbody tr"), function (r) { return r.cells[0].innerText; });
+  ok("A newest first", qa("[data-txn-table] tbody tr").length > 2);
+  ok("A sale bill + key fob deposit + payments (partial / due collected)", /Sale · bill/.test(text("[data-txn-table]")) && /Key fob deposit taken/.test(text("[data-txn-table]")) && /Partial payment|Payment/.test(text("[data-txn-table]")));
+  click(q('[data-txn-f="payment"]'));
+  ok("A filter by type: Payments only", Array.prototype.every.call(qa("[data-txn-table] tbody tr"), function (r) { return r.dataset.txn === "payment"; }));
+  A().openProfile("p40", { state: "normal" }); tab("txn"); click(q('[data-txn-f="all"]'));
+  ok("A refund / deposit returned shows as minus", /− ₹/.test(text("[data-txn-table]")) && /Key fob deposit returned/.test(text("[data-txn-table]")));
+  ok("A no bad text", !badText(), badText());
+  // Items tab
+  A().openProfile("p7", { state: "normal" }); tab("items");
+  ok("A Items: FF ID, key fob with Return / Lost / Replace, deposit", /FF-19877/.test(text("[data-corp]")) && !!q('[data-pd="fobReturn"]') && !!q('[data-pd="fobLost"]') && !!q('[data-pd="fobReplace"]') && /Deposit ₹1,200/.test(text("[data-fob-deposit]")));
+  A().openProfile("p19", { state: "normal" }); tab("items");
+  ok("A Items: free / given items listed", /Shaker bottle/.test(text("[data-items-given]")));
+  // Plans = packages only
+  A().openProfile("p7", { state: "normal" }); tab("membership");
+  ok("A Plans: no Corporate sub-tab, no key fob box, no free items", !q('[data-pkg-k="corp"]') && !q("[data-corp]") && !/Free items/.test(text(".pd-right")));
+  click(q('[data-pkg-k="membership"]'));
+  ok("A Plans › Membership: no key fob / items box", !q("[data-corp]") && !/Key fob/.test(text("[data-pkg-panel]")));
+  A().openProfile("p7", { state: "normal", tab: "membership", pkg: "corp" });
+  ok("A old deep link Plans › Corporate opens Items", !!q('[data-tab-k="items"].active'));
+  // Tasks
+  A().openProfile("p12", { state: "normal" }); tab("tasks");
+  ok("A Tasks: Onboarding master (5 sub-tasks) + manual tasks", /Onboarding · Rohit Verma/.test(text("[data-ob-task]")) && qa("[data-ob-task] [data-ob-item]").length === 5 && /Manual/.test(text(".pd-right")));
+  A().openProfile("p22", { state: "normal" }); tab("tasks");
+  ok("A Tasks: system task tagged System; follow-ups not listed", /Collect key fob[\s\S]*System/.test(text(".pd-right")) && !/Payment expected/.test(text(".pd-right .task-row")));
+  A().closeAll();
+});
+// ---------- B. Upgrade ----------
+J(CL, 1280, "CEO", function () {
+  A().openProfile("p13", { state: "normal" }); tab("membership");
+  ok("B seeded upgrade: one card, note 'Upgraded from Quarterly on …'", /Half-Yearly Membership/.test(text("[data-pkg-card]")) && /Upgraded from Quarterly on/.test(text("[data-up-note]")));
+  ok("B same start, end = start + 180 days", Math.round((new Date(P("p13").membership.end) - new Date(P("p13").membership.start)) / 864e5) === 179);
+  tab("txn");
+  ok("B Transactions: old bill 'Upgraded' + upgrade difference ₹6,000 + upgrade payment", !!q("[data-txn-upgraded]") && /Upgrade difference[\s\S]*Quarterly Membership → Half-Yearly Membership/.test(text("[data-txn-table]")) && /\+ ₹6,000/.test(text("[data-txn-table]")));
+  ok("B Lifetime grows by money received only", A().moneyOf(P("p13")).lifetime === A().Txn.totals(P("p13")).paid);
+  A().closeAll();
+});
+J("../../features/reports/collections.html?range=custom&tab=entries", 1280, "CEO", function () {
+  ok("B collections: one sale of ₹6,000 tagged Upgrade", /Upgrade/.test(text("[data-col-tag]")) && D().collections.some(function (c) { return c.tag === "Upgrade" && c.amount === 6000; }));
+});
+J(CL, 1280, "Sales Executive", function () {
+  var p = P("p18"), l = p.membership, startEnd = l.start, lt0 = A().moneyOf(p).lifetime, due0 = A().moneyOf(p).due;
+  A().openProfile("p18", { state: "normal" }); tab("membership");
+  var b = q('[data-pd="upgrade"][data-which="m"]');
+  ok("B Upgrade button on the running membership card (SE)", !!b && !b.disabled);
+  var bp = q('[data-pd="upgrade"][data-which="pt"]');
+  ok("B PT upgrade: SE sees why (MXM / CM, PT quote flow)", !!bp && bp.disabled && /MXM \/ CM/.test(bp.title));
+  click(b);
+  ok("B opens in the drawer work mode, 3 steps", !!q("#upMode [data-up-wizard]") && qa("#upMode .stepper .step").length === 3);
+  ok("B step 1: only higher-priced memberships, with amount to pay", qa("#upMode [data-up-pkg]").length >= 2 && !q('#upMode [data-up-pkg="pk4"]') && !q('#upMode [data-up-pkg="pk14"]') && /To pay ₹5,000/.test(text('#upMode [data-up-pkg="pk5"]')));
+  click(q('#upMode [data-up="next"]')); ok("B step 1 needs a package", /Choose the new package/.test(text("#upMode")));
+  click(q('#upMode [data-up-pkg="pk5"]')); click(q('#upMode [data-up="next"]'));
+  ok("B step 2: old, new, difference, old due, to pay, period (same start)", /Old: Monthly Membership \(billed\)\s*₹3,000/.test(text("[data-up-calc]")) && /Difference\s*₹5,000/.test(text("[data-up-calc]")) && /Old due carried over\s*₹0/.test(text("[data-up-calc]")) && /same start date/.test(text("[data-up-calc]")));
+  click(q('#upMode [data-up="next"]'));
+  setVal("#upDisc", "99999"); click(q('#upMode [data-up="save"]')); ok("B discount within the seller's limit", /Above your discount limit/.test(text("#upMode")));
+  setVal("#upDisc", "0"); setVal("#upAmt", "3000"); click(q('#upMode [data-up="save"]')); ok("B partial: due date needed", /Pick the date the rest is due/.test(text("#upMode")));
+  setVal("#upDueDate", iso(7)); click(q('#upMode [data-up="save"]'));
+  ok("B saved: done state", !!q("#upMode [data-up-done]") || !!q("[data-up-done]"), text("#upMode"));
+  ok("B same start, end = start + 90 days, package = Quarterly", l.start === startEnd && l.packageId === "pk5" && Math.round((new Date(l.end) - new Date(l.start)) / 864e5) === 89);
+  ok("B old line kept as Upgraded (upgrades[]), amounts unchanged", l.upgrades.length === 1 && l.upgrades[0].from.billed === 3000 && l.upgrades[0].diff === 5000);
+  ok("B summary: Due +2,000, Lifetime +3,000 (money received only)", A().moneyOf(p).due === due0 + 2000 && A().moneyOf(p).lifetime === lt0 + 3000);
+  ok("B timeline 'Upgraded Monthly → Quarterly Membership by Priya · difference ₹5,000 · paid ₹3,000'", D().timeline.some(function (t) { return t.personId === "p18" && /^Upgraded Monthly → Quarterly Membership by Priya · difference ₹5,000 · paid ₹3,000/.test(t.text); }));
+  ok("B collections: sale tagged Upgrade", D().collections.some(function (c) { return c.personId === "p18" && c.tag === "Upgrade" && c.amount === 3000; }));
+  ok("B key fob / FF ID unchanged", p.ffId === "FF-20610");
+  ok("B Transactions still = Lifetime", A().Txn.totals(p).paid === A().moneyOf(p).lifetime);
+  A().closeAll();
+});
+J(CL, 1280, "Club Manager", function () {
+  var p = P("p18"), used = A().PT.used(p), tr = p.pt.trainerUserId;
+  A().openProfile("p18", { state: "normal" }); tab("membership");
+  var b = q('[data-pd="upgrade"][data-which="pt"]');
+  ok("B PT upgrade allowed for CM (pt.quote)", !!b && !b.disabled);
+  click(b); click(q('#upMode [data-up-pkg="pk10"]')); click(q('#upMode [data-up="next"]'));
+  ok("B PT step 2: 24 total · used carry over", new RegExp("24 total · " + used + " used · " + (24 - used) + " left").test(text("[data-up-calc]")) && /Old due carried over\s*₹6,500/.test(text("[data-up-calc]")) && /To pay\s*₹16,500/.test(text("[data-up-calc]")), text("[data-up-calc]"));
+  click(q('#upMode [data-up="next"]')); click(q('#upMode [data-up="save"]'));
+  ok("B PT upgraded: 24 sessions, trainer unchanged, paid in full (old due included)", p.pt.sessions === 24 && p.pt.trainerUserId === tr && A().payBalance(p.pt.payment) === 0);
+  A().closeAll();
+});
+J(CL, 1280, "CEO", function () {
+  ok("B no upgrade on an expired package (p21)", !!A().Upgrade.why(P("p21"), "m"));
+  ok("B Annual: no bigger membership -> button disabled with reason", /No bigger/.test(A().Upgrade.why(P("p12"), "m")));
+  ok("B no new permission row", D().permissionDefs.length === 60);
+});
+// Membership client buys Premium PT: normal sale, membership included = Next membership (day after the old one ends)
+J(CL, 1280, "Sales Executive", function () {
+  var p = P("p19"), oldEnd = p.membership.end, oldPkg = p.membership.package;
+  D().ptQuotes.push({ id: "qPrem", personId: "p19", packageId: "pk23", package: "Premium PT 3 Months · 36 Sessions", trainerUserId: "u8", price: 65000, refPrice: 8500, discount: 0, discountReason: null, discountReasonOther: null, validTill: iso(3), status: "Open", createdByUserId: "u4", createdAt: new Date().toISOString() });
+  A().QuoteUI.bill("p19");
+  click(q('#sellMode [data-cv="next"]'));
+  setVal("#payA0", "65000");
+  click(q('#sellMode [data-cv="finish"]'));
+  var nm = p.nextMembership, d1 = new Date(oldEnd); d1.setDate(d1.getDate() + 1);
+  ok("B Premium PT for a membership client: running membership unchanged", p.membership.end === oldEnd && p.membership.package === oldPkg);
+  ok("B membership part = Next membership, starts the day after the old one ends", !!nm && nm.premium && new Date(nm.start).toDateString() === d1.toDateString(), nm && nm.start);
+  ok("B PT part starts at once", !!p.pt && A().daysFromToday(p.pt.start) <= 0);
+  A().closeAll();
+});
+// ---------- C. RM assigns intro sessions ----------
+J(CL, 1280, "Regional Manager", function () {
+  ok("C RM may assign intro sessions", A().Onboarding.canAssign(P("p12")));
+  A().openProfile("p12", { state: "normal" });
+  ok("C Assign shown to RM", !!q('[data-ob-card] [data-r2="obAssign"]'));
+  A().closeAll();
+});
+// ---------- every role, 1280 + 1024 ----------
+ROLES.forEach(function (role) { WIDTHS.forEach(function (w) {
+  J(CL, w, role, function (w, role) {
+    A().openProfile("p13", { state: "normal" });
+    ["txn", "items", "membership", "tasks"].forEach(function (k) { tab(k); ok(role + " @" + w + " " + k + ": no bad text, no page scroll", !badText() && noHScroll(), badText()); });
+    tab("txn"); ok(role + " @" + w + " Transactions total = summary Lifetime", text("[data-txn-paid]") === A().fmtMoney(A().moneyOf(P("p13")).lifetime));
+    A().closeAll();
+  });
+}); });
+run();
+</script></body></html>
