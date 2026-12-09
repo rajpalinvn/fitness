@@ -830,7 +830,7 @@
     App.openProfile(p.id, { state: "normal", tab: "membership" });   // updates the link to #client-…; shows when the mode exits
   }
 
-  // #136: the round of a billed quote closes as Converted (timeline "Assessment #1 · Converted").
+  // #136: the round of a billed quote closes as Converted (timeline "PT trial #1 · Converted").
   function assessConverted(p, qq) {
     var a = App.Assess.list(p).filter(function (x) { return x.quotes.indexOf(qq) > -1; })[0]; if (!a) return;
     App.Event.log(p.id, { type: "AssessmentClosed", from: "QuoteSent", to: "Converted", remark: a.label, text: a.label + " · Converted · " + qq.package + " billed by " + App.firstName(App.me()) });
@@ -884,7 +884,7 @@
     C.done = true; C.clientId = p.id;
     C.doneHtml = '<div class="state">' + icon("check") + "<h3>" + esc(p.name) + " bought " + esc(k.name) + "</h3>" +
       '<p class="muted">Receipt <span class="mono">' + esc(receiptNo) + "</span> · paid " + App.fmtMoney(T.paid) + (T.balance ? " · balance " + App.fmtMoney(T.balance) + " due " + esc(App.fmtIsoDate(C.payDue)) : " · paid in full") + "</p>" +
-      '<p class="hint">Quote used · the assessment is Converted.' + (T.balance ? " Collect the balance with Collect payment." : "") + "</p></div>";
+      '<p class="hint">Quote used · the PT trial is Converted.' + (T.balance ? " Collect the balance with Collect payment." : "") + "</p></div>";
     render();
     App.toast(p.name + " · PT bought", "success");
     App.dataChanged();

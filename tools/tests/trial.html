@@ -47,7 +47,7 @@ load(LEADS, function () {
       openP("p26"); click(q('[data-pd="trial"]'));
       ok("Ritika: 2 of 2 membership free trials used -> free membership trial disabled with the reason", card("pk1").disabled && /2 of 2 free membership trials used/.test(card("pk1").textContent));
       ok("paid membership trials still allowed (unlimited, count shown)", !card("pk2").disabled && /3rd membership trial/.test(card("pk2").textContent));
-      ok("PT trial: no limit by default, no approval (#112)", !card("pk19").disabled && /PT assessment · no approval · no limit/.test(card("pk19").textContent));
+      ok("PT trial: no limit by default, no approval (#112)", !card("pk19").disabled && /PT trial · no approval · no limit/.test(card("pk19").textContent));
       key("Escape");
       openP("p5"); click(q('[data-pd="trial"]'));
       ok("Ishaan: membership trial running -> membership trials disabled 'already running'", card("pk1").disabled && /already running/.test(card("pk1").textContent) && card("pk2").disabled);
@@ -76,7 +76,7 @@ load(LEADS, function () {
       finish();
       var p = person("p26"), t = p.trials[p.trials.length - 1];
       ok("trial record: PT, free, approval 'Not needed', trainer Deepak; stage -> Trial", t.type === "PT" && t.kind === "free" && t.approval === "Not needed" && t.approverUserId === null && t.trainerUserId === "u8" && p.stage === "Trial");
-      ok("timeline 'Assessment #1 started · PT trial with Deepak' (#136); no approval notification", D().timeline.some(function (x) { return x.personId === "p26" && /^Assessment #1 started · PT trial with Deepak · PT Trial Session/.test(x.text); }) && !D().notifications.some(function (n) { return n.trialId === t.id; }));
+      ok("timeline 'PT trial #1 started · PT trial with Deepak' (#136); no approval notification", D().timeline.some(function (x) { return x.personId === "p26" && /^PT trial #1 started · PT trial with Deepak · PT Trial Session/.test(x.text); }) && !D().notifications.some(function (n) { return n.trialId === t.id; }));
       ok("done screen: no Approval pending", !/Approval pending/.test(mtext()));
       click(q('#trialMode [data-tr="done"]'));
       ok("profile: PT trial badge, no approval badge; NEXT STEP trial line", /Trial · PT/.test(text(".pd-badges")) && !/Approval pending/.test(text(".pd-badges")) && /Free PT trial · ends/.test(text(".next-step")));

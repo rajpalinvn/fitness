@@ -39,6 +39,8 @@
     clients: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5a6.5 6.5 0 0 1 3.5 5.5"/>',
     availability: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M8 14h2M14 14h2M8 17h2"/>',
     ptclients: '<path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/>',
+    assessments: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 11l2 2 4-4M9 17h6"/>',
+    onboarding: '<path d="M4 6h2M4 12h2M4 18h2M9 6h11M9 12h11M9 18h7"/>',
     settings: '<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="7"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1"/>',
     search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>',
     plus: '<path d="M12 5v14M5 12h14"/>',
@@ -171,7 +173,8 @@
     { label: "CRM", items: [
       { key: "leads", label: "Leads", path: "features/leads/index.html" },
       { key: "clients", label: "Clients", path: "features/clients/index.html" },
-      { key: "ptclients", label: "PT clients", path: "features/pt-clients/index.html", perm: "ptclients.view" }] },   // #152
+      { key: "ptclients", label: "PT clients", path: "features/pt-clients/index.html", perm: "ptclients.view" },   // #152
+      { key: "assessments", label: "Assessments", path: "features/assessments/index.html", perm: "assessment.work" }] },   // #161
     // #157: Staff group: Trainer availability (+ leaves, trainer profile). Grid row staff.availability.
     { label: "Staff", perm: "staff.availability", items: [
       { key: "availability", label: "Trainer availability", path: "features/staff/availability.html", perm: "staff.availability" }] },
@@ -185,7 +188,7 @@
     dueToday: { cls: "amber", say: "follow-ups due today" },
     openTasks: { cls: "neutral", say: "open tasks" }
   };
-  App.built = ["today", "leads", "clients", "ptclients", "availability", "settings", "collections"]; // screens that exist; others show a toast instead of a broken link
+  App.built = ["today", "leads", "clients", "ptclients", "assessments", "availability", "settings", "collections"]; // screens that exist; others show a toast instead of a broken link
 
   var app, root, active, isTablet = window.matchMedia("(max-width: 1024px)");
 
@@ -618,6 +621,9 @@ App.Settings = {
     { k: "branches", g: "Club", t: "Branches & staff", f: "branches.html", ic: "building", d: "Branches by region and each staff member's role and branches.", can: function () { return ["admin.viewBranches", "admin.viewStaff", "admin.regions"].some(function (k) { var v = App.can(k); return !!v && v !== "None"; }); } },
     { k: "pt-sessions", g: "Club", t: "PT sessions", f: "pt-sessions.html", ic: "calendar", d: "One policy for all branches: booking, cancel, grace, no-show, PIN. CEO edits.", can: function () { var v = App.can("pt.quote"); return !!v && v !== "None"; } },
     { k: "followups", g: "Club", t: "Follow-ups", f: "followups.html", ic: "clock", d: "Follow-up types and outcomes for the whole company.", can: function () { return App.can("admin.followUps") === true; } },
+    // #163 Release 2: new Club pages (nothing existing removed or renamed).
+    { k: "assessment", g: "Club", t: "Assessment", f: "assessment.html", ic: "assessments", d: "Re-assessment days, finish window, daily cap, outcomes and forms. CEO edits.", can: function () { var v = App.can("assessment.work"); return App.isTopRole() || v === "Branch" || v === "All"; } },
+    { k: "onboarding", g: "Club", t: "Onboarding", f: "onboarding.html", ic: "onboarding", d: "Checklist items for new clients: who does each, days to do, what ticks it.", can: function () { return App.isTopRole(); } },
     { k: "values", g: "System", t: "General settings", f: "values.html", ic: "settings", d: "Settings values: trial limits, inactivity release, quote validity and more.", can: function () { return App.canEditSettingsValues(); } },
     { k: "roles", g: "System", t: "Roles & permissions", f: "roles.html", ic: "shield", d: "Roles × actions grid, trainer types, audit log. CEO only.", can: function () { return App.can("settings.rolesPermissions") === true; } },
     { k: "display", g: "You", t: "Display", f: "index.html", ic: "eye", d: "Drawer width, density, text size, sidebar.", can: function () { return true; } }
@@ -626,7 +632,7 @@ App.Settings = {
   current: function () { var f = location.pathname.split("/").pop() || "index.html"; return App.Settings.PAGES.filter(function (x) { return x.f === f; })[0] || App.Settings.PAGES[App.Settings.PAGES.length - 1]; },
   navHtml: function (root) {
     var cur = App.Settings.current(), vis = App.Settings.visible(), base = root + "features/settings/";
-    return '<nav class="set-nav" aria-label="Settings" data-set-nav>' + App.Settings.GROUPS.map(function (g) {
+    return '<nav class="set-nav" aria-label="Settings" data-set-nav><div class="set-search"><input class="input" type="search" data-set-search placeholder="Find a setting" aria-label="Find a setting by name" autocomplete="off"><div class="set-results" data-set-results hidden></div></div>' + App.Settings.GROUPS.map(function (g) {
       var l = vis.filter(function (x) { return x.g === g; }); if (!l.length) return "";
       return '<div class="set-nav-group"><div class="set-nav-label">' + g + "</div>" + l.map(function (x) {
         return '<a class="set-nav-item' + (x === cur ? " active" : "") + '" href="' + base + x.f + '" data-set-page="' + x.k + '"' + (x === cur ? ' aria-current="page"' : "") + ">" + App.icon(x.ic, "ico-sm") + "<span>" + App.esc(x.t) + "</span></a>"; }).join("") + "</div>";
@@ -646,6 +652,33 @@ App.Settings = {
     while (main.firstChild) body.appendChild(main.firstChild);
     wrap.innerHTML = App.Settings.navHtml(root); wrap.appendChild(body); main.appendChild(wrap);
     document.addEventListener("mock:context", function () { var n = main.querySelector("[data-set-nav]"); if (n) n.outerHTML = App.Settings.navHtml(root); });
+    // #163: "Find a setting" searches page names and every setting / list by name (only pages this role can open).
+    main.addEventListener("input", function (e) {
+      if (!e.target.matches("[data-set-search]")) return;
+      var q = e.target.value.trim().toLowerCase(), box = main.querySelector("[data-set-results]");
+      if (!q) { box.hidden = true; box.innerHTML = ""; return; }
+      var hits = App.Settings.index().filter(function (x) { return (x.t + " " + (x.s || "")).toLowerCase().indexOf(q) > -1; }).slice(0, 12);
+      box.hidden = false;
+      box.innerHTML = hits.length ? hits.map(function (x) { return '<a class="set-hit" href="' + base + x.href + '" data-set-hit><span>' + App.esc(x.t) + '</span><span class="cell-sub">' + App.esc(x.where) + "</span></a>"; }).join("")
+        : '<div class="muted set-hit" data-set-nohit>No setting matches "' + App.esc(e.target.value.trim()) + '"</div>';
+    });
+  },
+  // Everything findable by name: pages, settings values, Assessment / Onboarding lists, page tabs.
+  index: function () {
+    var D = window.DUMMY, vis = App.Settings.visible().map(function (x) { return x.k; }), out = [];
+    function on(k) { return vis.indexOf(k) > -1; }
+    App.Settings.visible().forEach(function (x) { out.push({ t: x.t, s: x.d, where: x.g + " › page", href: x.f }); });
+    if (on("values")) D.settingDefs.filter(function (d) { return !d.page; }).forEach(function (d) { out.push({ t: d.label, s: d.hint, where: "System › General settings" + (d.adv ? " › Advanced" : ""), href: "values.html#sv-" + d.key }); });
+    if (on("assessment")) {
+      D.settingDefs.filter(function (d) { return d.page === "assessment"; }).forEach(function (d) { out.push({ t: d.label, s: d.hint, where: "Club › Assessment" + (d.adv ? " › Advanced" : ""), href: "assessment.html#sv-" + d.key }); });
+      out.push({ t: "Assessment outcomes", s: "outcome list", where: "Club › Assessment", href: "assessment.html#outcomes" }, { t: "Assessment forms", s: "forms list upload", where: "Club › Assessment", href: "assessment.html#forms" });
+    }
+    if (on("onboarding")) out.push({ t: "Onboarding checklist items", s: "FF ID key fob documents client app login intro session", where: "Club › Onboarding", href: "onboarding.html" });
+    if (on("items")) out.push({ t: "Key fobs", s: "fob", where: "Selling › Items & stock › tab", href: "items.html" }, { t: "GST rates", s: "tax categories", where: "Selling › Items & stock › tab", href: "items.html" });
+    if (on("sales")) out.push({ t: "Payment methods", s: "upi card cash", where: "Selling › Sales rules › tab", href: "sales.html" }, { t: "Discount limits", s: "max discount", where: "Selling › Sales rules", href: "sales.html" });
+    if (on("roles")) out.push({ t: "Permissions", s: "grid roles access", where: "System › Roles & permissions", href: "roles.html" }, { t: "Notification rules", s: "notify", where: "System › Roles & permissions › tab", href: "roles.html?tab=notify" }, { t: "Trainer types", s: "GT PT", where: "System › Roles & permissions › tab", href: "roles.html?tab=trainers" }, { t: "Audit log", s: "history changes", where: "System › Roles & permissions › tab", href: "roles.html?tab=audit" });
+    if (on("display")) out.push({ t: "Drawer width", s: "display density text size sidebar", where: "You › Display", href: "index.html" });
+    return out;
   }
 };
 // #155 Report a bug: what happened (required) + optional screenshot; page, user, role, time and version are added automatically.

@@ -1161,3 +1161,39 @@ They come with the phone app integration (Vishal); the profile shows that note. 
 ### 159 · Cash after a closed day (2026-12-09)
 159. Cash taken after a branch's cash day is closed counts in the next OPEN day (the closed day stays locked and unchanged). The Cash
 drawer says so above the table and the receiving day shows "incl. ₹x taken after <date> was closed".
+
+### 160 · Release 2: PT trial rename (2026-12-09, docs/release-2-spec.md)
+160. The PT-selling round that was called "Assessment" is now **PT trial** everywhere a person reads it: "PT trial #1 / #2",
+Today "PT trials" (was "Assessments to do"), profile card "PT trial", PT clients column, "No PT trial yet", "PT trial again due",
+"Form done" (was "Assessed"), the setting "Offer a PT trial again after" (key reassessAfterDays kept). Code names stay
+(App.Assess, AssessmentStarted / AssessmentClosed events). Rules: a PT trial is never offered to a person with a running PT (button
+hidden); a trial booked while the client has an open assessment links to it; SE "PT interest" on a CLIENT now opens an assessment
+(Due today); on a lead it stays a request to the MXM.
+
+### 161 · Release 2: Assessment (2026-12-09)
+161. Every active client gets an **Assessment** every 45 days (setting). Three stages: Due (System: new client on the join date, then
+close + 45 days; existing clients spread over the first 45 days after go-live; daily cap) → In progress (MXM / CM picks trainer +
+date; finish within 7 days; detail "Step N of 5 · trainer X · n days left"; Overdue in red; reschedule = new date + reason, window
+moves, after 2 a "Close with a reason?" hint) → Closed (outcome by MXM / CM; fixed behaviour: quote / PT trial / follow-up date /
+reason / nothing / change trainer or plan). Step wizard in the profile drawer (5 steps; 3–4 optional; 1–4 save and continue).
+Trainer: steps 2–4 in the trainer app (Assessments tab). New CRM page **Assessments** (list + Effort report per branch / MXM-CM /
+trainer for a month), Today section "Assessments", profile card with progress. Two new grid rows only: **assessment.work**
+(CEO All, RM / CM / MXM Branch, Trainer Own) and **healthForms.view** (CEO All, CM / MXM Branch, Trainer Own; never SE). The
+permission grid shows 8 collapsible groups (Leads · Clients · Sales and billing · PT · Follow-ups and tasks · Items and key fob ·
+Cash and reports · Settings and admin) with search and "Reset role to default"; no row merged or removed (Q35); the 3 Reports
+rows that were not listed before now show under Cash and reports.
+
+### 162 · Release 2: Onboarding checklist, PT clients rule (2026-12-09)
+162. A client's first membership creates one **Onboarding** task with five items (FF ID, Key fob, Documents / ID photo, Client app
+login: SE owner, day 0–1, tick themselves; Intro session: SE / MXM / CM assign a GT trainer, done with a comment, within 7 days).
+Shows as the profile card "Onboarding n/5", one Tasks row that expands, Today "Onboarding late" for the SE (trainer: trainer app),
+Clients › Needs attention chip "Onboarding pending", timeline events. **PT clients** lists only PT involvement (trial running /
+done, quote open, bought, active, low / renewal, ended ≤ 60 days); "No PT" clients are on Assessments and Clients › More filters ›
+No PT. ptclients.view: SE Own (sell / renew actions only: Bill quote, Renew).
+
+### 163 · Release 2: Settings regroup (2026-12-09)
+163. Settings keep the Part 20 groups (Selling, Club, System, You). Added: a "Find a setting" search box on top of the sub-nav
+(pages, every value, lists, page tabs), **Club › Assessment** (re-assessment every, finish window, Advanced: daily cap; outcomes
+list; forms list) and **Club › Onboarding** (checklist items). General settings: common values first, rare ones under Advanced
+(closed); every value has a default, a help line and "Reset to default". Nothing existing removed or renamed except the PT trial
+wording of #160.

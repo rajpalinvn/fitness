@@ -422,3 +422,19 @@ CEO edits; other roles see "View only". Save bar: "Save as version N" / Discard.
 
 States: loading, error (Retry), view only, unsaved changes, saved toast. New settings values (#140): **PT slot length** (60 min), **No sale when no quote after the trial** (2 days); **Re-assess PT after** default 90 → 30 days.
 
+
+## Part 21 (#163, Release 2): Settings regroup
+
+Groups stay Selling · Club · System · You. **Find a setting** (top of the sub-nav) searches page names, every value, lists and page tabs (only pages the role can open); "No setting matches" when nothing.
+
+| Page / option | Before | After |
+|---|---|---|
+| Selling › Packages, Items & stock (tabs Key fobs, GST rates), Sales rules (tab Payment methods) | yes | unchanged |
+| Club › Branches & staff, PT sessions, Follow-ups | yes | unchanged |
+| Club › **Assessment** (new) | — | Re-assessment every (45 days) · Finish window (7 days) · Advanced: Max new due per day (empty = no cap) · Outcomes list (8, fixed behaviour, rename / add / switch off) · Forms list (5: name, required, first time / every time, active; used = switch off only). CEO edits; MXM / CM / RM view only. |
+| Club › **Onboarding** (new) | — | Checklist items: name · done by · days to do · ticks itself when (fixed list or Manual) · active; add item. CEO only. |
+| System › General settings | 14 values in one list | same 14 values (none removed); common first, 6 rare under **Advanced** (closed); every value: default + help + **Reset to default**. "Re-assess PT after" reads "Offer a PT trial again after" (#160, key kept). |
+| System › Roles & permissions | grid in 7 modules (3 Reports rows not listed), search, Reset all | grid in **8 groups** (all 60 rows), search, **Reset role to default** + Reset all; tabs unchanged |
+| You › Display | yes | unchanged |
+
+Fields (Assessment page): Re-assessment every | number 7–365 | yes | — | 45 | days · Finish window | number 1–30 | yes | — | 7 | days · Max new due per day | number 1–999 or empty | no | — | empty | Advanced. States: loading, error, view only, no access, saved toast, field error.

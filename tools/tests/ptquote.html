@@ -171,7 +171,7 @@ queue.push(function (nx) { start(LEADS, "Sales Executive", function () {
 queue.push(function (nx) { start(TODAY, "MXM", function () {
   step("Today section (#111)", function () {
     ok("MXM Today: 'PT quote requests' lists Tanvi with Create quote", /PT quote requests/.test(text("#sec-quotes")) && /Tanvi Shah/.test(text("#sec-quotes")) && !!q('#sec-quotes [data-act="quote"]'));
-    ok("MXM line: 'Your work here: PT interest, Assessments to do, Trials today …' (#140 C), not 'aren't part of your role'", /Your work here: PT interest, Assessments to do, Trials today/.test(text("[data-role-note]")) && !/aren't part of your role/.test(text("#sections")));
+    ok("MXM line: 'Your work here: Assessments, PT interest, PT trials …' (#140 C, #161), not 'aren't part of your role'", /Your work here: Assessments, PT interest, PT trials/.test(text("[data-role-note]")) && !/aren't part of your role/.test(text("#sections")));
     ok("no bad text", !badText(), badText());
   });
   nx();

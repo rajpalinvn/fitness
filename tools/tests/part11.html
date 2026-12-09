@@ -41,9 +41,9 @@ part(function (done) {
       ok("No sale by MXM · Price too high (p64)", st("p64") === "NoSale" && A().Assess.last(person("p64")).reason === "Price too high");
       ok("all days didn't come -> trial ended -> No sale · Trial not attended (p65)", st("p65") === "NoSale" && A().Assess.last(person("p65")).reason === "Trial not attended");
       ok("Converted (p24)", st("p24") === "Converted");
-      ok("#1 Assessment, #2 Re-assessment (p51)", A().Assess.list(person("p51")).map(function (a) { return a.label; }).join() === "Assessment #1,Re-assessment #2");
+      ok("#1 Assessment, #2 Re-assessment (p51)", A().Assess.list(person("p51")).map(function (a) { return a.label; }).join() === "PT trial #1,PT trial #2");
       ok("one open round at a time", D().people.every(function (p) { return A().Assess.list(p).filter(function (a) { return A().Assess.isOpen(a); }).length <= 1; }));
-      ok("H: Re-assess due 30 days after No sale (p64)", A().Assess.work(person("p64")) === "reassess" && A().setting("reassessAfterDays") === 30);
+      ok("H: PT trial again due 30 days after No sale (p64)", A().Assess.work(person("p64")) === "reassess" && A().setting("reassessAfterDays") === 30);
       ok("H: PT ended and not renewed -> re-assess (p7 past PT)", A().Assess.work(person("p7")) === "reassess");
       ok("H: no system No sale before 2 days after the trial (p62 still Form pending, setting 2)", A().setting("noQuoteAfterTrialDays") === 2 && !(person("p62").assessClosed || {})[1]);
     });
@@ -57,7 +57,7 @@ part(function (done) {
     });
     step("H: quote defaults + no extension", function () {
       role("MXM"); A().QuoteUI.create("p63");
-      ok("link line 'For Assessment #1 …'", /For Assessment #1/.test(text("#quoteModal [data-q-for]")));
+      ok("link line 'For PT trial #1 …'", /For PT trial #1/.test(text("#quoteModal [data-q-for]")));
       ok("package default = form suggestion (PT 24 Sessions)", q("#qPkg").value === "pk10");
       ok("trainer default = trial trainer (Sanjay)", q("#qTrainer").value === "u13");
       ok("valid 7 days, no extension action", A().setting("ptQuoteValidDays") === 7 && !/Extend/i.test(text("#quoteModal")));
@@ -129,7 +129,7 @@ part(function (done) {
     step("E: Book PT trial", function () {
       role("MXM"); openP("p69", "timeline");
       click(q('#profileDrawer [data-assess-act="ptTrial"]'));
-      ok("work mode opens with interest line + 'This starts Assessment #1'", !!q("#ptTrialMode") && /PT interest from Tarun/.test(text("#ptTrialMode")) && /This starts Assessment #1/.test(text("#ptTrialMode")));
+      ok("work mode opens with interest line + 'This starts PT trial #1'", !!q("#ptTrialMode") && /PT interest from Tarun/.test(text("#ptTrialMode")) && /This starts PT trial #1/.test(text("#ptTrialMode")));
       click(q('#ptTrialMode [data-chip="pkg"][data-v="pk20"]')); click(q('#ptTrialMode [data-chip="tr"][data-v="u13"]'));
       var wd = 4; while ([0, 6].indexOf(new Date(iso(wd) + "T00:00").getDay()) > -1) wd++; setVal("#btStart", iso(wd));
       var first = q("#ptTrialMode [data-slot]");
@@ -196,7 +196,7 @@ part(function (done) {
       ok("login lists trainers", qa("[data-login]").length === 3);
       click(q('[data-login="u13"]'));
       ok("Today: Sanjay's trials + sessions only", /Meghna Pillai/.test(text(".mapp-body")) && !/Varun Sethi|Tanvi Kulkarni/.test(text(".mapp-body")));
-      ok("bottom tabs", Array.prototype.map.call(qa(".mapp-tab"), function (b) { return b.innerText.trim(); }).join() === "Today,My clients,Availability,My trials");
+      ok("bottom tabs", Array.prototype.map.call(qa(".mapp-tab"), function (b) { return b.innerText.trim(); }).join() === "Today,My clients,Availability,My trials,Assessments");
       var s = D().ptSessions.filter(function (x) { return x.id === "ps10"; })[0];
       if (s.date !== A().todayIso()) { s.date = A().todayIso(); A().TrainerApp.render(); }
       var inp = q('[data-pin-for="ps10"]');

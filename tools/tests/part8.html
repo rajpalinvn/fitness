@@ -235,7 +235,7 @@ part(function (done) {
       var a = A().Assess.list(person("p2"));
       ok("quote-only round with a cancelled quote stays open", a.length === 1 && A().Assess.isOpen(a[0]) && a[0].status === "QuoteCancelled");
       ok("Nandini: one round, trial + quote = Converted", A().Assess.list(person("p50")).length === 1 && A().Assess.list(person("p50"))[0].status === "Converted");
-      ok("Suresh: #1 No sale (System) -> #2 Converted", A().Assess.list(person("p51")).map(function (x) { return x.status; }).join() === "NoSale,Converted" && tl("p51", /Assessment #1 · No sale/));
+      ok("Suresh: #1 No sale (System) -> #2 Converted", A().Assess.list(person("p51")).map(function (x) { return x.status; }).join() === "NoSale,Converted" && tl("p51", /PT trial #1 · No sale/));
       ok("cross-branch Ask to own seed moved Yuvraj to Sec 31", person("p52").branchId === "b1" && person("p52").ownerUserId === "u6");
     });
     step("H: short role everywhere", function () {

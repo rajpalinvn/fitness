@@ -4,24 +4,30 @@
 (function () {
   var D = window.DUMMY, esc = App.esc, PT = App.PT;
   var $ = function (id) { return document.getElementById(id); };
-  var CARDS = [["never", "Never assessed", "no PT trial yet"], ["running", "Trial running", "assessment on"], ["quote", "Quote sent", "waiting for the sale"],
+  // #162 Release 2: only people with PT involvement. "Never had PT" clients are on Assessments and Clients › No PT, not here.
+  var CARDS = [["running", "Trial running", "PT trial on"], ["trialdone", "Trial done", "no PT bought yet"], ["quote", "Quote sent", "waiting for the sale"],
     ["starting", "Starting soon", "bought, not started"], ["active", "PT active", "running PT"], ["renew", "Low sessions / renewal due", "≤ 2 left or ≤ 15 days"],
-    ["hold", "On hold", "membership expired"], ["reassess", "Re-assess due", "last assessment long ago"]];
+    ["hold", "On hold", "membership expired"], ["ended", "PT ended", "last 60 days · renewal chance"]];
   var S = { card: "", q: "", trainer: "", low: false, branch: App.state.branchId, mode: "loading" };
   function can() { var v = App.can("ptclients.view"); return !!v && v !== "None"; }
   function used(p) { return Math.min(App.ptUnlockedOf(p), PT.used(p)); }
   function left(p) { return p.pt ? p.pt.sessions - used(p) : 0; }
   // One PT status per client (#152).
   function ptState(p) {
-    var w = App.Assess.work(p); if (!w) return "";
-    if (w !== "pt") return w;
+    var w = App.Assess.work(p);
+    if (w === "running" || w === "quote") return w;
+    if (w !== "pt") {
+      var lastEnd = (p.pastPts || []).concat(p.pt ? [p.pt] : []).map(function (x) { return x.end; }).sort().pop();
+      if (lastEnd && App.daysFromToday(lastEnd) < 0 && App.daysFromToday(lastEnd) >= -60) return "ended";
+      return App.Assess.last(p) ? "trialdone" : "";
+    }
     if (new Date(p.pt.start) > new Date()) return "starting";
     if (App.ptOnHold(p)) return "hold";
     var st = App.packageStatus(p.pt);
     if ((st && st.key === "renewal") || left(p) <= 2) return "renew";
     return "active";
   }
-  function scope() { return S.mode === "empty" ? [] : App.visibleClients(S.branch).filter(function (p) { return ptState(p); }); }
+  function scope() { return S.mode === "empty" ? [] : App.visibleClients(S.branch).filter(function (p) { return ptState(p) && App.scopeAllows("ptclients.view", p, { strictOwn: true }); }); }   // #162 SE Own = own clients
   function list() {
     var q = S.q.trim().toLowerCase();
     return scope().filter(function (p) {
@@ -37,9 +43,12 @@
   function row(p) {
     var t = p.pt, st = ptState(p), a = App.Assess.last(p), n = t && nextOf(p), acts = [];
     var mxm = App.can("pt.quote") !== "None";
-    if (mxm && (st === "never" || st === "reassess")) acts.push('<button class="btn btn-sm btn-primary" data-act="trial" data-id="' + p.id + '">Book PT trial</button>');
-    if (mxm && (st === "running" || st === "never" || st === "reassess") && App.Quote.canCreate && App.Quote.canCreate(p)) acts.push('<button class="btn btn-sm" data-act="quote" data-id="' + p.id + '">Create quote</button>');
-    if (t && st !== "hold") acts.push('<button class="btn btn-sm" data-act="ask" data-id="' + p.id + '">Ask a session</button>');
+    var se = !mxm;   // #162: SE sees only sell / renew actions; trial, quote and change trainer stay MXM / CM
+    if (se && st === "quote" && App.can("sales.sellFromQuote") === true) acts.push('<button class="btn btn-sm btn-primary" data-act="bill" data-id="' + p.id + '">Bill quote</button>');
+    if (se && (st === "renew" || st === "ended") && App.Renew.can(p)) acts.push('<button class="btn btn-sm btn-primary" data-act="renew" data-id="' + p.id + '">Renew</button>');
+    if (mxm && (st === "trialdone" || st === "ended") && App.Trial.canBookPT(p)) acts.push('<button class="btn btn-sm btn-primary" data-act="trial" data-id="' + p.id + '">Book PT trial</button>');
+    if (mxm && (st === "running" || st === "trialdone" || st === "ended") && App.Quote.canCreate && App.Quote.canCreate(p)) acts.push('<button class="btn btn-sm" data-act="quote" data-id="' + p.id + '">Create quote</button>');
+    if (t && st !== "hold" && mxm) acts.push('<button class="btn btn-sm" data-act="ask" data-id="' + p.id + '">Ask a session</button>');
     if (t && mxm) acts.push('<button class="btn btn-sm btn-ghost" data-act="trainer" data-id="' + p.id + '">Change trainer</button>');
     var c = cardOf(st);
     return '<tr data-id="' + p.id + '"><td><span class="cell-title">' + esc(p.name) + '</span><div class="cell-sub">' + esc(p.cc + " " + p.mobile) + " · " + esc(p.clientNo) + "</div></td>" +
@@ -48,7 +57,7 @@
       "<td>" + (t ? '<div class="wbar"><span class="wbar-fill" style="width:' + Math.round(used(p) / t.sessions * 100) + '%"></span></div><span class="cell-sub">' + used(p) + " used · " + App.ptUnlockedOf(p) + " unlocked · " + left(p) + " left</span>" : '<span class="muted">—</span>') + "</td>" +
       "<td>" + (t ? esc(App.fmtDate(t.end)) + '<div class="cell-sub">' + (App.daysFromToday(t.end) >= 0 ? App.daysFromToday(t.end) + " days left" : "Ended") + "</div>" : '<span class="muted">—</span>') + "</td>" +
       "<td>" + (n ? esc(App.fmtIsoDate(n.date)) + " " + esc(PT.timeText(n.time)) + '<div class="cell-sub">' + esc(n.status) + "</div>" : '<span class="muted">Not set yet</span>') + "</td>" +
-      "<td>" + (a ? App.Assess.badge(a.status, a) + '<div class="cell-sub">' + esc(a.label) + "</div>" : '<span class="muted">Not assessed</span>') + "</td>" +
+      "<td>" + (a ? App.Assess.badge(a.status, a) + '<div class="cell-sub">' + esc(a.label) + "</div>" : '<span class="muted">No PT trial yet</span>') + "</td>" +
       '<td><div class="row-actions">' + acts.slice(0, 3).join("") + "</div></td></tr>";
   }
   function render() {
@@ -61,12 +70,12 @@
     $("ptCards").innerHTML = CARDS.map(function (c) {
       var n = sc.filter(function (p) { return ptState(p) === c[0]; }).length, sel = S.card === c[0];
       return '<button class="pipe-card' + (sel ? " selected" : "") + '" data-card="' + c[0] + '" aria-pressed="' + sel + '"><span class="count">' + n + '</span><span class="label">' + c[1] + ' <span class="cell-sub">· ' + c[2] + "</span></span>" + (sel ? '<span class="pipe-on">' + App.icon("check", "ico-xs") + "Filter on · click to clear</span>" : "") + "</button>"; }).join("");
-    $("ptCount").textContent = l.length + (l.length === 1 ? " client" : " clients") + " · active clients only";
+    $("ptCount").textContent = l.length + (l.length === 1 ? " client" : " clients") + " · PT trial, quote, PT or PT ended in the last 60 days";
     var t = [];
     if (S.card) t.push(["card", cardOf(S.card)[1]]); if (S.trainer) t.push(["trainer", "Trainer: " + App.userName(S.trainer)]); if (S.low) t.push(["low", "Low sessions"]); if (S.q) t.push(["q", 'Search: "' + S.q + '"']);
     $("pFilters").innerHTML = "<span>Showing <strong>" + l.length + "</strong> of " + sc.length + "</span>" + (t.length ? '<span class="muted"> · filters:</span>' + t.map(function (x) { return '<button class="filter-tag" data-clear="' + x[0] + '">' + esc(x[1]) + App.icon("x", "ico-sm") + "</button>"; }).join("") + '<button class="link-btn" id="pClear">Clear all</button>' : "");
     tb.innerHTML = l.map(row).join("");
-    if (!l.length) box.innerHTML = !sc.length ? '<div class="state"><h3>No PT work here</h3><p>Active clients show here for PT trials, quotes and running PT.</p></div>' : '<div class="state"><h3>No clients match these filters</h3><button class="btn" id="pClear2">Clear filters</button></div>';
+    if (!l.length) box.innerHTML = !sc.length ? '<div class="state"><h3>No PT work here</h3><p>Clients show here once they have a PT trial, a quote or PT. Never had PT: see Assessments or Clients › No PT.</p></div>' : '<div class="state"><h3>No clients match these filters</h3><button class="btn" id="pClear2">Clear filters</button></div>';
   }
   function sync() {
     $("pSearch").value = S.q; $("pTrainer").value = S.trainer; $("pStatus").value = S.card; $("pLow").checked = S.low; App.syncAllSelects(document.querySelector(".main"));
@@ -95,7 +104,7 @@
   $("ptRows").addEventListener("click", function (e) {
     var b = e.target.closest("[data-act]");
     if (b) { var id = b.dataset.id, a = b.dataset.act;
-      if (a === "trial") App.PTUI.bookTrial(id); if (a === "quote") App.QuoteUI.create(id); if (a === "ask") App.PTUI.backup(id); if (a === "trainer") changeTrainer(id); return; }
+      if (a === "trial") App.PTUI.bookTrial(id); if (a === "quote") App.QuoteUI.create(id); if (a === "ask") App.PTUI.backup(id); if (a === "trainer") changeTrainer(id); if (a === "bill") App.QuoteUI.bill(id); if (a === "renew") App.Renew.open(id); return; }
     var tr = e.target.closest("tr[data-id]"); if (tr) App.openProfile(tr.dataset.id, { tab: "membership" });
   });
   $("ptCards").addEventListener("click", function (e) { var c = e.target.closest("[data-card]"); if (!c) return; S.card = S.card === c.dataset.card ? "" : c.dataset.card; sync(); render(); });

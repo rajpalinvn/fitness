@@ -6,6 +6,7 @@
 (function () {
   var D = window.DUMMY, L = D.lists, esc = App.esc, icon = App.icon;
   var S = { id: null, list: [], tab: "timeline", filter: "all", role: "", mode: "note", editing: false, state: "normal" };
+  App.profileId = function () { return S.id; };   // #161: Release 2 actions (release2.js) act on the open profile
   var drawer, form = null;
 
   function P() { return App.byId(D.people, S.id); }
@@ -224,7 +225,7 @@
         qa("email", "mail", "Email", !p.email, "No email yet") +
         qa("follow", "plus", "Follow-up", !!App.Followup.blockReason(p), App.Followup.blockReason(p)) +
       "</div>" + (App.PHONE_ACTIONS ? "" : '<p class="hint pd-phone-note" data-phone-note>' + esc(App.PHONE_NOTE) + "</p>") +
-      (noOwner(p) ? noOwnerBox(p) : nextStep(p)) + transferBox(p) + App.QuoteUI.box(p) +
+      (noOwner(p) ? noOwnerBox(p) : nextStep(p)) + transferBox(p) + App.QuoteUI.box(p) + (App.R2 ? App.R2.profileCards(p) : "") +
       '<dl class="kv pd-kv">' +
         "<dt>Owner</dt><dd>" + ownerRow(p, owner) + "</dd>" +
         "<dt>Source</dt><dd>" + esc(p.source) + (p.synced ? " · synced from Meta" : "") + "</dd>" +
@@ -607,7 +608,7 @@
     names.forEach(function (n) { if (t.indexOf(n + " ") === 0) t = t.slice(n.length + 1); });
     if (u) t = t.replace(new RegExp(" by (" + u.name + "|" + App.firstName(u) + ")(?= ·|$)"), "");
     var br = /^\(([^)]*)\) /.exec(t); if (br) t = t.slice(br[0].length) + " · from " + br[1];
-    t = t.replace(/^(Assessment #\d+) · (Converted|No sale)/, "closed $1 · $2").replace(/^Payment (₹[\d,.]+) received/, "received $1");   // "Priya (Sec 31) added …" -> "added … · from Sec 31"
+    t = t.replace(/^(PT trial #\d+) · (Converted|No sale)/, "closed $1 · $2").replace(/^Payment (₹[\d,.]+) received/, "received $1");   // "Priya (Sec 31) added …" -> "added … · from Sec 31"
     var c = (e.kind === "note" || e.kind === "whatsapp") && /^(noted|wrote|sent|messaged)\b/i.test(t) ? t.indexOf(": ") : -1;   // "noted: x" -> x below
     var i = c >= 0 ? c : t.indexOf(" · "), act = i < 0 ? t : t.slice(0, i), rest = i < 0 ? "" : t.slice(i + (c >= 0 ? 2 : 3));
     if (VERBISH.test(act)) join = " " + esc(act.charAt(0).toLowerCase() + act.slice(1)); else join = '<span class="tl-sep"> · </span>' + esc(act);
@@ -694,9 +695,9 @@
     "No answer": "badge-warning", "Couldn't call": "badge-warning", "Not interested": "badge-danger" };
   function ordinal(n) { var s = ["th", "st", "nd", "rd"], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); }
 
-  // A trial's tag in NEXT STEP (#136 E): a PT trial names its assessment ("Assessment #1"); a membership trial its approval.
+  // A trial's tag in NEXT STEP (#136 E): a PT trial names its assessment ("PT trial #1"); a membership trial its approval.
   function trialTag(p, t) {
-    if (t.type === "PT") { var a = App.Assess.list(p).filter(function (x) { return x.trial === t; })[0]; return a ? a.label : "PT assessment"; }
+    if (t.type === "PT") { var a = App.Assess.list(p).filter(function (x) { return x.trial === t; })[0]; return a ? a.label : "PT trial"; }
     return t.approval === "Not needed" ? "" : t.approval === "Approved" ? "Approved" : t.approval === "Rejected" ? "Rejected" : t.approval === "No approver available" ? "No approver available" : "Approval pending";
   }
 
@@ -743,7 +744,8 @@
     var list = tasksOf(p).sort(function (a, b) { return (a.status === "Open" ? 0 : 1) - (b.status === "Open" ? 0 : 1) || new Date(App.dueIso(a)) - new Date(App.dueIso(b)); });
     var html = '<div class="panel-head"><span class="muted">Staff work linked to ' + esc(p.name.split(" ")[0]) + "</span>" +
       '<button class="btn btn-sm" data-pd="task">' + icon("plus") + "Task</button></div>";
-    if (!list.length) return html + '<div class="state">No tasks yet.</div>';
+    html += App.Onboarding ? App.Onboarding.taskRow(p) : "";   // #162: one Onboarding row, expand for the sub-tasks
+    if (!list.length) return html + (App.Onboarding && App.Onboarding.has(p) ? "" : '<div class="state">No tasks yet.</div>');
     var pri = { Critical: "badge-danger", High: "badge-warning", Medium: "badge-info", Low: "" };
     return html + list.map(function (t) {
       var s = taskStatus(t);

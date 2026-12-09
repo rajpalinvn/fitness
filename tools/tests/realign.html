@@ -32,20 +32,20 @@ part(function (done) {
       ok("clients.view MXM = Branch", A().can("clients.view") === "Branch" && vis.length > 0 && vis.every(function (p) { return p.branchId === "b3"; }), vis.map(function (p) { return p.id; }).join());
       ok("#152 PT work cards moved to PT clients (MXM can view it)", !q("#ptWork") && A().can("ptclients.view") === "Branch");
       role("Sales Executive");
-      ok("SE: no PT clients page", A().can("ptclients.view") === "None" || !A().can("ptclients.view"));
+      ok("SE: PT clients = Own (#162, renews PT for own clients)", A().can("ptclients.view") === "Own");
     });
     step("Part 1: assessments + work state", function () {
       role("CEO");
       var a7 = A().Assess.list(person("p7"));
-      ok("Vivaan: Assessment #1, No sale, 95 days ago -> Re-assess due", a7.length === 1 && a7[0].label === "Assessment #1" && a7[0].status === "NoSale" && A().Assess.work(person("p7")) === "reassess");
+      ok("Vivaan: PT trial #1, No sale, 95 days ago -> PT trial again due", a7.length === 1 && a7[0].label === "PT trial #1" && a7[0].status === "NoSale" && A().Assess.work(person("p7")) === "reassess");
       ok("Rohit: open client quote -> Quote sent", A().Assess.work(person("p12")) === "quote");
       ok("Kabir: running PT -> PT active", A().Assess.work(person("p18")) === "pt");
       ok("Harsh: never assessed", A().Assess.work(person("p13")) === "never");
     });
     step("Part 1: MXM starts a PT quote on a client; active client = PT trial only", function () {
       role("MXM");
-      openP("p24", "timeline");   // Zoya (Golf Course): active client, Assessment #1 Converted, PT running -> no quote action (#136)
-      ok("Zoya: Assessment #1 Converted, PT running -> no Create quote", /Assessment #1/.test(text("#profileDrawer [data-assess-card]")) && /Converted/.test(text("#profileDrawer [data-assess-head]")) && !q('#profileDrawer [data-pd="quoteNew"]'));
+      openP("p24", "timeline");   // Zoya (Golf Course): active client, PT trial #1 Converted, PT running -> no quote action (#136)
+      ok("Zoya: PT trial #1 Converted, PT running -> no Create quote", /PT trial #1/.test(text("#profileDrawer [data-assess-card]")) && /Converted/.test(text("#profileDrawer [data-assess-head]")) && !q('#profileDrawer [data-pd="quoteNew"]'));
       A().closeAll(); role("CEO");
       openP("p13", "timeline");   // Harsh (Sec 65): active client, never assessed
       ok("Create PT quote on an active client", !!q('#profileDrawer [data-pd="quoteNew"]'));
@@ -53,8 +53,8 @@ part(function (done) {
       ok("client quote offers PT and Premium PT packages (#136 B)", Array.prototype.slice.call(q("#qPkg").options, 1).every(function (o) { var k = A().byId(D().packages, o.value); return k.category === "PT" || k.type === "Premium PT"; }) &&
         Array.prototype.some.call(q("#qPkg").options, function (o) { var k = A().byId(D().packages, o.value); return k && k.type === "Premium PT"; }) && q("#qPkg").options.length > 2);
       A().closeAll();
-      ok("Book trial on an active client = PT only", A().Trial.canBook(person("p24")).show && A().Trial.canBook(person("p24")).ptOnly && A().Trial.packagesFor(person("p24")).every(function (x) { return x.category === "PT"; }));
-      role("CEO"); openP("p7", "timeline"); ok("assessment line + status in the PT quote box", /Assessment #1/.test(text("#profileDrawer [data-quote-box]")) && /Trial running|No sale|Quote sent|Converted/.test(text("#profileDrawer [data-quote-box]")));
+      ok("Book trial on an active client = PT only (#160: none while PT runs, p24)", A().Trial.canBook(person("p13")).show && A().Trial.canBook(person("p13")).ptOnly && !A().Trial.canBook(person("p24")).show && A().Trial.packagesFor(person("p13")).every(function (x) { return x.category === "PT"; }));
+      role("CEO"); openP("p7", "timeline"); ok("assessment line + status in the PT quote box", /PT trial #1/.test(text("#profileDrawer [data-quote-box]")) && /Trial running|No sale|Quote sent|Converted/.test(text("#profileDrawer [data-quote-box]")));
       A().closeAll(); A().closeAll(); role("CEO");
       ok("no bad text", !badText(), badText());
     });

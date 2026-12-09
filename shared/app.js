@@ -355,11 +355,12 @@
   };
   // Who may book: trials.book scope + the person's state (#94). Returns { show, disabled, why }.
   // PT trials only by pt.quote users (#112); membership trials by trials.book.
-  Trial.canBookPT = function (p) { return !!p && App.scopeAllows("pt.quote", p, { strictOwn: true }); };
+  // #160: never for a person with a running PT (the button does not show).
+  Trial.canBookPT = function (p) { return !!p && App.scopeAllows("pt.quote", p, { strictOwn: true }) && !(App.hasRunningPt && App.hasRunningPt(p)); };
   Trial.canBook = function (p) {
     if (!p || !(App.scopeAllows("trials.book", p) || Trial.canBookPT(p))) return { show: false };
     // #129: clients don't book trials; only leads and Ex-clients (who book like a lead).
-    // #130: active clients (Active / Renewal due) book a PT trial only (an assessment, pt.quote users); Ex-clients book like a lead; Expired: none.
+    // #130: active clients (Active / Renewal due) book a PT trial only (pt.quote users); Ex-clients book like a lead; Expired: none.
     if (p.kind === "Client") {
       var cst = App.clientStatus(p); if (!cst) return { show: false };
       if (cst.key === "ex") return { show: true, disabled: false };
@@ -858,14 +859,14 @@
     if (p && p.pt) out.push({ what: "PT", line: p.pt, st: App.packageStatus(p.pt) });
     return out.filter(function (x) { return x.st; });
   };
-  // ---------- PT assessment (#130, changed by #136): ONE word for the whole MXM PT-selling round ----------
+  // ---------- PT trial (#130, changed by #136): ONE word for the whole MXM PT-selling round ----------
   // An Assessment (#1, #2 …) starts with a PT trial OR with a quote made without a trial; it ends Converted (quote billed) or
   // No sale (trial ended without a quote, or the quote expired / was cancelled). No "Start assessment" button.
   // Rounds are derived from PT trials + quotes in time order: a PT trial or a quote starts a new round when there is no
   // open round; a quote made during an open round (trial running) belongs to it.
   App.Assess = {
     // #140 A: Trial booked -> Trial running (Day X of N) -> Form pending -> Assessed -> Quote sent -> Converted / No sale.
-    STATUS: { TrialBooked: ["badge-info", "Trial booked"], TrialRunning: ["badge-info", "Trial running"], FormPending: ["badge-warning", "Form pending"], Assessed: ["badge-info", "Assessed"], QuoteSent: ["badge-warning", "Quote sent"], QuoteCancelled: ["badge-warning", "Quote cancelled"], Converted: ["badge-success", "Converted"], NoSale: ["", "No sale"] },
+    STATUS: { TrialBooked: ["badge-info", "Trial booked"], TrialRunning: ["badge-info", "Trial running"], FormPending: ["badge-warning", "Form pending"], Assessed: ["badge-info", "Form done"], QuoteSent: ["badge-warning", "Quote sent"], QuoteCancelled: ["badge-warning", "Quote cancelled"], Converted: ["badge-success", "Converted"], NoSale: ["", "No sale"] },
     list: function (p) {
       var items = App.Trial.list(p).filter(function (t) { return t.type === "PT"; }).map(function (t) { return { k: "t", at: new Date(t.from).getTime(), x: t }; })
         .concat(App.Quote.list(p.id).map(function (q) { return { k: "q", at: new Date(q.createdAt).getTime(), x: q }; }))
@@ -907,12 +908,12 @@
           : !q ? "trial over, no quote after " + Number(App.setting("noQuoteAfterTrialDays") || 2) + " days" : expired ? "quote expired" : "quote cancelled";
         var qEnd = q ? (q.expiredAt || (q.validTill + "T23:59:00")) : null, tEnd = r.trial ? r.trial.to : null;
         var endAt = st === "Converted" ? used.usedAt || used.createdAt : st === "NoSale" ? (man ? man.at : qEnd && tEnd ? (new Date(qEnd) > new Date(tEnd) && expired ? qEnd : tEnd) : qEnd || tEnd) : null;
-        return { n: r.n, label: (r.n === 1 ? "Assessment #1" : "Re-assessment #" + r.n), kind: r.n === 1 ? "Assessment" : "Re-assessment", noSale: man || null, trial: r.trial, quote: used || q, quotes: r.quotes, status: st, reason: reason, endAt: endAt,
+        return { n: r.n, label: (r.n === 1 ? "PT trial #1" : "PT trial #" + r.n), kind: "PT trial", noSale: man || null, trial: r.trial, quote: used || q, quotes: r.quotes, status: st, reason: reason, endAt: endAt,
           startAt: r.trial ? r.trial.from : r.quotes[0].createdAt };
       });
     },
     // The number the NEXT round gets (Book PT trial / quote with no open round), or the open round's number.
-    labelOf: function (n) { return n === 1 ? "Assessment #1" : "Re-assessment #" + n; },   // #140 A
+    labelOf: function (n) { return n === 1 ? "PT trial #1" : "PT trial #" + n; },   // #140 A
     nextNo: function (p) { var l = App.Assess.list(p), last = l[l.length - 1]; return !last ? 1 : App.Assess.isOpen(last) ? last.n : last.n + 1; },
     isOpen: function (a) { return !!a && ["TrialBooked", "TrialRunning", "FormPending", "Assessed", "QuoteSent", "QuoteCancelled"].indexOf(a.status) > -1; },
     open: function (p) { var l = App.Assess.list(p), last = l[l.length - 1]; return App.Assess.isOpen(last) ? last : null; },
@@ -931,8 +932,8 @@
       if (!last) return "never";
       return last.status === "NoSale" && last.endAt && -App.daysFromToday(last.endAt) >= App.setting("reassessAfterDays") ? "reassess" : "";
     },
-    CARDS: [["never", "Never assessed", "no PT trial yet"], ["running", "Trial running", "assessment today / on"], ["quote", "Quote sent", "waiting for the sale"],
-      ["reassess", "Re-assess due", "last assessment long ago"], ["pt", "PT active", "running PT"]]
+    CARDS: [["never", "No PT trial yet", "no PT trial yet"], ["running", "Trial running", "PT trial today / on"], ["quote", "Quote sent", "waiting for the sale"],
+      ["reassess", "PT trial again due", "last PT trial long ago"], ["pt", "PT active", "running PT"]]
   };
   App.renewalsDue = function (p) { return App.packageStatuses(p).filter(function (x) { return x.st.key === "renewal" && !(x.what === "Membership" && p.nextMembership); }); };
   // ---------- Renew / buy next membership in advance (#129) ----------
@@ -1364,7 +1365,7 @@
   Quote.expireRun();
   // MOCKUP: page-load job (the real app: nightly, after the quote expiry). An assessment closes as No sale when its PT trial
   // ended without a quote, or its quote expired / was cancelled (#136). Logged once per round (p.assessClosed), at the time it closed,
-  // by the system: event AssessmentClosed + timeline "Assessment #1 · No sale · <reason>".
+  // by the system: event AssessmentClosed + timeline "PT trial #1 · No sale · <reason>".
   App.Assess.noSaleRun = function () {
     var n = 0;
     DUMMY.people.forEach(function (p) {
@@ -1419,7 +1420,7 @@
     var m = DUMMY.users.filter(function (u) { return u.active !== false && u.roleKey === "MXM" && u.branchIds.indexOf(branchId) > -1; });
     return m.length ? m : DUMMY.users.filter(function (u) { return u.active !== false && u.roleKey === "CLUB_MANAGER" && u.branchIds.indexOf(branchId) > -1; });
   };
-  PT.canInterest = function (p) { return !!p && App.Quote.canRequest(p) && !PT.openInterest(p.id) && !App.Assess.open(p); };
+  PT.canInterest = function (p) { return !!p && App.Quote.canRequest(p) && !PT.openInterest(p.id) && !App.Assess.open(p) && !(App.Assessment && p.kind === "Client" && App.Assessment.open(p)); };
   PT.closeInterest = function (pid, text) { var i = PT.openInterest(pid); if (i) { i.status = "Done"; i.doneAt = new Date().toISOString(); i.doneText = text; } };
   // ---------- D. availability ----------
   PT.avail = function (uid) { var a = DUMMY.availability[uid]; if (!a) a = DUMMY.availability[uid] = { week: { Mon: [], Tue: [], Wed: [], Thu: [], Fri: [], Sat: [], Sun: [] }, leave: [] }; return a; };
@@ -1517,7 +1518,7 @@
   PT.noSale = function (p, n, reason, remark, by) {
     p.assessNoSale = p.assessNoSale || {}; p.assessNoSale[n] = { reason: reason, remark: remark, byUserId: by, at: new Date().toISOString() };
     p.assessClosed = p.assessClosed || {}; p.assessClosed[n] = p.assessNoSale[n].at;
-    App.Event.log(p.id, { type: "AssessmentClosed", from: "Open", to: "NoSale", reason: reason, remark: remark, text: (n === 1 ? "Assessment #1" : "Re-assessment #" + n) + " · No sale · " + reason + (remark ? " · " + remark : "") });
+    App.Event.log(p.id, { type: "AssessmentClosed", from: "Open", to: "NoSale", reason: reason, remark: remark, text: (n === 1 ? "PT trial #1" : "PT trial #" + n) + " · No sale · " + reason + (remark ? " · " + remark : "") });
   };
   // ---------- K. sessions ----------
   PT.STATUS = { Requested: ["badge-info", "Requested"], Booked: ["badge-success", "Booked"], Done: ["badge-success", "Done"], "No-show": ["badge-danger", "No-show"], "Late cancel": ["badge-danger", "Late cancel"],

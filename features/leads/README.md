@@ -160,4 +160,4 @@ Sections **Leads** (recent when empty) and **Clients** (name, mobile, client no,
 
 ## Part 7 (#136)
 - Exact-search card "Ask to own" creates a request that needs approval; while it is pending the card shows "Asked · waiting for approval" and the lead does not move. Approvers: `leads.assign` of the requester's branch (self-approval allowed), via Today "Ownership requests".
-- Create PT quote modal: top line "For Assessment #N · trial with <trainer>, <date>" / "Starts Assessment #N · no trial"; package chips All / PT / Premium PT (PT disabled for leads); options "name · sessions · days · price"; no "Book a PT trial next" toggle.
+- Create PT quote modal: top line "For PT trial #N · trial with <trainer>, <date>" / "Starts PT trial #N · no trial"; package chips All / PT / Premium PT (PT disabled for leads); options "name · sessions · days · price"; no "Book a PT trial next" toggle.

@@ -7,7 +7,11 @@
   var CARDS = [["attention", "Needs attention", "pending items"], ["active", "Active", "membership > 15 days left"], ["renewal", "Renewal due", "membership ≤ 15 days"],
     ["expired", "Expired", "membership ended"], ["ex", "Ex-client", "membership ended long ago"]];
   // #151: one Pending filter: Key fob · Payment due · Pending issue (free item not yet given) · FF ID.
-  var PENDING_TYPES = [["goFob", "Key fob pending"], ["pay", "Payment due"], ["issue", "Pending issue"], ["addFf", "FF ID pending"]];
+  var PENDING_TYPES = [["goFob", "Key fob pending"], ["pay", "Payment due"], ["issue", "Pending issue"], ["addFf", "FF ID pending"], ["onboard", "Onboarding pending"]];
+  // #162: pending items + "Onboarding pending" (checklist not complete) = Needs attention on this page.
+  function pend(p) { var l = App.profilePending(p).slice(); if (App.Onboarding && App.Onboarding.pending(p)) l.push({ k: "onboard", t: "Onboarding pending" }); return l; }
+  // #162: "No PT" = never had a PT trial, a quote or PT (they are found here and on Assessments, not on PT clients).
+  function noPt(p) { return !p.pt && !(p.pastPts || []).length && !p.nextPt && !(App.Assess && App.Assess.last(p)) && !D.ptQuotes.some(function (q) { return q.personId === p.id; }); }
   var S = { card: "", search: "", rep: "", owner: "", branch: App.state.branchId, pending: "", from: "", to: "", pt: false, bal: false, ptw: "", mode: "loading" };
   if (/[?&]view=attention\b/.test(location.search)) S.card = "attention";
   if (/[?&]view=renewal\b/.test(location.search)) S.card = "renewal";   // Today "Renewals due" View all (#129)
@@ -50,14 +54,15 @@
       if (S.rep && p.membership.salesRepUserId !== S.rep) return false;
       if (S.owner && p.ownerUserId !== S.owner) return false;
       if (S.bal && !balances(p).length) return false;
-      if (S.pending && !App.profilePending(p).some(function (i) { return i.k === S.pending; })) return false;
+      if (S.nopt && !noPt(p)) return false;
+      if (S.pending && !pend(p).some(function (i) { return i.k === S.pending; })) return false;
       if (S.from && new Date(p.joinedAt) < new Date(S.from + "T00:00")) return false;
       if (S.to && new Date(p.joinedAt) > new Date(S.to + "T23:59:59")) return false;
       return true;
     });
   }
   function inCard(p, k) {
-    if (k === "attention") return App.clientNeedsAttention(p);
+    if (k === "attention") return pend(p).length > 0;
     return status(p).key === k;
   }
   function applyCard(list) {
@@ -86,7 +91,7 @@
   }
   function syncControls() {
     $("fSearch").value = S.search; $("mRep").value = S.rep; $("fOwner").value = S.owner;
-    $("fPending").value = S.pending; $("fFrom").value = S.from; $("fTo").value = S.to;
+    $("fPending").value = S.pending; $("mNoPt").checked = !!S.nopt; $("fFrom").value = S.from; $("fTo").value = S.to;
     [$("fFrom"), $("fTo")].forEach(function (i) { if (i._syncDate) i._syncDate(); });
     App.syncAllSelects(document.querySelector(".main"));
   }
@@ -99,10 +104,10 @@
     $("attnRow").innerHTML = card(CARDS[0]) + '<div class="reason-chips" id="reasonChips"></div>';
     $("pipeline").innerHTML = CARDS.slice(1).map(card).join("");
     // #151: "Needs attention" reasons as quick filters, so one reason does not hide the others.
-    var att = list.filter(function (p) { return App.clientNeedsAttention(p); });
+    var att = list.filter(function (p) { return pend(p).length > 0; });
     var rc = $("reasonChips");
     rc.innerHTML = '<span class="muted">Needs attention because:</span>' + PENDING_TYPES.map(function (x) {
-      var n = att.filter(function (p) { return App.profilePending(p).some(function (i) { return i.k === x[0]; }); }).length, on = S.pending === x[0];
+      var n = att.filter(function (p) { return pend(p).some(function (i) { return i.k === x[0]; }); }).length, on = S.pending === x[0];
       return '<button class="chip' + (on ? " selected" : "") + '" data-reason="' + x[0] + '" aria-pressed="' + on + '">' + esc(x[1]) + ' <span class="chip-n">' + n + "</span></button>"; }).join("");
   }
   // #152: the PT work cards moved to the PT clients page.
@@ -117,6 +122,7 @@
     if (S.from) t.push(["from", "Joined from " + App.fmtIsoDate(S.from)]);
     if (S.to) t.push(["to", "Joined to " + App.fmtIsoDate(S.to)]);
     if (S.bal) t.push(["bal", "Balance due"]);
+    if (S.nopt) t.push(["nopt", "No PT"]);
     // #151: one line "Showing X of Y clients · filters: …" + Clear all.
     $("activeFilters").innerHTML = '<span data-showing>Showing <strong>' + shown + "</strong> of " + total + " clients</span>" + (t.length ? '<span class="muted"> · filters:</span>' + t.map(function (x) {
       return '<button class="filter-tag" data-clear="' + x[0] + '" aria-label="Remove filter ' + esc(x[1]) + '">' + esc(x[1]) + App.icon("x", "ico-sm") + "</button>";
@@ -221,15 +227,15 @@
   });
   $("activeFilters").addEventListener("click", function (e) {
     var t = e.target.closest("[data-clear]"); if (!t) return;
-    var k = t.dataset.clear; S[k] = k === "bal" ? false : ""; syncControls(); render();
+    var k = t.dataset.clear; S[k] = k === "bal" || k === "nopt" ? false : ""; syncControls(); render();
   });
   function bind(id, key, ev) {
     $(id).addEventListener(ev || "change", function () { S[key] = this.type === "checkbox" ? this.checked : this.value; syncControls(); render(); });
   }
-  bind("fSearch", "search", "input"); bind("mRep", "rep");
+  bind("fSearch", "search", "input"); bind("mNoPt", "nopt"); bind("mRep", "rep");
   bind("fOwner", "owner"); bind("fPending", "pending"); bind("fFrom", "from"); bind("fTo", "to");
   $("btnMore").addEventListener("click", function () { $("moreFilters").classList.toggle("open"); });
-  function clearAll() { S.card = ""; S.search = ""; S.rep = ""; S.owner = ""; S.pending = ""; S.from = ""; S.to = ""; S.pt = false; S.bal = false; S.ptw = ""; syncControls(); render(); }
+  function clearAll() { S.card = ""; S.search = ""; S.rep = ""; S.owner = ""; S.pending = ""; S.from = ""; S.to = ""; S.pt = false; S.bal = false; S.nopt = false; S.ptw = ""; syncControls(); render(); }
   $("btnRetry").addEventListener("click", load);
   document.addEventListener("click", function (e) {
     if (e.target.closest("#btnClear2") || e.target.closest("#btnClear")) clearAll();

@@ -5,7 +5,13 @@
 (function () {
   var D = window.DUMMY, esc = App.esc, A = window.Admin, P = App.Perm;
   var TABS = [["permissions", "Permissions"], ["values", "Settings values"], ["notify", "Notification rules"], ["roles", "Roles"], ["trainers", "Trainer types"], ["audit", "Audit log"]];
-  var MODULES = ["Leads", "Trials", "Sales", "Clients", "Payments", "Settings", "Admin"];
+  // #161 Release 2: 8 collapsible groups (in this order). Rows keep their key, label and scope; only the grouping changes.
+  var MODULES = ["Leads", "Clients (incl. onboarding)", "Sales and billing", "PT", "Follow-ups and tasks", "Items and key fob", "Cash and reports", "Settings and admin"];
+  var GROUP_OF = { "leads.assignFollowUp": "Follow-ups and tasks", "leads.crossBranchFollowUp": "Follow-ups and tasks", "admin.followUps": "Follow-ups and tasks",
+    "pt.quote": "PT", "sales.sellPTDirect": "PT", "sales.sellFromQuote": "PT", "ptclients.view": "PT", "staff.availability": "PT",
+    "clients.issueItems": "Items and key fob", "clients.waive": "Items and key fob", "settings.stock": "Items and key fob", "settings.viewItems": "Items and key fob", "settings.viewTax": "Items and key fob" };
+  var BY_MODULE = { Leads: "Leads", Trials: "Leads", Sales: "Sales and billing", Payments: "Sales and billing", Clients: "Clients (incl. onboarding)", PT: "PT", Reports: "Cash and reports", Settings: "Settings and admin", Admin: "Settings and admin" };
+  function groupOf(d) { return GROUP_OF[d.key] || BY_MODULE[d.module] || "Settings and admin"; }
   var SCOPES = ["None", "Own", "Branch", "All"];
   var SCOPE_HINT = { None: "No access", Own: "Own leads + leads with my open follow-up", Branch: "The staff's branch (all their branches for multi-branch roles)", All: "Every branch" };
   var S = {
@@ -15,6 +21,7 @@
     collapsed: {}, search: "", saving: false, auditTab: "All", ttEditId: null, ttErr: {}
   };
 
+  function SET_DEFS() { return D.settingDefs.filter(function (d) { return !d.page; }); }   // #163: page settings (Club › Assessment) live on their page
   function can() { return App.can("settings.rolesPermissions") === true; }
   function pdef(key) { return D.permissionDefs.filter(function (d) { return d.key === key; })[0]; }
   function val(short, key) { var k = short + "|" + key; return k in S.pending ? S.pending[k] : P.get(short, key); }
@@ -55,14 +62,14 @@
       panel.innerHTML = '<div class="table-wrap"><table class="table table-admin"><tbody>' + A.stateHtml(st, "", 10) + "</tbody></table></div>";
       saveBar(); return;
     }
-    if (S.tab === "permissions") { head.innerHTML = '<button class="btn btn-ghost" data-rp="reset">' + App.icon("refresh") + "Reset all to defaults</button>"; panel.innerHTML = grid(); }
+    if (S.tab === "permissions") { head.innerHTML = '<select class="input" id="rpResetRole" aria-label="Role to reset"><option value="">Reset a role…</option>' + D.roles.filter(function (r) { return !App.isTopShort(r.short); }).map(function (r) { return '<option value="' + r.short + '">' + esc(r.name) + "</option>"; }).join("") + '</select><button class="btn btn-ghost" data-rp="resetRole">' + App.icon("refresh") + 'Reset role to default</button><button class="btn btn-ghost" data-rp="reset">' + App.icon("refresh") + "Reset all to defaults</button>"; panel.innerHTML = grid(); }
     else if (S.tab === "values") { head.innerHTML = '<button class="btn btn-ghost" data-rp="resetSet">' + App.icon("refresh") + "Reset to defaults</button>"; panel.innerHTML = values(); }
     else if (S.tab === "notify") panel.innerHTML = notifyTab();
     else if (S.tab === "roles") panel.innerHTML = rolesTab();
     else if (S.tab === "trainers") { head.innerHTML = '<button class="btn btn-primary" data-rp="ttAdd">' + App.icon("plus") + "Trainer type</button>"; panel.innerHTML = trainers(); }
     else { panel.innerHTML = audit(); }
     App.fillIcons(panel);
-    var sel = document.getElementById("auditFilter"); if (sel) App.enhanceSelect(sel);
+    var sel = document.getElementById("auditFilter"); if (sel) App.enhanceSelect(sel); var rr = document.getElementById("rpResetRole"); if (rr) App.enhanceSelect(rr);
     var sb = document.getElementById("rpSearch"); if (sb) { sb.value = S.search; }
     saveBar();
   }
@@ -78,7 +85,7 @@
       D.roles.map(function (r) { return '<th class="perm-col" title="' + esc(r.name) + '"><abbr title="' + esc(r.name) + '">' + esc(r.short) + "</abbr></th>"; }).join("") + "</tr></thead><tbody>";
     var shown = 0;
     MODULES.forEach(function (m) {
-      var rows = D.permissionDefs.filter(function (d) { return d.module === m && (!q || (d.label + " " + d.key).toLowerCase().indexOf(q) > -1); });
+      var rows = D.permissionDefs.filter(function (d) { return groupOf(d) === m && (!q || (d.label + " " + d.key).toLowerCase().indexOf(q) > -1); });
       if (!rows.length) return;
       var col = !!S.collapsed[m] && !q;
       h += '<tr class="perm-group"><td colspan="' + (D.roles.length + 1) + '"><button type="button" class="perm-toggle" data-module="' + m + '" aria-expanded="' + !col + '">' +
@@ -151,8 +158,8 @@
   // ----- Settings values -----
   function setVal(k) { return k in S.pendingSet ? S.pendingSet[k] : P.settings()[k]; }
   function setErrors() {
-    var e = {}, v = {}; D.settingDefs.forEach(function (d) { v[d.key] = setVal(d.key); });
-    D.settingDefs.forEach(function (d) {
+    var e = {}, v = {}; SET_DEFS().forEach(function (d) { v[d.key] = setVal(d.key); });
+    SET_DEFS().forEach(function (d) {
       if (d.options) return;
       var x = v[d.key];
       if (x === "" || x === null || isNaN(x) || Math.floor(Number(x)) !== Number(x)) e[d.key] = "Enter a whole number.";
@@ -166,7 +173,7 @@
     var errs = setErrors(), cur = P.settings();
     return '<div class="callout">' + App.icon("info") + "<span>Numbers, not per role. Who can change each value comes from the grid row named under it; " +
       'values with no grid row are changed by CEO. <span class="badge badge-demo">Default, can change</span></span></div>' +
-      '<div class="card set-card">' + D.settingDefs.map(function (d) {
+      '<div class="card set-card">' + SET_DEFS().map(function (d) {
         var v = setVal(d.key), changed = d.key in S.pendingSet && S.pendingSet[d.key] !== cur[d.key], eds = P.settingEditors(d);
         var byTxt = "Changed by: " + (eds.length ? eds.join(", ") : "nobody yet") + (d.by === "CEO" ? "" : ' <span class="cell-sub">(grid row "' + esc(pdef(d.by).label) + '")</span>');
         var input = d.options
@@ -296,7 +303,7 @@
       m.body.innerHTML = '<p class="muted">Takes effect for everyone with these roles. Logged in the Audit log.</p><div class="table-wrap"><table class="table table-admin"><thead><tr><th>Role</th><th>Action</th><th>Old → New</th></tr></thead><tbody>' + rowsHtml + "</tbody></table></div>";
     } else {
       var cur = P.settings();
-      list = D.settingDefs.filter(function (d) { return d.key in S.pendingSet && S.pendingSet[d.key] !== cur[d.key]; });
+      list = SET_DEFS().filter(function (d) { return d.key in S.pendingSet && S.pendingSet[d.key] !== cur[d.key]; });
       rowsHtml = list.map(function (d) { return "<tr><td>" + esc(d.label) + '</td><td><span class="muted">' + esc(cur[d.key]) + "</span> → <strong>" + esc(S.pendingSet[d.key]) + "</strong></td></tr>"; }).join("");
       m.title.textContent = "Save " + list.length + " setting" + (list.length === 1 ? "" : "s") + "?";
       m.body.innerHTML = '<div class="table-wrap"><table class="table table-admin"><thead><tr><th>Setting</th><th>Old → New</th></tr></thead><tbody>' + rowsHtml + "</tbody></table></div>";
@@ -362,6 +369,10 @@
     if (a === "confirmSave") doSave();
     if (a === "discard") { S.pending = {}; S.pendingSet = {}; App.toast("Changes discarded", ""); render(); }
     if (a === "reset") confirmReset("perms");
+    // #161: Reset to default per role = the role's cells go back to their default as unsaved changes (Save to apply, Audit log).
+    if (a === "resetRole") { var rs = (document.getElementById("rpResetRole") || {}).value; if (!rs) { App.toast("Pick the role to reset", "error"); return; }
+      var nch = 0; D.permissionDefs.forEach(function (d) { if (P.lockReason(rs, d.key)) return; var dv = P.defaultOf(rs, d); if (!P.same(val(rs, d.key), dv)) { S.pending[rs + "|" + d.key] = dv; nch++; } });
+      App.toast(nch ? P.roleByShort(rs).name + ": " + nch + " cell" + (nch === 1 ? "" : "s") + " back to default · Save to apply" : P.roleByShort(rs).name + " is already on defaults", nch ? "success" : ""); render(); }
     if (a === "resetSet") confirmReset("set");
     if (a === "confirmReset") { App.close(document.getElementById("rpConfirm")); var l1 = P.resetAll(); S.pending = {}; App.toast("Permissions reset to defaults" + (l1.length ? " · " + l1.length + " change" + (l1.length === 1 ? "" : "s") : ""), "success"); render(); }
     if (a === "confirmResetSet") { App.close(document.getElementById("rpConfirm")); var l2 = P.resetSettings(); S.pendingSet = {}; App.toast("Settings reset to defaults" + (l2.length ? " · " + l2.length + " change" + (l2.length === 1 ? "" : "s") : ""), "success"); render(); }

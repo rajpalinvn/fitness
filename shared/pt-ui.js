@@ -32,6 +32,21 @@
   // ---------- B. PT interest ----------
   function interest(pid) {
     var p = person(pid); if (!PT.canInterest(p)) return;
+    // #160: for a CLIENT, PT interest opens an assessment now (Due today); for a lead it stays a request to the MXM for a PT trial.
+    if (p.kind === "Client" && App.Assessment) {
+      var am = App.makeModal("ptInterestModal");
+      am.title.textContent = "PT interest · " + p.name;
+      am.body.innerHTML = '<p class="muted" data-pti-assess>This opens an assessment for ' + esc(p.name.split(" ")[0]) + " (Due today). The MXM / CM picks the trainer; the assessment ends with an outcome such as a PT trial or a quote.</p>" +
+        '<div class="field"><label for="piRemark">Remark <span class="req">*</span></label><textarea class="input" id="piRemark" rows="2" placeholder="e.g. Wants to build strength, mornings"></textarea><span class="error" data-pi-err hidden>Add a remark.</span></div>';
+      am.foot.innerHTML = '<button class="btn" data-close>Cancel</button><button class="btn btn-primary" data-save>Open assessment</button>';
+      am.foot.querySelector("[data-save]").onclick = function () {
+        var v = am.body.querySelector("#piRemark").value.trim(); am.body.querySelector("[data-pi-err]").hidden = !!v; if (!v) return;
+        var r = App.Assessment.openByHand(p.id, "PT interest from " + App.firstName(me()) + " · " + v); if (!r) return;
+        App.Notify.send("quoteRequested", p.branchId, "Assessment due today: " + p.name + " · PT interest from " + App.firstName(me()) + " · " + v, PT.mxmFor(p.branchId).map(function (u) { return u.id; }));
+        App.close(am.el); App.toast("Assessment opened · due today", "success"); App.dataChanged();
+      };
+      App.openModal("ptInterestModal"); return;
+    }
     var to = PT.mxmFor(p.branchId), S = { how: "", time: "", to: to.length === 1 ? to[0].id : "", remark: "" }, err = {}, m = App.makeModal("ptInterestModal");
     m.title.textContent = "PT interest · " + p.name;
     function draw() {
@@ -154,6 +169,7 @@
         App.fmtIsoDate(days[0].date) + " · " + PT.timeText(C.slot) + (paid ? " · " + App.fmtMoney(x.price) + " paid in full (receipt " + t.receiptNo + ")" : " · free"));
       App.Event.log(p.id, { type: "TrialBooked", to: t.id, reason: "PT", remark: "" });
       App.Event.log(p.id, { type: "AssessmentStarted", to: "TrialBooked", reason: "PtTrial", remark: App.Assess.labelOf(an) });
+      if (App.Assessment) App.Assessment.linkTrial(p, t);   // #160: linked to the open assessment (no second entry)
       PT.closeInterest(p.id, "Trial booked");
       PT.trainerNotice(C.tr, "PT trial booked: " + p.name + " · " + days.length + (days.length > 1 ? " days" : " day") + " from " + App.fmtIsoDate(days[0].date) + " " + PT.timeText(C.slot), p);
       C.done = true;

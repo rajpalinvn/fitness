@@ -24,7 +24,7 @@ load(SV, function () {
     step("CM: sees all values, edits only theirs", function () {
       var P = A().Perm, mine = P.editableSettings().map(function (d) { return d.key; });
       ok("CM can edit trial limits + inactivity (grid rows), not CEO-only values", mine.indexOf("freeTrialsPerPerson") > -1 && mine.indexOf("inactivityReleaseDays") > -1 && mine.indexOf("ptQuoteValidDays") < 0 && mine.indexOf("exClientAfterDays") < 0, mine.join());
-      ok("all values shown", qa("[data-sv-row]").length === D().settingDefs.length);
+      ok("all values shown", qa("[data-sv-row]").length === D().settingDefs.filter(function (d) { return !d.page; }).length && qa("[data-sv-adv] [data-sv-row]").length === 6);
       ok("own keys editable, others read-only", !!q("#sv-inactivityReleaseDays") && !q("#sv-ptQuoteValidDays") && !!q('[data-sv-ro="ptQuoteValidDays"]') && /You can edit/.test(text('[data-sv-row="inactivityReleaseDays"]')));
       setNum("inactivityReleaseDays", "10");
       ok("save bar after a change", !q("#svBar").hidden && /1 unsaved change/.test(text("#svBar")));

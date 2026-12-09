@@ -20,6 +20,8 @@ function D() { return W().DUMMY; }
 function badText() { return /\bnull\b|\bundefined\b|Jan 0001|\[object Object\]|NaN|Invalid Date/.exec(Dc().body.innerText); }
 function step(name, fn) { try { fn(); } catch (e) { ok(name + " (threw)", false, e.message); } }
 var todayPending = {};
+// #162: Clients Needs attention = Today pending + clients whose only reason is Onboarding pending (Today shows late items to the SE instead).
+function obOnly(bid) { return W().App.visibleClients(bid).filter(function (p) { return p.membership && W().App.Onboarding.pending(p) && !W().App.profilePending(p).length; }).length; }
 
 load(TODAY, function () {
   W().sessionStorage.setItem("mock.role", "CEO"); W().sessionStorage.setItem("mock.branch", "all");
@@ -34,7 +36,7 @@ load(TODAY, function () {
       step("cards + default view (CEO, all branches)", function () {
         ok("sidebar Clients is active", /Clients/.test(text(".nav-item.active")));
         ok("5 cards incl. Ex-client (no Paid trial), Needs attention first", qa("#pipeline .pipe-card").length === 4 && !q('[data-card="trial"]') && !!q('#attnRow [data-card="attention"]'));
-        ok("Needs attention = Today pending count (CEO)", cnt("attention") === todayPending.ceo, cnt("attention") + " vs " + todayPending.ceo);
+        ok("Needs attention = Today pending count (CEO)", cnt("attention") === todayPending.ceo + obOnly("all"), cnt("attention") + " vs " + todayPending.ceo + "+" + obOnly("all"));
         ok("Renewal due 2+ (3 and 12 days left)", cnt("renewal") >= 2 && !!rowOf("p19") && !!rowOf("p20"));
         ok("Expired card counts 2 (#151 membership only: p21 5d + p40 membership ended, PT running); Ex-client 2 (45d, 60d); paid-trial leads are not clients", cnt("expired") === 2 && cnt("ex") === 2 && !rowOf("p6") && !rowOf("p23"), cnt("expired"));
         ok("default view hides Expired", !rowOf("p21") && !rowOf("p22"));
@@ -60,7 +62,7 @@ load(TODAY, function () {
         click(q('#rows tr[data-id="p24"] [data-act="pay"]'));
         ok("Collect payment opens the shared modal (PT balance), no drawer", q("#payModal").classList.contains("open") && /PT 24 Sessions/.test(text("#payModal")) && !q("#profileDrawer.open"));
         click(q("#payModal [data-save]"));
-        ok("paid -> action switches to + Follow-up, attention count -1", /Follow-up/.test(text('#rows tr[data-id="p24"] .row-actions')) && cnt("attention") === todayPending.ceo - 1);
+        ok("paid -> action switches to + Follow-up, attention count -1", /Follow-up/.test(text('#rows tr[data-id="p24"] .row-actions')) && cnt("attention") === todayPending.ceo + obOnly("all") - 1 + (W().App.Onboarding.pending(W().DUMMY.people.filter(function (x) { return x.id === "p24"; })[0]) ? 1 : 0));
         click(q('#rows [data-act="follow"]'));
         ok("+ Follow-up opens the shared modal", q("#fuAddModal").classList.contains("open")); key("Escape");
       });
@@ -84,7 +86,7 @@ load(TODAY, function () {
         W().App.setBranch("b2");
         ok("branch column hidden for one branch", q("#clientTable").classList.contains("hide-branch") && ids().every(function (id) { return W().App.byId(D().people, id).branchId === "b2"; }));
         W().App.setRole("Sales Executive"); W().App.setBranch("b1");
-        ok("SE: Needs attention = Today pending (Sec 31)", cnt("attention") === todayPending.se, cnt("attention") + " vs " + todayPending.se);
+        ok("SE: Needs attention = Today pending (Sec 31)", cnt("attention") === todayPending.se + obOnly("b1"), cnt("attention") + " vs " + todayPending.se);
         ok("SE sees own branch only", ids().every(function (id) { return W().App.byId(D().people, id).branchId === "b1"; }));
         W().App.setRole("Trainer");
         ok("Trainer: Clients aren't part of your role", /Clients aren't part of your role/.test(text("#stateBox")) && !ids().length);

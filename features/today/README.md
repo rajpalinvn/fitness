@@ -91,7 +91,7 @@ Ready for review
 
 | Section | Who sees it | Row | Action |
 |---|---|---|---|
-| Quotes to bill | `sales.sellFromQuote` (SE, SM, CM, CEO); rows = open quotes on MY leads / clients (owner or open follow-up holder), soonest valid-till first | Name · Lead / Client · package · price · trainer · Assessment #N · branch · badge "Valid till <date>" (red when 1 day or less) | Convert (lead, quote preselected) / Buy PT (client) |
+| Quotes to bill | `sales.sellFromQuote` (SE, SM, CM, CEO); rows = open quotes on MY leads / clients (owner or open follow-up holder), soonest valid-till first | Name · Lead / Client · package · price · trainer · PT trial #N · branch · badge "Valid till <date>" (red when 1 day or less) | Convert (lead, quote preselected) / Buy PT (client) |
 | Ownership requests | `leads.assign` Branch / All; rows = pending Ask to own requests whose REQUESTER's branch I cover | Name · branch · "<requester> (<branch>) asks to own · now <owner>" · "Waiting for approval" | Review (modal: Approve / Reject + reason; reason required to reject) |
 
 States: empty "No quotes to bill" / "No ownership requests"; loading skeleton and error as the other sections.
@@ -100,10 +100,15 @@ States: empty "No quotes to bill" / "No ownership requests"; loading skeleton an
 | Section | Rows | Main action |
 |---|---|---|
 | PT interest | Open interests to me / my branch, grouped Today · Yesterday · Pending ("Waiting N days") | Book PT trial |
-| Assessments to do | Active clients with Re-assess due (30 days after No sale, or PT ended and not renewed) | Book PT trial |
+| PT trials | Active clients with PT trial again due (30 days after No sale, or PT ended and not renewed) | Book PT trial |
 | Trials today | PT trial days today: slot · Day X of N · trainer · logged or not | (open profile) |
 | Forms pending | Rounds in Form pending | Fill form |
 | Ready to quote | Rounds in Assessed (form done, no quote) + package suggestion | Create quote |
 | Quotes expiring | Open quotes valid 2 days or less (no extension) | (open profile) |
 | PT session issues | "I was there" / "Trainer didn't come" waiting for a decision | Decide |
 
+
+## Part 21 (#160–#162)
+- "Assessments to do" is now **PT trials** (#160 rename).
+- **Assessments** (assessment.work Branch / All): Due and In progress in scope, overdue first; detail "Step N of 5 · trainer X · n days left"; action Start / Continue (wizard in the profile).
+- **Onboarding late** (Sales Executive): late checklist items of own clients; action Open checklist (profile Tasks).

@@ -79,7 +79,7 @@
     else h += '<p class="hint">Free trial · no payment. Nothing extra: no accessories, free items, FF ID or key fob.</p>';
     if (type === "PT" && !C.atBranch) { var oa = App.Assess.open(p);
       h += '<p class="assess-line" data-assess-next>' + icon("note", "ico-sm") + (oa && !oa.trial ? "Part of " + App.Assess.labelOf(oa.n) + " (quote sent, no trial yet)" : "This starts " + App.Assess.labelOf(App.Assess.nextNo(p))) + "</p>"; }
-    h += type === "PT" ? '<p class="hint" data-tr-trainer>Trainer: ' + (C.trainerId ? esc(App.userName(C.trainerId)) : "—") + " · no approval (PT assessment, decided by " + esc(App.firstName(App.me())) + ").</p>"
+    h += type === "PT" ? '<p class="hint" data-tr-trainer>Trainer: ' + (C.trainerId ? esc(App.userName(C.trainerId)) : "—") + " · no approval (PT trial, decided by " + esc(App.firstName(App.me())) + ").</p>"
       : '<p class="hint">Approval asked from: ' + (C.approverId ? esc(App.userName(C.approverId)) : "—") + " · a pending reference, not a block.</p>";
     return h;
   }
@@ -90,7 +90,7 @@
     return '<button type="button" class="pkg-card' + (sel ? " selected" : "") + '" data-tpkg="' + x.id + '"' + (st.disabled ? ' disabled title="' + esc(st.why) + '"' : "") + ' aria-pressed="' + sel + '">' +
       "<strong>" + esc(x.name) + '</strong><span class="cell-sub">' + x.days + (x.days === 1 ? " day" : " days") + (x.sessions ? " · " + x.sessions + (x.sessions === 1 ? " session" : " sessions") : "") +
       (type === "PT" && x.requiresMembership ? " · clients only" : "") + '</span><span class="pkg-price">' + (x.price ? App.fmtMoney(x.price) : "Free") + "</span>" +
-      (st.disabled ? '<span class="hint">' + esc(st.why) + "</span>" : st.pt ? '<span class="hint">PT assessment · no approval · ' + (st.limit ? st.count + " of " + st.limit + " used" : "no limit") + (st.count ? " · " + ordinal(st.count + 1) + " PT trial" : "") + "</span>" : x.price ? '<span class="hint">Paid trial · unlimited' + (st.count ? " · " + ordinal(st.count + 1) + " " + App.Trial.label(type) + " trial" : "") + "</span>"
+      (st.disabled ? '<span class="hint">' + esc(st.why) + "</span>" : st.pt ? '<span class="hint">PT trial · no approval · ' + (st.limit ? st.count + " of " + st.limit + " used" : "no limit") + (st.count ? " · " + ordinal(st.count + 1) + " PT trial" : "") + "</span>" : x.price ? '<span class="hint">Paid trial · unlimited' + (st.count ? " · " + ordinal(st.count + 1) + " " + App.Trial.label(type) + " trial" : "") + "</span>"
         : '<span class="hint">' + st.used + " of " + st.perPerson + " free " + App.Trial.label(type) + " trials used</span>") + "</button>";
   }
   function s1(p) {
@@ -378,7 +378,7 @@
       if (req) { req.status = "Closed"; req.closedAt = now; req.quoteId = q.id; }   // the open request closes when a quote is made
       var rd = App.Assess.list(p).filter(function (a) { return a.quotes.indexOf(q) > -1; })[0], qn = rd ? rd.n : an;
       if (rd && !rd.trial && rd.quotes.length === 1) App.Event.log(p.id, { type: "AssessmentStarted", to: "QuoteSent", reason: "QuoteNoTrial", remark: "" + App.Assess.labelOf(qn) });
-      // #136 timeline words: "Quote sent (Assessment #1) · <package> · <price> · valid till <date>"
+      // #136 timeline words: "Quote sent (PT trial #1) · <package> · <price> · valid till <date>"
       App.Event.log(p.id, { type: "QuoteCreated", to: q.id, remark: q.note, text: "Quote sent (" + App.Assess.labelOf(qn) + ") · " + x.name + " · " + App.fmtMoney(mo.final) + (mo.disc ? " (" + App.fmtMoney(mo.disc) + " off PT)" : "") +
         " · valid till " + App.fmtIsoDate(q.validTill) + " · trainer " + App.firstName(App.byId(D.users, q.trainerUserId)) + " · by " + App.firstName(me) });
       App.close(m2.el); App.toast("Quote sent · " + App.Assess.labelOf(qn) + " · " + p.name, "success"); App.dataChanged();
@@ -398,8 +398,8 @@
     };
     App.openModal("quoteCancelModal");
   }
-  // ---------- PT assessment card (#136 A): replaces the PT quote box, on leads and clients ----------
-  // Title "Assessment #N" + status pill, step lines (Trial / Quote / Billed or No sale) and ONE action for the viewer:
+  // ---------- PT trial card (#136 A): replaces the PT quote box, on leads and clients ----------
+  // Title "PT trial #N" + status pill, step lines (Trial / Quote / Billed or No sale) and ONE action for the viewer:
   // MXM / CM (pt.quote): Create quote · owner SE: Bill quote · after the round closed: Book trial (starts #N+1) · SE: Request PT quote.
   function ptRunning(p) { var s = p.pt && App.packageStatus(p.pt); return !!(s && s.key !== "expired"); }
   // #140: several actions per role. MXM / CM: Book PT trial · Create quote · Fitness form · No sale · Decline interest. SE: PT interest · Bill quote.
@@ -447,9 +447,9 @@
     var as = App.Assess.list(p), last = as[as.length - 1] || null, r = Q.openRequest(p.id), acts = actions(p, last), act = acts[0], oi = App.PT.openInterest(p.id);
     if (!as.length && !r && !act && !oi) return "";
     var earlier = as.slice(0, -1).reverse();
-    return '<div class="callout assess-card" data-quote-box data-assess-card>' + icon("note") + '<div class="grow"><strong>PT assessment</strong>' +
+    return '<div class="callout assess-card" data-quote-box data-assess-card>' + icon("note") + '<div class="grow"><strong>PT trial</strong>' +
       (last ? '<div class="assess-head" data-assess-head><span>' + esc(last.label) + "</span>" + App.Assess.badge(last.status, last) + "</div>" + steps(p, last)
-        : '<div class="cell-sub" data-assess-none>No assessment yet. It starts with a PT trial or a quote.</div>') +
+        : '<div class="cell-sub" data-assess-none>No PT trial yet. It starts with a PT trial or a quote.</div>') +
       (oi ? '<div class="cell-sub" data-pt-interest>PT interest from ' + esc(App.firstName(App.byId(D.users, oi.byUserId))) + " to " + esc(App.firstName(App.byId(D.users, oi.toUserId))) + " · " + esc(oi.how) + " · " + esc(oi.time) + " · " + esc(App.fmtShortWhen(oi.at)) + " · “" + esc(oi.remark) + "”</div>" : "") +
       (r ? '<div class="cell-sub" data-quote-req>Quote requested from ' + esc(App.userName(r.askedUserId)) + " by " + esc(App.firstName(App.byId(D.users, r.byUserId))) + " · " + esc(App.fmtShortWhen(r.at)) + " · “" + esc(r.note) + "”</div>" : "") +
       (earlier.length ? '<div class="cell-sub" data-assess-past>Earlier: ' + earlier.map(function (a) { return esc(a.label) + " · " + esc(App.Assess.STATUS[a.status][1]) + (a.endAt ? " · " + esc(App.fmtIsoDate(a.endAt.slice(0, 10))) : ""); }).join("; ") + "</div>" : "") +

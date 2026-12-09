@@ -2,7 +2,7 @@
 <html><head><meta charset="utf-8"></head><body><pre id="out">running</pre>
 <iframe id="f" style="width:1280px;height:900px"></iframe>
 <script>
-// Part 7 (#136): PT assessment (one round word) · Create quote modal · client quote billing (Buy PT) · No sale job ·
+// Part 7 (#136): PT trial (one round word) · Create quote modal · client quote billing (Buy PT) · No sale job ·
 // Today "Quotes to bill" + "Ownership requests" · Ask to own approval · fill-once fields · client composer + NEXT STEP fixes.
 var ROOT = "../../", CL = ROOT + "features/clients/index.html", TODAY = ROOT + "features/today/index.html";
 var out = [], fr = document.getElementById("f");
@@ -28,41 +28,41 @@ var parts = [];
 function part(fn) { parts.push(fn); }
 function runParts(i) { if (i >= parts.length) { document.getElementById("out").textContent = out.join("\n"); return; } parts[i](function () { runParts(i + 1); }); }
 
-// ---------- A. PT assessment: rounds, statuses, the card (4 states), one action ----------
+// ---------- A. PT trial: rounds, statuses, the card (4 states), one action ----------
 part(function (done) {
   load(CL, function () {
     step("A: rounds derived from PT trials + quotes", function () {
       var a43 = A().Assess.list(person("p43"));
       ok("Manish: #1 No sale (quote expired), #2 Quote sent with no trial", a43.length === 2 && a43[0].status === "NoSale" && a43[0].reason === "quote expired" && a43[1].status === "QuoteSent" && !a43[1].trial, JSON.stringify(a43.map(function (a) { return [a.n, a.status, a.reason]; })));
       var a42 = A().Assess.list(person("p42"));
-      ok("Tanvi: #1 Trial running", a42.length === 1 && a42[0].status === "TrialRunning" && a42[0].label === "Assessment #1");
+      ok("Tanvi: #1 Trial running", a42.length === 1 && a42[0].status === "TrialRunning" && a42[0].label === "PT trial #1");
       var a24 = A().Assess.list(person("p24"));
       ok("Zoya: #1 Converted (quote q4 billed)", a24.length === 1 && a24[0].status === "Converted" && a24[0].quote.id === "q4");
       var a7 = A().Assess.list(person("p7"));
       ok("Vivaan: #1 No sale · trial over, no quote after 2 days (#140 H)", a7.length === 1 && a7[0].status === "NoSale" && a7[0].reason === "trial over, no quote after 2 days");
-      ok("#140 A: #1 = Assessment, #2+ = Re-assessment", A().Assess.list(person("p43")).every(function (a) { return a.n === 1 ? a.label === "Assessment #1" : a.label === "Re-assessment #" + a.n; }));
+      ok("#140 A: #1 = Assessment, #2+ = Re-assessment", A().Assess.list(person("p43")).every(function (a) { return a.n === 1 ? a.label === "PT trial #1" : a.label === "PT trial #" + a.n; }));
       ok("next round number", A().Assess.nextNo(person("p7")) === 2 && A().Assess.nextNo(person("p42")) === 1 && A().Assess.nextNo(person("p13")) === 1);
     });
     step("A: No sale job (page load = nightly) logs once, at the close time, by the system", function () {
-      ok("timeline 'Assessment #1 · No sale · quote expired' (Manish) + 'PT trial ended without a quote' (Vivaan)", tl("p43", /^Assessment #1 · No sale · quote expired$/) && tl("p7", /^Assessment #1 · No sale · trial over, no quote after 2 days$/));
+      ok("timeline 'PT trial #1 · No sale · quote expired' (Manish) + 'PT trial ended without a quote' (Vivaan)", tl("p43", /^PT trial #1 · No sale · quote expired$/) && tl("p7", /^PT trial #1 · No sale · trial over, no quote after 2 days$/));
       var n0 = A().Assess.noSaleRun();
       ok("runs again: nothing new (once per round)", n0 === 0);
       var x = { id: "qns", personId: "p13", packageId: "pk9", package: "PT 12 Sessions", trainerUserId: "u8", price: 12000, refPrice: 0, discount: 0, validTill: iso(-1), status: "Open", createdByUserId: "u4", createdAt: new Date(Date.now() - 864e5 * 3).toISOString() };
       D().ptQuotes.push(x);   // Harsh: no other trials / quotes
       A().Quote.expireRun(); var n1 = A().Assess.noSaleRun();
-      ok("quote expires -> its assessment closes No sale (event AssessmentClosed, system)", x.status === "Expired" && n1 === 1 && A().Event.of("p13", "AssessmentClosed").some(function (e) { return e.to === "NoSale" && e.byUserId === null; }) && tl("p13", /^Assessment #1 · No sale · quote expired$/));
+      ok("quote expires -> its assessment closes No sale (event AssessmentClosed, system)", x.status === "Expired" && n1 === 1 && A().Event.of("p13", "AssessmentClosed").some(function (e) { return e.to === "NoSale" && e.byUserId === null; }) && tl("p13", /^PT trial #1 · No sale · quote expired$/));
     });
     step("A: card states + ONE action", function () {
       role("MXM"); openP("p42", "timeline");
-      ok("Trial running card: title, pill, trial line, Create quote (MXM)", /PT assessment/.test(card()) && /Assessment #1/.test(text("[data-assess-head]")) && /Trial running/.test(text("[data-assess-head]")) && /Sanjay Pillai/.test(text('[data-step="trial"]')) && act() === "quoteNew" && !!q('#profileDrawer [data-assess-act="ptNoSale"]'));
+      ok("Trial running card: title, pill, trial line, Create quote (MXM)", /PT trial/.test(card()) && /PT trial #1/.test(text("[data-assess-head]")) && /Trial running/.test(text("[data-assess-head]")) && /Sanjay Pillai/.test(text('[data-step="trial"]')) && act() === "quoteNew" && !!q('#profileDrawer [data-assess-act="ptNoSale"]'));
       A().closeAll(); role("Sales Executive"); openP("p43", "timeline");
-      ok("Quote sent card: quote line (package, price, valid till), earlier round, Bill quote (owner SE)", /Quote sent/.test(text("[data-assess-head]")) && /Re-assessment #2/.test(text("[data-assess-head]")) && /Quarterly \+ 12 PT/.test(text('[data-step="quote"]')) && /valid till/.test(text('[data-step="quote"]')) && /No trial/.test(text('[data-step="trial"]')) && /Earlier: Assessment #1 · No sale/.test(text("[data-assess-past]")) && act() === "quoteBill");
+      ok("Quote sent card: quote line (package, price, valid till), earlier round, Bill quote (owner SE)", /Quote sent/.test(text("[data-assess-head]")) && /PT trial #2/.test(text("[data-assess-head]")) && /Quarterly \+ 12 PT/.test(text('[data-step="quote"]')) && /valid till/.test(text('[data-step="quote"]')) && /No trial/.test(text('[data-step="trial"]')) && /Earlier: PT trial #1 · No sale/.test(text("[data-assess-past]")) && act() === "quoteBill");
       A().closeAll(); role("MXM"); openP("p24", "timeline");
       ok("Converted card: Billed line with date + by Pooja, no action", /Converted/.test(text("[data-assess-head]")) && /Pooja Khanna/.test(text('[data-step="billed"]')) && !act());
       A().closeAll(); role("Club Manager"); openP("p7", "timeline");
-      ok("No sale card: Closed line + Book trial (starts #2)", /No sale/.test(text("[data-assess-head]")) && /trial over, no quote after 2 days/.test(text('[data-step="nosale"]')) && act() === "ptTrial" && /starts Re-assessment #2/.test(card()));
+      ok("No sale card: Closed line + Book trial (starts #2)", /No sale/.test(text("[data-assess-head]")) && /trial over, no quote after 2 days/.test(text('[data-step="nosale"]')) && act() === "ptTrial" && /starts PT trial #2/.test(card()));
       click(q('#profileDrawer [data-assess-act="ptTrial"]'));
-      ok("Book PT trial (#140 E): 'This starts Re-assessment #2'", /This starts Re-assessment #2/.test(text("#ptTrialMode")));
+      ok("Book PT trial (#140 E): 'This starts PT trial #2'", /This starts PT trial #2/.test(text("#ptTrialMode")));
       A().closeAll(); A().closeAll();
       ok("no bad text", !badText(), badText());
     });
@@ -75,16 +75,16 @@ part(function (done) {
   load(CL, function () {
     step("B: modal top line, groups, option text, no trial toggle", function () {
       role("MXM"); A().QuoteUI.create("p42");
-      ok("top line 'For Assessment #1 · trial with Sanjay, <date>'", /^For Assessment #1 · trial with Sanjay, /.test(text("#quoteModal [data-q-for]").trim()));
+      ok("top line 'For PT trial #1 · trial with Sanjay, <date>'", /^For PT trial #1 · trial with Sanjay, /.test(text("#quoteModal [data-q-for]").trim()));
       ok("no 'Book a PT trial with this trainer next' toggle", !q("#qTrial") && !/Book a PT trial/.test(text("#quoteModal")));
       ok("lead: PT chip disabled, Premium PT only, options 'sessions · days · price'", q('#quoteModal [data-qgrp="PT"]').disabled && Array.prototype.slice.call(q("#qPkg").options, 1).every(function (o) { return /sessions · \d+ days · ₹/.test(o.textContent) && A().byId(D().packages, o.value).type === "Premium PT"; }));
       ok("the four final Premium PT packages are offered; the old ones are switched off", ["pk23", "pk24", "pk25", "pk26"].every(function (id) { return !!q('#qPkg option[value="' + id + '"]'); }) && !q('#qPkg option[value="pk17"]') && A().byId(D().packages, "pk17").active === false);
       ok("package values (#136 D)", A().byId(D().packages, "pk23").price === 65000 && A().byId(D().packages, "pk23").referenceMembershipPrice === 8500 && A().byId(D().packages, "pk26").days === 365 && A().byId(D().packages, "pk26").sessions === 144);
       setVal("#qPkg", "pk23"); setVal("#qTrainer", "u13");
       click(q("#quoteModal [data-save]"));
-      ok("timeline 'Quote sent (Assessment #1) · <package> · <price> · valid till <date>'", tl("p42", /^Quote sent \(Assessment #1\) · Premium PT 3 Months · 36 Sessions · ₹65,000 · valid till /));
+      ok("timeline 'Quote sent (PT trial #1) · <package> · <price> · valid till <date>'", tl("p42", /^Quote sent \(PT trial #1\) · Premium PT 3 Months · 36 Sessions · ₹65,000 · valid till /));
       A().closeAll(); role("Club Manager"); A().QuoteUI.create("p1");
-      ok("no round yet: 'Starts Assessment #1 · no trial'", /Starts Assessment #1 · no trial/.test(text("#quoteModal [data-q-for]")));
+      ok("no round yet: 'Starts PT trial #1 · no trial'", /Starts PT trial #1 · no trial/.test(text("#quoteModal [data-q-for]")));
       A().closeAll(); A().QuoteUI.create("p18");
       ok("client: PT and Premium PT groups", !q('#quoteModal [data-qgrp="PT"]').disabled && !q('#quoteModal [data-qgrp="Premium PT"]').disabled);
       click(q('#quoteModal [data-qgrp="PT"]'));
@@ -102,12 +102,12 @@ part(function (done) {
 part(function (done) {
   load(CL, function () {
     step("C: SE sends PT interest on a client (#140 B)", function () {
-      role("Sales Executive"); openP("p18", "timeline");
+      role("Sales Executive"); var c7 = D().people.filter(function (p) { return p.kind === "Client" && !A().Assess.open(p) && A().Quote.canRequest(p); })[0]; D().assessments = D().assessments.filter(function (r) { return !(r.personId === c7.id && r.status !== "Closed"); }); openP(c7.id, "timeline");
       ok("PT interest on an active client", act() === "ptInterest");
       click(q('#profileDrawer [data-assess-act="ptInterest"]'));
-      click(chip(q("#ptInterestModal"), "Client asked")); click(q('#ptInterestModal [data-chip="to"]')); click(chip(q("#ptInterestModal"), "Evening"));
+      ok("#160 client: PT interest opens an assessment (no MXM / time chips)", !!q("#ptInterestModal [data-pti-assess]") && !q('#ptInterestModal [data-chip="to"]'));
       setVal("#piRemark", "Wants PT after work"); click(q("#ptInterestModal [data-save]"));
-      ok("interest saved for the client", !!A().PT.openInterest("p18"));
+      ok("assessment Due today for the client", !!A().Assessment.open(A().byId(D().people, c7.id)) && A().Assessment.open(A().byId(D().people, c7.id)).dueDate === A().todayIso());
       A().closeAll();
     });
     step("1: Buy PT bills the client's open quote, locked; partial payment -> Collect payment", function () {
@@ -120,7 +120,7 @@ part(function (done) {
       click(q('#sellMode [data-cv="finish"]'));
       var p = person("p12"), qq = A().Quote.byId("q3");
       ok("quote Used, PT line from the quote (trainer = rep), balance due", qq.status === "Used" && p.pt.quoteId === "q3" && p.pt.trainerUserId === "u8" && p.pt.salesRepUserId === "u8" && p.pt.payment.paid === 6000 && p.pt.payment.total === 12000 && p.pt.payment.dueDate === iso(10));
-      ok("assessment Converted + timeline 'Assessment #1 · Converted'", A().Assess.last(p).status === "Converted" && tl("p12", /^Assessment #1 · Converted/));
+      ok("assessment Converted + timeline 'PT trial #1 · Converted'", A().Assess.last(p).status === "Converted" && tl("p12", /^PT trial #1 · Converted/));
       ok("Collect payment shows (pending item)", A().profilePending(p).some(function (x) { return x.k === "pay"; }));
       click(q('#sellMode [data-cv="done"]')); A().closeAll();
     });
@@ -203,10 +203,10 @@ part(function (done) {
       var h = text("#profileDrawer [data-fu-why]");
       ok("composer: not 'need an owner'; names Pooja (owner)", !/need an owner/.test(text("#profileDrawer [data-composer]")) && /Pooja/.test(h), h);
       var ln = text("#profileDrawer [data-trial-line]");
-      ok("NEXT STEP 'PT trial · ends today · Assessment #2' (no 'Not needed')", /PT trial · ends today · Re-assessment #2/.test(ln) && !/Not needed/.test(text("#profileDrawer")), ln);
+      ok("NEXT STEP 'PT trial · ends today · PT trial #2' (no 'Not needed')", /PT trial · ends today · PT trial #2/.test(ln) && !/Not needed/.test(text("#profileDrawer")), ln);
       A().closeAll();
       role("Sales Executive"); openP("p25", "timeline");
-      ok("lead NEXT STEP: PT trial line names Assessment #1", /PT trial .*Assessment #1/.test(text("#profileDrawer")));
+      ok("lead NEXT STEP: PT trial line names PT trial #1", /PT trial .*PT trial #1/.test(text("#profileDrawer")));
       A().closeAll();
       ok("no bad text", !badText(), badText());
     });

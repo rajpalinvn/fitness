@@ -5,7 +5,13 @@ Every question we have not decided yet. When one is decided, move it to
 
 | # | Question | Context | Who decides | Mockup does now |
 |---|---|---|---|---|
-| — | No open questions right now | Q32–Q34 answered in #116 (19 Nov 2026). | — | — |
+| Q35 | **Permission rows to merge** (release 2) | Spec: "rows always given together become one row" — the list comes from BUILD's PERMISSIONS.md review. | BUILD + CEO | Grouped into the 8 groups; no row merged or removed. |
+| Q36 | **"First membership" for the onboarding checklist** | Spec: created when a person gets their first membership. A client who joined before release 2 has no checklist. | Product owner | Checklist for clients who joined on or after the go-live date (mock: 30 days ago). |
+| Q37 | **Who sees Settings › Club › Onboarding / Assessment** | Spec says "CEO Settings". | CEO | Onboarding: CEO only. Assessment: CEO edits; MXM / CM / RM see it read-only. |
+| Q38 | **Which General settings are "rare" (Advanced)** | Spec: rare settings go under Advanced (closed). | CEO | Advanced: paid trial adjust buffer, warn before release, Premium PT incentive, PT slot length, No sale after trial, PT trials per person; on Assessment: daily cap. |
+| Q39 | **"Led to a PT sale" in the effort report** | How long after the assessment does a PT purchase still count? | CEO + PT head | Outcome Agreed to PT / PT renewal / PT trial, and the client's PT started no earlier than 30 days before the close. |
+| Q40 | **Today for the trainer** | Spec: a late Intro session shows in the trainer's Today. Trainers work in the trainer app. | Product owner | Trainer app › Assessments tab lists intro sessions (late = red) and assigned assessments. |
+| Q41 | **Intro session: who can assign** | Spec: SE, MXM or CM. RM / CEO? | Operations head | SE, MXM, CM (+ CEO as top role). |
 
 ## Parked (later phase)
 

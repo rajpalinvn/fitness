@@ -161,7 +161,7 @@ Ready for review
 ## Client actions (#129)
 - **Book trial** shows only for leads and Ex-clients (an Ex-client books like a lead). Active, Renewal due and Expired clients don't see it.
 - **Renew in advance / Renew** (bottom + Membership tab) opens the Renew work mode; the Membership tab shows "Next membership" after an advance renewal.
-- **PT quote on a client (#130):** `pt.quote` users can Create PT quote on an Active / Renewal-due client (PT packages). The PT quote box lists assessments: "Assessment #1", "Re-assessment #2"… with status Trial running / Quote sent / Converted / No sale. Book trial on an active client = PT trial only (pt.quote users).
+- **PT quote on a client (#130):** `pt.quote` users can Create PT quote on an Active / Renewal-due client (PT packages). The PT quote box lists assessments: "PT trial #1", "PT trial #2"… with status Trial running / Quote sent / Converted / No sale. Book trial on an active client = PT trial only (pt.quote users).
 
 ## Edit locks (#134)
 | Field | Rule |
@@ -170,25 +170,25 @@ Ready for review
 | Email, Gender, Birth date | Fill-once: editable only while empty ("Filled once · can't be changed"). |
 | Every change | Logged field by field in the timeline: "Anita changed Mobile: +91 … → +91 … · reason: …". |
 
-## Part 7 (#136): PT assessment card · fill-once · fixes
+## Part 7 (#136): PT trial card · fill-once · fixes
 
-**PT assessment card** (lead and client; replaces the PT quote box). Shows when the person has a round, an open request, or the viewer has an action.
+**PT trial card** (lead and client; replaces the PT quote box). Shows when the person has a round, an open request, or the viewer has an action.
 
 | Field | Type | Required | Unique | Default | Notes |
 |---|---|---|---|---|---|
-| Title | text | — | — | "Assessment #N" | One word for the round; N per person |
+| Title | text | — | — | "PT trial #N" | One word for the round; N per person |
 | Status pill | enum | — | — | derived | Trial running / Quote sent / Converted / No sale (color + words) |
 | Trial line | text | — | — | "No trial · quote made directly" | Trainer · dates · ends today / ended / booked |
 | Quote line | text | — | — | "Not made yet" / "None" | Package · final price (discount) · valid till · trainer · Cancel quote (creator / CM) |
 | Billed / Closed line | text | — | — | "Not yet" | Converted: date · by; No sale: reason |
-| Earlier rounds | text | — | — | hidden | "Earlier: Assessment #1 · No sale · <date>" |
-| Action | button | — | — | one at most | MXM / CM: Create quote · owner SE: Bill quote · after close: Book trial ("starts Assessment #N+1") · SE: Request PT quote |
+| Earlier rounds | text | — | — | hidden | "Earlier: PT trial #1 · No sale · <date>" |
+| Action | button | — | — | one at most | MXM / CM: Create quote · owner SE: Bill quote · after close: Book trial ("starts PT trial #N+1") · SE: Request PT quote |
 
-**Buy PT** (drawer work mode, client with an Open quote): Summary (locked callout, quote, package, trainer = PT rep, PT dates, Next membership for Premium PT, discount as quoted, FF ID / fob unchanged) → Payment (shared payment part; partial allowed with a due date → Collect payment). Done: quote Used, "Assessment #N · Converted".
+**Buy PT** (drawer work mode, client with an Open quote): Summary (locked callout, quote, package, trainer = PT rep, PT dates, Next membership for Premium PT, discount as quoted, FF ID / fob unchanged) → Payment (shared payment part; partial allowed with a due date → Collect payment). Done: quote Used, "PT trial #N · Converted".
 
 **Fill-once (Email / Gender / Birth date):** editable while empty; once filled, only `leads.editLocked` (CM, RM, CEO) may change them, with the locked-field reason; others: "Filled once · ask a manager to change".
 
-**Fixes:** client composer hint names the real reason (client follow-ups need "Edit client details + client follow-ups"; the owner is named) · NEXT STEP PT trial line = "PT trial · ends today · Assessment #N" (no "Not needed").
+**Fixes:** client composer hint names the real reason (client follow-ups need "Edit client details + client follow-ups"; the owner is named) · NEXT STEP PT trial line = "PT trial · ends today · PT trial #N" (no "Not needed").
 
 States: card hidden when nothing applies; Buy PT errors as Convert payment (minimum, due date); success toast "<name> · PT bought".
 
@@ -199,7 +199,7 @@ States: card hidden when nothing applies; Buy PT errors as Convert payment (mini
 | Kind | Colour | Example |
 |---|---|---|
 | Follow-up (done / cancelled / closed) | blue | "Rahul SE talked · Call later" / "2nd follow-up · planned 16 Nov · done 3 days late" / "Rescheduled the Call 16 Nov → 19 Nov" |
-| PT / trial / quote | violet | "Meera MXM · Assessment #1 started" |
+| PT / trial / quote | violet | "Meera MXM · PT trial #1 started" |
 | Sale / payment | green | "Rahul SE converted to Client" · "received ₹65,000" |
 | Note | amber | "Anita CEO noted" + the note |
 | Owner / system | grey | "Vikram RM changed the owner of 2 leads" / "System moved this lead from Ravi SE to Arjun SE · because Ravi was deactivated" |
@@ -213,8 +213,8 @@ States: card hidden when nothing applies; Buy PT errors as Convert payment (mini
 
 **Status:** Ready for review.
 
-## PT assessment card (#140 A, B, E, G, H)
-- Title "Assessment #1" / "Re-assessment #N" + status pill: Trial booked · Trial running · Day X of N · Form pending · Assessed · Quote sent · Converted · No sale.
+## PT trial card (#140 A, B, E, G, H)
+- Title "PT trial #1" / "PT trial #N" + status pill: Trial booked · Trial running · Day X of N · Form pending · Assessed · Quote sent · Converted · No sale.
 - Lines: Trial (trainer, dates) · Form (filled by, goals, suggestion) · Quote · Billed / Closed (No sale · reason · by MXM or the system). PT interest line while one is open.
 - Actions by role: MXM / CM: Create quote, Book PT trial, Fill fitness form / Fitness form, No sale, Decline interest. SE: PT interest, Bill quote, Fitness form (view, health hidden).
 - **Book PT trial** opens in the drawer work mode (`#ptTrialMode`): Trial package (sets days / sessions / free or paid) · Trainer · Start date · Slot (same each day, preferred time first) · Days table (change any day) · Payment (paid trial, full amount).
@@ -222,3 +222,8 @@ States: card hidden when nothing applies; Buy PT errors as Convert payment (mini
 - **Fitness form** (large modal): Goal* (multi) · Height* · Weight* · BMI (auto) · Body fat / Waist / Chest / Hips / Arms / Thighs · Health* (hidden from Sales) · Level* · Routine · Remark* · Package suggestion. Re-assessment shows "was …".
 - Plans › PT: session bar with **Used**, sessions table (Day · Time · Status · Trainer paid · Policy version, "Decide" on open issues), **Book session (backup)** for MXM.
 
+
+## Part 21 (#160–#162)
+- PT card wording: "PT trial #N" (was Assessment #N), "Form done" (was Assessed), "No PT trial yet".
+- Left column adds two cards under NEXT STEP: **Onboarding n/5** (items, who / when, Assign + Mark done for the Intro session) and **Assessment** (stage + detail, last outcome, next due, progress, Start / Continue / Open assessment). Tasks tab: one Onboarding row that expands.
+- The Assessment wizard opens in the drawer work mode (see features/assessments/README.md).

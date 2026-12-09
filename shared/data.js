@@ -167,7 +167,10 @@
     { key: "reports.cashClose",     module: "Reports",  label: "Close day (count cash, lock the day)",                type: "scope",  defaults: { CM: "Branch", CEO: "All" } },
     { key: "payments.refund",       module: "Payments", label: "Refund / cancel a payment (no screen yet)",       type: "tick",   defaults: {} },
     { key: "clients.view",          module: "Clients",  label: "View clients",                                          type: "scope",  defaults: { SE: "Branch", SM: "Branch", CM: "Branch", RM: "Branch", MXM: "Branch", CEO: "All" } },
-    { key: "ptclients.view",        module: "Clients",  label: "View PT clients (trainers see their own in the trainer app)", type: "scope", defaults: { MXM: "Branch", CM: "Branch", RM: "Branch", CEO: "All" } },   // #152
+    { key: "ptclients.view",        module: "Clients",  label: "View PT clients (trainers see their own in the trainer app)", type: "scope", defaults: { SE: "Own", MXM: "Branch", CM: "Branch", RM: "Branch", CEO: "All" } },   // #152; #162 SE Own (renews PT for own clients)
+    // #161 Release 2: the only two new rows. Assessment = open / work / close (Trainer Own = assigned to me). Health forms = view (never SE).
+    { key: "assessment.work",       module: "PT",       label: "Assessment (open / work / close)",                      type: "scope",  defaults: { TR: "Own", MXM: "Branch", CM: "Branch", RM: "Branch", CEO: "All" } },
+    { key: "healthForms.view",      module: "PT",       label: "Health forms (view; files private)",                    type: "scope",  defaults: { TR: "Own", MXM: "Branch", CM: "Branch", CEO: "All" } },
     // #126: edit client Details + add / log client follow-ups. FF ID is NOT here (clients.issueItems, only while empty).
     { key: "clients.edit",          module: "Clients",  label: "Edit client details + client follow-ups",              type: "scope",  defaults: { SE: "Own", SM: "Branch", CM: "Branch", RM: "Branch", CEO: "All" } },
     { key: "clients.collectPayment", module: "Clients", label: "Collect payment",                                       type: "scope",  defaults: { SE: "Branch", SM: "Branch", CM: "Branch", RM: "Branch", CEO: "All" } },
@@ -202,17 +205,21 @@
   var settingDefs = [
     { key: "freeTrialsPerPerson",      label: "Free trials per person (each trial type)", def: 2, min: 0, max: 10, unit: "trials", by: "trials.editLimits", hint: "Counted by mobile number across all branches, separately for Membership trials and PT trials." },
     { key: "freeTrialsPerBranch",      label: "Free trials per branch (each trial type)", def: 1, min: 0, max: 10, unit: "trials", by: "trials.editLimits", hint: "Must be the same or fewer than per person." },
-    { key: "paidTrialAdjustBufferDays", label: "Paid trial adjust buffer after it ends", def: 7, min: 0, max: 30, unit: "days", by: "CEO", hint: "Within this many days after a paid trial ended, the adjust is still offered (to roles with the grid row)." },
+    { key: "paidTrialAdjustBufferDays", adv: true, label: "Paid trial adjust buffer after it ends", def: 7, min: 0, max: 30, unit: "days", by: "CEO", hint: "Within this many days after a paid trial ended, the adjust is still offered (to roles with the grid row)." },
     { key: "inactivityReleaseDays",    label: "Release inactive leads after",           def: 7, min: 1, max: 90, unit: "days", by: "settings.editInactivity", hint: "Next follow-up overdue or not set for this many days → the lead becomes Unassigned. Checked daily at 02:00 India time." },
-    { key: "releaseWarnDaysBefore",    label: "Warn the owner before release",          def: 1, min: 0, max: 89, unit: "days before", by: "settings.editInactivity", hint: "Must be less than the inactivity days." },
+    { key: "releaseWarnDaysBefore", adv: true,    label: "Warn the owner before release",          def: 1, min: 0, max: 89, unit: "days before", by: "settings.editInactivity", hint: "Must be less than the inactivity days." },
     { key: "exClientAfterDays",        label: "Ex-client after (days without an active package)", def: 30, min: 0, max: 365, unit: "days", by: "CEO", hint: "Expired for this many days after the last package ends (membership or PT), then Ex-client." },
-    { key: "reassessAfterDays",        label: "Re-assess PT after",                     def: 30, min: 7, max: 365, unit: "days", by: "CEO", hint: "An active client with no PT whose last assessment ended this many days ago shows under \"Re-assess due\" for the MXM (#130)." },
-    { key: "premiumMemIncentive",      label: "Premium PT · membership line incentive",  def: "None", options: ["None", "Seller"], by: "CEO", hint: "Who gets the incentive on the membership part of a Premium PT sale: None (\"No incentive\", default) or the Seller. The PT line always goes to the allotted trainer (#131)." },
-    { key: "ptSlotMinutes",            label: "PT slot length",                         def: 60, min: 30, max: 120, unit: "minutes", by: "CEO", hint: "Length of one trainer slot (availability, trials, PT sessions) (#140 D)." },
-    { key: "noQuoteAfterTrialDays",    label: "No sale when no quote after the trial",  def: 2, min: 1, max: 14, unit: "days", by: "CEO", hint: "System closes the assessment as No sale when the PT trial ended this many days ago and no quote was made (#140 H)." },
+    { key: "reassessAfterDays",        label: "Offer a PT trial again after",                     def: 30, min: 7, max: 365, unit: "days", by: "CEO", hint: "An active client with no PT whose last PT trial ended this many days ago shows under \"PT trial again due\" for the MXM (#130, renamed #160)." },
+    { key: "premiumMemIncentive", adv: true,      label: "Premium PT · membership line incentive",  def: "None", options: ["None", "Seller"], by: "CEO", hint: "Who gets the incentive on the membership part of a Premium PT sale: None (\"No incentive\", default) or the Seller. The PT line always goes to the allotted trainer (#131)." },
+    { key: "ptSlotMinutes", adv: true,            label: "PT slot length",                         def: 60, min: 30, max: 120, unit: "minutes", by: "CEO", hint: "Length of one trainer slot (availability, trials, PT sessions) (#140 D)." },
+    { key: "noQuoteAfterTrialDays", adv: true,    label: "No sale when no quote after the trial",  def: 2, min: 1, max: 14, unit: "days", by: "CEO", hint: "System closes the PT trial as No sale when the PT trial ended this many days ago and no quote was made (#140 H)." },
     { key: "ptQuoteValidDays",         label: "PT quote valid for",                     def: 7, min: 1, max: 90, unit: "days", by: "CEO", hint: "A PT quote can be billed until this many days after it is made; then it shows Expired." },
-    { key: "ptTrialsPerPerson",        label: "PT trials per person",                   def: 0, min: 0, max: 20, unit: "trials (0 = no limit)", by: "CEO", hint: "PT trials are CM / MXM assessments: no approval, no limit by default; repeats show as info only." },
+    { key: "ptTrialsPerPerson", adv: true,        label: "PT trials per person",                   def: 0, min: 0, max: 20, unit: "trials (0 = no limit)", by: "CEO", hint: "PT trials are booked by CM / MXM: no approval, no limit by default; repeats show as info only." },
     { key: "crossBranchOwnerChange",   label: "When another branch's staff works on a lead, owner changes", def: "On sale", options: ["On sale", "On first follow-up", "Never"], by: "CEO", hint: "On the trigger the lead moves to that staff's branch, they become the owner and the old owner's open follow-ups close (\"Taken over by <branch>\"). Never: owner and branch stay; the seller is only the sales rep." },
+    // #161 Release 2 · Settings › Club › Assessment (page: "assessment" = shown there, not on General settings). cap "" = no cap.
+    { key: "assessEveryDays",          label: "Re-assessment every",                    def: 45, min: 7, max: 365, unit: "days", by: "CEO", page: "assessment", hint: "Next due = close date + this many days. New clients are due on their join date." },
+    { key: "assessWindowDays",         label: "Finish window",                          def: 7, min: 1, max: 30, unit: "days", by: "CEO", page: "assessment", hint: "An assessment must be closed within this many days of its date; after that it shows Overdue in red." },
+    { key: "assessDailyCap", adv: true,           label: "Max new due per day (whole company)",    def: "", min: 1, max: 999, unit: "assessments (empty = no cap)", by: "CEO", page: "assessment", hint: "Smooths the load: the nightly job opens at most this many new Due assessments per day." },
     { key: "newLeadAssignment",        label: "New-lead assignment",                    def: "Manual", options: ["Manual", "Round-robin", "Round-robin among on-shift staff"], by: "CEO", hint: "Round-robin and on-shift round-robin come later (need shift data, docs/lead-lifecycle.md)." }
   ];
 
@@ -470,7 +477,7 @@
   people.push(
     L("p42", "Tanvi Shah", "90000 01275", "b3", "u10", "Trial", { createdAt: day(-4), lastActivityAt: day(-1), source: "Instagram",
       trials: [{ id: "tr13", type: "PT", kind: "free", packageId: "pk19", package: "PT Trial Session", from: day(0), to: day(0), price: 0, paid: 0, branchId: "b3", bookedByUserId: "u9", bookedAt: day(-1),
-        comment: "PT assessment · weight loss", trainerUserId: "u13", approverUserId: null, approval: "Not needed", endedFollowUpId: null }],
+        comment: "PT trial · weight loss", trainerUserId: "u13", approverUserId: null, approval: "Not needed", endedFollowUpId: null }],
       note: "EDGE (#111, #112): OPEN PT quote request from Rahul (SE) to Meera (MXM); Meera booked a PT trial with trainer Sanjay (no approval)" }),
     L("p43", "Manish Gupta", "90000 01276", "b1", "u6", "Negotiation", { createdAt: day(-3), lastActivityAt: day(-1), source: "Referral",
       note: "EDGE (#111, #113): OPEN Premium PT quote by Sunita (CM, trainer Deepak) + an EXPIRED quote -> Priya (SE) bills the open one, locked" }),
@@ -507,7 +514,7 @@
       createdAt: day(-130), lastActivityAt: day(-2), clientNo: "CL-0907", homeBranchId: "b1", joinedAt: day(-120), keyFob: "KF-S31-0030", photo: null,
       membership: { packageId: "pk7", package: "Annual Membership", saleType: "Paid", start: day(-120), end: day(245), price: 24000,
         discount: 0, discountReason: null, finalPrice: 24000, salesRepUserId: "u6", freeItems: [] },
-      note: "STORY (#137 J): Assessment #1 = PT trial, no quote -> No sale (System) -> Assessment #2 = quote by Sunita -> Buy PT by Priya" },
+      note: "STORY (#137 J): PT trial #1 = PT trial, no quote -> No sale (System) -> PT trial #2 = quote by Sunita -> Buy PT by Priya" },
     L("p52", "Yuvraj Malhotra", "90000 01292", "b1", "u6", "Contacted", { createdAt: day(-9), lastActivityAt: day(-1), source: "Google ads", temperature: "Hot", createdByUserId: "u7",
       ownerHistory: [{ from: "u7", to: "u6", at: day(-1, 15), by: "u4", how: "askOwn" }],
       note: "STORY (#137 J): Priya (Sec 31) asked to own Arjun's Sec 65 lead -> approved by Sunita (CM) -> lead MOVED to Sec 31, Arjun's call went to Priya" }),
@@ -556,9 +563,9 @@
   P("p22").membership.payment.total += 500; P("p22").membership.payment.paid += 500;
   P("p40").pt = { packageId: "pk9", package: "PT 12 Sessions", price: 12000, discount: 0, finalPrice: 12000, sessions: 12, start: day(-50), end: day(40),
     salesRepUserId: "u6", payment: pay(12000, null, [rc("S31-000091", day(-50), "u6", [["Card", 12000, "CARD-7710"]])]) };
-  // #130 assessments: Vivaan (Sec 31) had Assessment #1 95 days ago, no sale -> "Re-assess due" (setting 90 days).
+  // #130 assessments: Vivaan (Sec 31) had PT trial #1 95 days ago, no sale -> "PT trial again due" (setting 90 days).
   P("p7").trials = (P("p7").trials || []).concat([{ id: "tr20", type: "PT", kind: "free", packageId: "pk19", package: "PT Trial Session", from: day(-95), to: day(-95), price: 0, paid: 0,
-    branchId: "b1", bookedByUserId: "u4", bookedAt: day(-96), comment: "PT assessment · strength", trainerUserId: "u8", approverUserId: null, approval: "Not needed", endedFollowUpId: null }]);
+    branchId: "b1", bookedByUserId: "u4", bookedAt: day(-96), comment: "PT trial · strength", trainerUserId: "u8", approverUserId: null, approval: "Not needed", endedFollowUpId: null }]);
   // #138 C: package history for the Packages tab (Vivaan: 1 active + 2 past memberships + 1 past PT).
   P("p7").pastMemberships = [
     { packageId: "pk6", package: "Half-Yearly Membership", saleType: "Paid", start: day(-465), end: day(-283), price: 14000, discount: 0, finalPrice: 14000, salesRepUserId: "u6",
@@ -570,9 +577,9 @@
       payment: pay(12000, null, [rc("S31-000047", day(-300), "u6", [["UPI", 12000, "UPI-31000047"]])]) }];
   P("p24").pt = { packageId: "pk10", package: "PT 24 Sessions", price: 22000, discount: 0, finalPrice: 22000, sessions: 24, start: day(-40), end: day(140),
     salesRepUserId: "u13", trainerUserId: "u13", soldByUserId: "u11", quoteId: "q4", payment: pay(22000, dd(10), [rc("GC-000028", day(-40), "u11", [["UPI", 11000, "UPI-40012003"]])]) };
-  // #136: Zoya's Assessment #1 (PT trial with Sanjay, booked by Meera) -> quote q4 -> billed = Converted.
+  // #136: Zoya's PT trial #1 (PT trial with Sanjay, booked by Meera) -> quote q4 -> billed = Converted.
   P("p24").trials = [{ id: "tr30", type: "PT", kind: "free", packageId: "pk19", package: "PT Trial Session", from: day(-46), to: day(-46), price: 0, paid: 0,
-    branchId: "b3", bookedByUserId: "u9", bookedAt: day(-47), comment: "PT assessment · strength", trainerUserId: "u13", approverUserId: null, approval: "Not needed", endedFollowUpId: "sold" }];   // "sold": quote billed the same day, no Trial ended follow-up
+    branchId: "b3", bookedByUserId: "u9", bookedAt: day(-47), comment: "PT trial · strength", trainerUserId: "u13", approverUserId: null, approval: "Not needed", endedFollowUpId: "sold" }];   // "sold": quote billed the same day, no Trial ended follow-up
 
   // #137 J payments + PT for the stories.
   P("p50").membership.payment = pay(8500, null, [rc("GC-000033", day(-7, 18, 30), "u10", [["UPI", 65000, "UPI-50012990"]])]);
@@ -585,12 +592,12 @@
   P("p51").membership.payment = pay(24000, null, [rc("S31-000070", day(-120), "u6", [["Card", 24000, "CARD-8120"]])]);
   P("p51").trials = [{ id: "tr51", type: "PT", kind: "free", packageId: "pk19", package: "PT Trial Session", from: day(-40), to: day(-40), price: 0, paid: 0,
     branchId: "b1", bookedByUserId: "u4", bookedAt: day(-41), comment: "Back pain · light strength", trainerUserId: "u8", approverUserId: null, approval: "Not needed", endedFollowUpId: "none" }];
-  P("p51").assessClosed = { 1: day(-39, 2) };   // Assessment #1 closed No sale by the nightly job (logged below)
+  P("p51").assessClosed = { 1: day(-39, 2) };   // PT trial #1 closed No sale by the nightly job (logged below)
   P("p51").pt = { packageId: "pk9", package: "PT 12 Sessions", price: 12000, discount: 0, finalPrice: 12000, sessions: 12, start: day(-2), end: day(88),
     salesRepUserId: "u8", trainerUserId: "u8", soldByUserId: "u6", quoteId: "q6", payment: pay(12000, null, [rc("S31-000122", day(-2), "u6", [["UPI", 12000, "UPI-51012001"]])]) };
 
 
-  // ---------- #140 Part 11: PT assessment rounds, trials with days, forms, interests, sessions (one person per case) ----------
+  // ---------- #140 Part 11: PT trial rounds, trials with days, forms, interests, sessions (one person per case) ----------
   function C(id, name, mob, branchId, owner, ffId, fob, joined, extra) {
     return Object.assign({ id: id, kind: "Client", name: name, cc: "+91", mobile: mob, email: name.split(" ")[0].toLowerCase() + "@example.com", gender: null, birthDate: null,
       ffId: ffId, source: "Walk-in", temperature: "Warm", stage: "Converted", inquiryType: "Walk-in", campaign: null, ownerUserId: owner, branchId: branchId, remarks: null,
@@ -602,7 +609,7 @@
   function PTT(id, n0, count, trainer, slot, pkg, extra) {
     var paid = pkg === "pk20";
     return Object.assign({ id: id, type: "PT", kind: paid ? "paid" : "free", packageId: pkg, package: paid ? "PT Trial · 3 Sessions" : "PT Trial Session", from: day(n0, 6), to: day(n0 + count - 1, 21),
-      price: paid ? 1500 : 0, paid: paid ? 1500 : 0, branchId: "b3", bookedByUserId: "u9", bookedAt: day(n0 - 1), comment: "PT assessment", trainerUserId: trainer, approverUserId: null,
+      price: paid ? 1500 : 0, paid: paid ? 1500 : 0, branchId: "b3", bookedByUserId: "u9", bookedAt: day(n0 - 1), comment: "PT trial", trainerUserId: trainer, approverUserId: null,
       approval: "Not needed", endedFollowUpId: null, slot: slot, days: TD(n0, count, slot) }, extra || {});
   }
   people.push(
@@ -615,7 +622,7 @@
     C("p63", "Isha Batra", "90000 01303", "b3", "u11", "FF-30163", "KF-GC-0263", -30, { trials: [PTT("tr63", -1, 1, "u13", "19:00", "pk19")],
       note: "STORY (#140 A, C): Assessed (form done, package suggested) -> Ready to quote" }),
     C("p64", "Varun Sethi", "90000 01304", "b2", "u7", "FF-20164", "KF-S65-0264", -90, { trials: [Object.assign(PTT("tr64", -40, 1, "u15", "07:00", "pk19"), { branchId: "b2", bookedByUserId: "u14" })],
-      note: "STORY (#140 H): No sale by MXM (Price too high) 35 days ago -> Re-assess due (30 days)" }),
+      note: "STORY (#140 H): No sale by MXM (Price too high) 35 days ago -> PT trial again due (30 days)" }),
     C("p65", "Tanvi Kulkarni", "90000 01305", "b2", "u7", "FF-20165", "KF-S65-0265", -50, { trials: [Object.assign(PTT("tr65", -5, 3, "u15", "18:00", "pk20"), { branchId: "b2", bookedByUserId: "u14" })],
       note: "STORY (#140 F): all 3 trial days 'Client didn't come' -> trial ends -> No sale · Trial not attended" }),
     C("p66", "Aman Gill", "90000 01306", "b3", "u10", "FF-30166", "KF-GC-0266", -100, { trials: [PTT("tr66", -6, 1, "u13", "06:00", "pk19")],
@@ -722,17 +729,17 @@
     { personId: "p1", at: day(-4), kind: "note", text: "Priya noted: wants morning batch, 6–7 am", by: "u6" },
     // ---- #137 J stories ----
     { personId: "p50", at: day(-11, 11, 30), kind: "milestone", text: "Rahul asked Meera for a PT quote · weight loss, mornings", by: "u10" },
-    { personId: "p50", at: day(-10, 9), kind: "milestone", text: "Assessment #1 started · PT trial with Sanjay", by: "u9" },
-    { personId: "p50", at: day(-10, 18), kind: "milestone", text: "Quote sent (Assessment #1) · Premium PT 3 Months · 36 Sessions · ₹65,000 · valid till " + dd(-2).slice(8) + " " + new Date(dd(-2) + "T12:00").toLocaleDateString("en-IN", { month: "short" }), by: "u9" },
+    { personId: "p50", at: day(-10, 9), kind: "milestone", text: "PT trial #1 started · PT trial with Sanjay", by: "u9" },
+    { personId: "p50", at: day(-10, 18), kind: "milestone", text: "Quote sent (PT trial #1) · Premium PT 3 Months · 36 Sessions · ₹65,000 · valid till " + dd(-2).slice(8) + " " + new Date(dd(-2) + "T12:00").toLocaleDateString("en-IN", { month: "short" }), by: "u9" },
     { personId: "p50", at: day(-8, 10), kind: "note", text: "Anita noted: good story for the Golf Course team meeting", by: "u2" },
     { personId: "p50", at: day(-7, 18, 30), kind: "milestone", text: "Converted to Client · Premium PT 3 Months · 36 Sessions · ₹65,000", by: "u10" },
     { personId: "p50", at: day(-7, 18, 31), kind: "milestone", text: "Payment ₹65,000 received · UPI ₹65,000 · receipt GC-000033 · paid in full", by: "u10" },
-    { personId: "p50", at: day(-7, 18, 32), kind: "milestone", text: "Assessment #1 · Converted", by: "u10" },
-    { personId: "p51", at: day(-41), kind: "milestone", text: "Assessment #1 started · PT trial with Deepak", by: "u4" },
-    { personId: "p51", at: day(-39, 2), kind: "milestone", text: "Assessment #1 · No sale · trial ended without a quote", by: null },
-    { personId: "p51", at: day(-5), kind: "milestone", text: "Quote sent (Assessment #2) · PT 12 Sessions · ₹12,000 · no trial", by: "u4" },
+    { personId: "p50", at: day(-7, 18, 32), kind: "milestone", text: "PT trial #1 · Converted", by: "u10" },
+    { personId: "p51", at: day(-41), kind: "milestone", text: "PT trial #1 started · PT trial with Deepak", by: "u4" },
+    { personId: "p51", at: day(-39, 2), kind: "milestone", text: "PT trial #1 · No sale · trial ended without a quote", by: null },
+    { personId: "p51", at: day(-5), kind: "milestone", text: "Quote sent (PT trial #2) · PT 12 Sessions · ₹12,000 · no trial", by: "u4" },
     { personId: "p51", at: day(-2), kind: "milestone", text: "Bought PT · PT 12 Sessions · ₹12,000 · paid in full", by: "u6" },
-    { personId: "p51", at: day(-2, 11, 1), kind: "milestone", text: "Assessment #2 · Converted", by: "u6" },
+    { personId: "p51", at: day(-2, 11, 1), kind: "milestone", text: "PT trial #2 · Converted", by: "u6" },
     { personId: "p52", at: day(-2, 17), kind: "milestone", text: "Priya asked to own this lead · waiting for approval", by: "u6" },
     { personId: "p52", at: day(-1, 15), kind: "milestone", text: "Sunita approved Priya's Ask to own · moved from Sec 65 to Sec 31", by: "u4" },
     { personId: "p52", at: day(-1, 15, 1), kind: "milestone", text: "Owner changed from Arjun to Priya by Sunita", by: "u4",
@@ -969,14 +976,14 @@
       { id: "qr2", personId: "p50", askedUserId: "u9", byUserId: "u10", note: "Weight loss, mornings", at: day(-11, 11, 30), status: "Done", closedAt: day(-10, 18), quoteId: "q5" }
     ],
     ptQuotes: [
-      // #136: Zoya (client, Golf Course) Assessment #1 = PT trial with Sanjay -> quote by Meera -> billed by Pooja = Converted.
+      // #136: Zoya (client, Golf Course) PT trial #1 = PT trial with Sanjay -> quote by Meera -> billed by Pooja = Converted.
       { id: "q4", personId: "p24", packageId: "pk10", package: "PT 24 Sessions", trainerUserId: "u13", price: 22000, refPrice: 0, discount: 0, discountReason: null, discountReasonOther: null,
         validTill: dd(-39), note: "Strength, evenings", status: "Used", createdByUserId: "u9", createdAt: day(-46, 18), requestId: null, usedAt: day(-40), usedByUserId: "u11" },
       { id: "q1", personId: "p43", packageId: "pk17", package: "Quarterly + 12 PT", trainerUserId: "u8", price: 30000, refPrice: 8000, discount: 2200, discountReason: "Referral", discountReasonOther: null,
         validTill: dd(5), note: "Mornings, 3x a week", status: "Open", createdByUserId: "u4", createdAt: day(-2), requestId: null },
       { id: "q2", personId: "p43", packageId: "pk18", package: "Annual + 36 PT", trainerUserId: "u8", price: 95000, refPrice: 24000, discount: 0, discountReason: null, discountReasonOther: null,
         validTill: dd(-3), note: "Annual option", status: "Expired", createdByUserId: "u4", createdAt: day(-10), requestId: null },
-      // #137 J stories: Nandini's quote by Meera (MXM, billed by Rahul at conversion) · Suresh's Assessment #2 quote by Sunita (CM, bought by Priya).
+      // #137 J stories: Nandini's quote by Meera (MXM, billed by Rahul at conversion) · Suresh's PT trial #2 quote by Sunita (CM, bought by Priya).
       { id: "q5", personId: "p50", packageId: "pk23", package: "Premium PT 3 Months · 36 Sessions", trainerUserId: "u13", price: 65000, refPrice: 8500, discount: 0, discountReason: null, discountReasonOther: null,
         validTill: dd(-2), note: "Weight loss, mornings", status: "Used", createdByUserId: "u9", createdAt: day(-10, 18), requestId: "qr2", usedAt: day(-7, 18, 30), usedByUserId: "u10" },
       { id: "q6", personId: "p51", packageId: "pk9", package: "PT 12 Sessions", trainerUserId: "u8", price: 12000, refPrice: 0, discount: 0, discountReason: null, discountReasonOther: null,
@@ -1218,6 +1225,78 @@
         c.reason = c.reason || null; delete c.short; byB[c.branchId] = c.counted;
       });
     })();
+  })(window.DUMMY);
+  // ---------- #160–#163 Release 2 (docs/release-2-spec.md): Assessment, Onboarding checklist ----------
+  (function (D) {
+    function day(o, h, m) { var d = new Date(); d.setDate(d.getDate() + o); d.setHours(h == null ? 10 : h, m || 0, 0, 0); return d.toISOString(); }
+    function dd(o) { var d = new Date(); d.setDate(d.getDate() + o); return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
+    function P(id) { return D.people.filter(function (p) { return p.id === id; })[0]; }
+    D.r2GoLive = dd(-30);   // MOCKUP: release 2 went live 30 days ago (first due dates of existing clients spread over 45 days from here)
+    // Outcomes: CEO-editable list, each with a FIXED behaviour (next). for: "nopt" = client without PT, "pt" = client with PT, "any".
+    D.assessOutcomes = [
+      { id: "ao1", name: "Agreed to PT", for: "nopt", next: "quote", active: true },
+      { id: "ao2", name: "Give a PT trial", for: "nopt", next: "trial", active: true },
+      { id: "ao3", name: "Will think", for: "any", next: "followup", active: true },
+      { id: "ao4", name: "Not interested", for: "any", next: "reason", active: true },
+      { id: "ao5", name: "Trainer on track", for: "pt", next: "none", active: true },
+      { id: "ao6", name: "Needs improvement", for: "pt", next: "change", active: true },
+      { id: "ao7", name: "PT renewal recommended", for: "pt", next: "quote", active: true },
+      { id: "ao8", name: "Client did not come / refused", for: "any", next: "reason", active: true }
+    ];
+    // Forms list (like follow-up types): name · required · first time only / every time · active. A used form is never deleted.
+    D.assessForms = [
+      { id: "af1", name: "Pre-assessment (client-signed)", required: true, when: "first", active: true },
+      { id: "af2", name: "Fitness analysis", required: false, when: "every", active: true },
+      { id: "af3", name: "Assessment chart", required: false, when: "every", active: true },
+      { id: "af4", name: "Fitness consultation", required: false, when: "first", active: true },
+      { id: "af5", name: "Body scan (Evolt 360)", required: false, when: "every", active: true }
+    ];
+    // Onboarding checklist items: name · role · days to do · ONE fixed "ticks itself when" rule (or manual).
+    D.onboardItems = [
+      { id: "ob1", name: "FF ID", role: "SE", days: 0, rule: "ffId", active: true },
+      { id: "ob2", name: "Key fob", role: "SE", days: 0, rule: "keyFob", active: true },
+      { id: "ob3", name: "Documents / ID photo", role: "SE", days: 1, rule: "document", active: true },
+      { id: "ob4", name: "Client app login", role: "SE", days: 1, rule: "appLogin", active: true },
+      { id: "ob5", name: "Intro session", role: "GT trainer", days: 7, rule: "manual", active: true }
+    ];
+    D.onboardRules = [["ffId", "FF ID is saved"], ["keyFob", "A key fob is issued"], ["document", "A document is uploaded on the profile"], ["appLogin", "The client signs in to the client app the first time"], ["manual", "Manual: marked done with a comment"]];
+    // Onboarding facts on people (client app first sign-in; intro session assigned / done).
+    P("p50").appLoginAt = day(-6, 19);
+    P("p50").intro = { assignedUserId: "u13", assignedBy: "u9", assignedAt: day(-6, 12) };
+    P("p19").appLoginAt = day(-25, 20);
+    P("p19").intro = { assignedUserId: "u8", assignedBy: "u4", assignedAt: day(-26), doneAt: day(-22, 18), doneBy: "u8", comment: "Showed the floor, machines and locker; booked first class" };
+    D.docs.push({ personId: "p19", type: "ID proof", name: "Aadhaar copy.pdf", at: day(-26, 11), by: "u6" });
+    D.timeline.push(
+      { personId: "p19", at: day(-26, 11, 5), kind: "milestone", text: "Onboarding · Documents / ID photo ticked itself (document uploaded)", by: null },
+      { personId: "p19", at: day(-25, 20, 1), kind: "milestone", text: "Onboarding · Client app login ticked itself (first sign-in)", by: null },
+      { personId: "p19", at: day(-22, 18), kind: "milestone", text: "Onboarding · Intro session done · Showed the floor, machines and locker; booked first class", by: "u8" },
+      { personId: "p50", at: day(-6, 12), kind: "milestone", text: "Onboarding · Intro session assigned to Sanjay", by: "u9" });
+    // Assessments (the new regular check). status Due / InProgress / Closed; step = last step reached (1–5); by null = System.
+    function A(o) { return Object.assign({ status: "Due", by: null, note: "", createdAt: day(-1, 2), trainerUserId: null, assignedBy: null, date: null, windowEnd: null, step: 0, forms: {}, doctor: null, doctorNote: "", numbers: {}, goal: "", strengths: "", weak: "", outcome: null, outcomeNote: "", followUpDate: null, closedAt: null, closedBy: null, resched: [], ptTrialId: null }, o); }
+    D.assessments = [
+      A({ id: "as1", personId: "p60", branchId: "b3", dueDate: dd(-2), createdAt: day(-2, 2) }),
+      A({ id: "as2", personId: "p61", branchId: "b3", dueDate: dd(-4), createdAt: day(-4, 2), status: "InProgress", trainerUserId: "u13", assignedBy: "u9", date: dd(-3), windowEnd: dd(4), step: 3,
+        forms: { af1: "Pre-assessment Meghna (signed).pdf", af2: "Fitness analysis.jpg" }, doctor: "No" }),
+      A({ id: "as3", personId: "p62", branchId: "b3", dueDate: dd(-14), createdAt: day(-14, 2), status: "InProgress", trainerUserId: "u13", assignedBy: "u9", date: dd(-9), windowEnd: dd(-2), step: 2,
+        resched: [{ from: dd(-12), to: dd(-11), reason: "Client travelling", by: "u9", at: day(-13) }, { from: dd(-11), to: dd(-9), reason: "Client unwell", by: "u9", at: day(-11) }] }),
+      A({ id: "as4", personId: "p63", branchId: "b3", dueDate: dd(-24), createdAt: day(-24, 2), status: "Closed", trainerUserId: "u13", assignedBy: "u9", date: dd(-22), windowEnd: dd(-15), step: 5,
+        forms: { af1: "Pre-assessment Isha (signed).pdf", af5: "Evolt scan.pdf" }, doctor: "No", numbers: { height: 162, weight: 64, fat: 29, muscle: 42, visceral: 6, waist: 78 }, goal: "Lose 5 kg by March", strengths: "Good stamina", weak: "Lower back, posture",
+        outcome: "ao3", followUpDate: dd(3), outcomeNote: "Will decide after her trip", closedAt: day(-20, 18), closedBy: "u9" }),
+      A({ id: "as5", personId: "p24", branchId: "b3", dueDate: dd(-52), createdAt: day(-52, 2), status: "Closed", trainerUserId: "u13", assignedBy: "u9", date: dd(-51), windowEnd: dd(-44), step: 5,
+        forms: { af1: "Pre-assessment (signed).pdf" }, doctor: "No", numbers: { height: 175, weight: 82, fat: 24 }, outcome: "ao5", closedAt: day(-50, 17), closedBy: "u9" }),
+      A({ id: "as6", personId: "p50", branchId: "b3", dueDate: dd(-8), createdAt: day(-8, 2), status: "Closed", trainerUserId: "u13", assignedBy: "u9", date: dd(-8), windowEnd: dd(-1), step: 5,
+        forms: { af1: "Pre-assessment Nandini (signed).pdf", af2: "Fitness analysis.pdf" }, doctor: "No", numbers: { height: 160, weight: 70, fat: 33, waist: 84 }, goal: "Get fit for the wedding", strengths: "Motivated", weak: "Knees",
+        outcome: "ao1", outcomeNote: "Premium PT 3 months", closedAt: day(-8, 18), closedBy: "u9" }),
+      A({ id: "as7", personId: "p66", branchId: "b3", dueDate: dd(-12), createdAt: day(-12, 2), status: "Closed", assignedBy: "u9", trainerUserId: "u13", date: dd(-11), windowEnd: dd(-4), step: 5,
+        outcome: "ao8", outcomeNote: "Did not come twice, will try next cycle", closedAt: day(-3, 19), closedBy: "u9" }),
+      // SE "PT interest" on a client opens an assessment now (Due today, by the SE).
+      A({ id: "as8", personId: "p19", branchId: "b1", dueDate: dd(0), createdAt: day(0, 9, 15), by: "u6", note: "PT interest from Priya · Client asked · wants to build strength" })
+    ];
+    D.timeline.push(
+      { personId: "p61", at: day(-3, 11), kind: "milestone", text: "Assessment started · trainer Sanjay · finish within 7 days", by: "u9" },
+      { personId: "p63", at: day(-20, 18), kind: "milestone", text: "Assessment closed · Will think · follow-up set", by: "u9" },
+      { personId: "p50", at: day(-8, 18), kind: "milestone", text: "Assessment closed · Agreed to PT · quote next", by: "u9" },
+      { personId: "p19", at: day(0, 9, 15), kind: "milestone", text: "Assessment due today · PT interest from Priya", by: "u6" });
   })(window.DUMMY);
   packages.forEach(function (p) { p.tenantId = "t1"; });
 })();

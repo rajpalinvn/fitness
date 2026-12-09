@@ -62,12 +62,12 @@ S(C + "?as=p24", 390, "CEO", function () { ok("2 client app 390: no horizontal s
 S(CLI, 1280, "CEO", function () {
   ok("3 no status / branch / rep dropdowns in the row", !q("#fStatus") && !q("#fBranch") && !q("#mBranch") && !q("#fRep"));
   ok("3 row: search + Owner (who follows up) + Pending; More filters: Sales rep (who sold), Joined from / to", !!q(".filter-bar #fOwner") && /who follows up/i.test(q("#fOwner").title) && !!q(".filter-bar #fPending") && /who sold/i.test(text("#moreFilters")) && !!q("#moreFilters #mRep") && !!q("#fFrom") && !!q("#fTo") && !q("#fBal") && !q("#fPt"));
-  ok("3 one Pending filter: Any · Key fob · Payment due · Pending issue · FF ID", Array.prototype.map.call(q("#fPending").options, function (o) { return o.text; }).join("|") === "Pending: any|Key fob pending|Payment due|Pending issue|FF ID pending");
+  ok("3 one Pending filter: Any · Key fob · Payment due · Pending issue · FF ID", Array.prototype.map.call(q("#fPending").options, function (o) { return o.text; }).join("|") === "Pending: any|Key fob pending|Payment due|Pending issue|FF ID pending|Onboarding pending");
   ok("3 Needs attention on its own row; 4 status cards", !!q('#attnRow [data-card="attention"]') && qa("#pipeline [data-card]").length === 4 && /Active[\s\S]*Renewal due[\s\S]*Expired[\s\S]*Ex-client/.test(text("#pipeline")));
   ok("3 PT tag next to the name, no PT column", !!q("#rows [data-pt-tag]") && !/>PT</.test(q("#clientTable thead").innerHTML));
   setv(q("#fSearch"), "KF-S65-0110"); ok("3 search matches key fob", qa("#rows tr[data-id]").length === 1); setv(q("#fSearch"), "");
   ok("3 showing line", /Showing \d+ of \d+ clients/.test(text("#activeFilters")));
-  ok("3 reason chips: 4", qa("[data-reason]").length === 4 && /Key fob pending[\s\S]*Payment due[\s\S]*Pending issue[\s\S]*FF ID pending/.test(text("#reasonChips")));
+  ok("3 reason chips: 5 (#162 Onboarding pending)", qa("[data-reason]").length === 5 && /Key fob pending[\s\S]*Payment due[\s\S]*Pending issue[\s\S]*FF ID pending[\s\S]*Onboarding pending/.test(text("#reasonChips")));
   click(q('[data-card="expired"]'));
   ok("3 card click = filter, shows active", q('[data-card="expired"]').classList.contains("selected") && !!q('[data-card="expired"] [data-card-on]') && /filters:/.test(text("#activeFilters")));
   click(q('[data-card="expired"]'));
@@ -84,15 +84,15 @@ S(CLI, 1024, "CEO", function () { ok("3 1024: no page scroll", noHScroll()); });
 // ---------- 4. PT clients page (#152) ----------
 S(PTC, 1280, "CEO", function () {
   ok("4 sidebar CRM has PT clients (active)", /PT clients/.test(text(".nav-item.active")));
-  ok("4 8 cards", qa("#ptCards [data-card]").length === 8 && /Never assessed[\s\S]*Trial running[\s\S]*Quote sent[\s\S]*Starting soon[\s\S]*PT active[\s\S]*Low sessions[\s\S]*On hold[\s\S]*Re-assess due/.test(text("#ptCards")));
-  ok("4 columns", /Client\s*PT package\s*Trainer\s*Sessions used \/ unlocked \/ left\s*PT ends\s*Next session\s*Assessment\s*Actions/.test(text("#ptTable thead")));
+  ok("4 8 cards", qa("#ptCards [data-card]").length === 8 && /Trial running[\s\S]*Trial done[\s\S]*Quote sent[\s\S]*Starting soon[\s\S]*PT active[\s\S]*Low sessions[\s\S]*On hold[\s\S]*PT ended/.test(text("#ptCards")));
+  ok("4 columns", /Client\s*PT package\s*Trainer\s*Sessions used \/ unlocked \/ left\s*PT ends\s*Next session\s*PT trial\s*Actions/.test(text("#ptTable thead")));
   ok("4 rows + progress bars", qa("#ptRows tr[data-id]").length > 0 && qa("#ptRows .wbar").length > 0);
   ok("4 max 3 actions per row", Array.prototype.every.call(qa("#ptRows tr"), function (r) { return r.querySelectorAll(".row-actions .btn").length <= 3; }));
   ok("4 active clients only", Array.prototype.every.call(qa("#ptRows tr[data-id]"), function (r) { var k = A().clientStatus(A().byId(D().people, r.dataset.id)).key; return k === "active" || k === "renewal"; }));
-  click(q('#ptCards [data-card="never"]'));
-  ok("4 card filters", qa("#ptRows tr[data-id]").length > 0 && Array.prototype.every.call(qa("#ptRows tr[data-id]"), function (r) { return A().PtClients.state(A().byId(D().people, r.dataset.id)) === "never"; }) && /Showing/.test(text("#pFilters")));
-  ok("4 Book PT trial on Never assessed", !!q('#ptRows [data-act="trial"]'));
-  click(q('#ptCards [data-card="never"]'));
+  click(q('#ptCards [data-card="trialdone"]'));
+  ok("4 card filters", qa("#ptRows tr[data-id]").length > 0 && Array.prototype.every.call(qa("#ptRows tr[data-id]"), function (r) { return A().PtClients.state(A().byId(D().people, r.dataset.id)) === "trialdone"; }) && /Showing/.test(text("#pFilters")));
+  ok("4 Book PT trial on Trial done (#162)", !!q('#ptRows [data-act="trial"]'));
+  click(q('#ptCards [data-card="trialdone"]'));
   setv(q("#pLow"), true, "change"); q("#pLow").checked = true; q("#pLow").dispatchEvent(new (W().Event)("change", { bubbles: true }));
   ok("4 low sessions filter", Array.prototype.every.call(qa("#ptRows tr[data-id]"), function (r) { var p = A().byId(D().people, r.dataset.id); return p.pt && p.pt.sessions - Math.min(A().ptUnlockedOf(p), A().PT.used(p)) <= 2; }));
   q("#pLow").checked = false; q("#pLow").dispatchEvent(new (W().Event)("change", { bubbles: true }));
@@ -101,7 +101,7 @@ S(PTC, 1280, "CEO", function () {
   ok("4 PT cards not on Clients page (see 3)", true);
   ok("4 no bad text / no page scroll", !badText() && noHScroll(), badText());
 });
-S(PTC, 1280, "Sales Executive", function () { ok("4 SE: no access + no sidebar item", !!q("#stateBox .state") && !/PT clients/.test(text(".sidebar"))); });
+S(PTC, 1280, "Sales Executive", function () { ok("4 SE: Own (#162): sidebar item, only own clients, no MXM actions", /PT clients/.test(text(".sidebar")) && !q("#ptRows [data-act=trial]") && !q("#ptRows [data-act=trainer]")); });
 S(PTC, 1280, "MXM", function () { ok("4 MXM: sees PT clients", qa("#ptRows tr[data-id]").length > 0); });
 S(CLI, 1280, "MXM", function () { ok("4 Clients: no PT cards", !q("[data-ptw]") && !q("#ptWork")); });
 
@@ -110,13 +110,13 @@ S(LEADS, 1280, "CEO", function () {
   var P = function (id) { return A().byId(D().people, id); }, T = A().Trial;
   var lead = D().people.filter(function (p) { return p.kind !== "Client" && p.stage !== "Lost" && p.stage !== "Converted"; })[0];
   ok("5 lead can get a PT trial", T.canBook(lead).show && !T.canBook(lead).disabled && T.ptPackagesFor(lead).length > 0);
-  ok("5 active client: PT trial", T.canBook(P("p18")).show && T.canBook(P("p18")).ptOnly);
+  ok("5 active client: PT trial; never with a running PT (#160)", T.canBook(P("p13")).show && T.canBook(P("p13")).ptOnly && !T.canBook(P("p18")).show);
   ok("5 expired client: PT trial now allowed", T.canBook(P("p21")).show && T.canBook(P("p21")).ptOnly);
   ok("5 ex-client: can book (PT included)", T.canBook(P("p22")).show && T.ptPackagesFor(P("p22")).length > 0);
   var pts = D().packages.filter(function (x) { return x.isTrial && x.category === "PT"; });
-  ok("5 'New clients only' / requires membership don't hide PT trials", pts.filter(function (x) { return x.active && x.branchIds.indexOf(P("p18").branchId) > -1; }).length === T.ptPackagesFor(P("p18")).length);
+  ok("5 'New clients only' / requires membership don't hide PT trials", pts.filter(function (x) { return x.active && x.branchIds.indexOf(P("p13").branchId) > -1; }).length === T.ptPackagesFor(P("p13")).length);
   var keep = pts.map(function (x) { return x.active; }); pts.forEach(function (x) { x.active = false; });
-  A().PTUI.bookTrial("p18");
+  A().PTUI.bookTrial("p13");
   ok("5 no PT trial package: message + button disabled", /No PT trial package for this branch — ask the CEO to add one/.test(text("#ptTrialMode, [data-no-pt-pkg]")) && !!q("[data-bt-save][disabled]"), text("[data-no-pt-pkg]"));
   pts.forEach(function (x, i) { x.active = keep[i]; });
   A().closeAll(); A().closeAll();

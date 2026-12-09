@@ -3,8 +3,8 @@
    Rules come from App.PT (app.js); modals from App.PTUI (day log, fitness form). Dummy data: shared/data.js only. */
 (function () {
   var D = window.DUMMY, esc = App.esc, icon = App.icon, PT = App.PT;
-  var KEY = "mock.trainerId", S = { tab: "today", state: "normal", day: App.todayIso() };
-  var TABS = [{ k: "today", t: "Today", ic: "today" }, { k: "clients", t: "My clients", ic: "clients" }, { k: "avail", t: "Availability", ic: "calendar" }, { k: "trials", t: "My trials", ic: "note" }];
+  var KEY = "mock.trainerId", S = { tab: ((/[?&]tab=(today|clients|avail|trials|assess)\b/.exec(location.search) || [])[1]) || "today", state: "normal", day: App.todayIso() };
+  var TABS = [{ k: "today", t: "Today", ic: "today" }, { k: "clients", t: "My clients", ic: "clients" }, { k: "avail", t: "Availability", ic: "calendar" }, { k: "trials", t: "My trials", ic: "note" }, { k: "assess", t: "Assessments", ic: "assessments" }];
   function ss(k, v) { try { if (v === undefined) return sessionStorage.getItem(k); if (v === null) sessionStorage.removeItem(k); else sessionStorage.setItem(k, v); } catch (e) { return null; } }
   function trainers() { return D.users.filter(function (u) { return u.roleKey === "TRAINER" && u.active !== false; }); }
   function meId() { var q = /[?&]as=(u\d+)/.exec(location.search); return (q && q[1]) || ss(KEY); }
@@ -29,13 +29,26 @@
     if (S.state === "error") { b.innerHTML = '<div class="mcard state">' + icon("alert") + '<h3>Couldn\'t load</h3><p class="muted">Check your connection.</p><button class="btn btn-primary" data-retry>Retry</button></div>'; return; }
     // #149: tablet / desktop (768 px+) = staff-style page header + filter row + table; phone keeps the cards.
     var wide = App.mappWide(768), T = { today: wToday, clients: wClients, trials: wTrials };
-    b.innerHTML = wide && T[S.tab] ? '<div class="mwide" data-wide="' + S.tab + '">' + T[S.tab](u) + "</div>" : { today: today, clients: clients, avail: avail, trials: trials }[S.tab](u);
+    b.innerHTML = wide && T[S.tab] ? '<div class="mwide" data-wide="' + S.tab + '">' + T[S.tab](u) + "</div>" : { today: today, clients: clients, avail: avail, trials: trials, assess: assess }[S.tab](u);
     b.oninput = function (e) { if (e.target.id === "wSearch") { S.q = e.target.value; var pos = e.target.selectionStart; render(); var i = el().querySelector("#wSearch"); if (i) { i.focus(); i.setSelectionRange(pos, pos); } } };
     Array.prototype.forEach.call(b.querySelectorAll("select[data-enh]"), function (x) { App.enhanceSelect && App.enhanceSelect(x); });
     App.fillIcons && App.fillIcons(b);
     b.onclick = onClick; b.onchange = onChange;
   }
 
+  // ---------- #161 / #162 Release 2: assessments assigned to me (steps 2–4) + intro sessions (onboarding) ----------
+  function assess(u) {
+    var AS = App.Assessment, OB = App.Onboarding; if (!AS) return "";
+    var mine = S.state === "empty" ? [] : D.assessments.filter(function (r) { return r.trainerUserId === u.id && r.status !== "Closed"; });
+    var intro = S.state === "empty" ? [] : D.people.filter(function (p) { return p.intro && p.intro.assignedUserId === u.id && !p.intro.doneAt; });
+    return '<h2 class="msec">My assessments</h2>' + (mine.length ? mine.map(function (r) { var p = App.byId(D.people, r.personId);
+        return '<div class="mcard" data-my-assess="' + r.id + '"><div class="mcard-row"><h3>' + esc(p.name) + "</h3>" + AS.badge(r) + '</div><div class="cell-sub' + (AS.overdue(r) ? " text-danger" : "") + '">' + esc(AS.detail(r)) + "</div>" +
+          '<div class="mbtns"><button class="btn btn-primary" data-r2="asWork" data-modal="1" data-id="' + r.id + '">Forms, numbers and notes</button></div><p class="hint">The MXM / CM chooses the outcome and closes it.</p></div>'; }).join("")
+        : '<div class="mcard state"><p class="muted">No assessment assigned to you.</p></div>') +
+      '<h2 class="msec">Intro sessions (onboarding)</h2>' + (intro.length ? intro.map(function (p) { var it = OB.items(p).filter(function (x) { return x.i.rule === "manual"; })[0];
+        return '<div class="mcard" data-pid="' + p.id + '" data-my-intro="' + p.id + '"><div class="mcard-row"><h3>' + esc(p.name) + "</h3>" + (it && it.late ? '<span class="badge badge-danger">Late</span>' : '<span class="badge badge-warning">To do</span>') + '</div><div class="cell-sub">Due ' + esc(it ? App.fmtIsoDate(it.due) : "—") + " · " + esc(App.branchName(p.branchId)) + '</div><div class="mbtns"><button class="btn btn-primary" data-r2="obDone">Mark done</button></div></div>'; }).join("")
+        : '<div class="mcard state"><p class="muted">No intro session waiting.</p></div>');
+  }
   // ---------- Today: trials + sessions for one day ----------
   function itemCard(x) {
     if (x.k === "trial") {
@@ -130,7 +143,7 @@
   function wTrials(u) {
     var l = trialList(u);
     return head("My trials", l.length + (l.length === 1 ? " trial" : " trials"), "") + '<p class="muted">Log each day, then fill the fitness form.</p>' +
-      '<div class="table-wrap" data-grid="trials"><table class="table"><thead><tr><th>Client</th><th>Trial</th><th>Days logged</th><th>Next day</th><th>Assessment</th><th>Actions</th></tr></thead><tbody>' +
+      '<div class="table-wrap" data-grid="trials"><table class="table"><thead><tr><th>Client</th><th>Trial</th><th>Days logged</th><th>Next day</th><th>PT trial</th><th>Actions</th></tr></thead><tbody>' +
       (l.length ? l.map(function (x) {
         var days = PT.trialDays(x.t), logged = days.filter(function (d) { return PT.logOf(x.t, d.date); }).length, form = x.a && PT.formOf(x.p, x.a.n),
           due = days.filter(function (d) { return d.date <= App.todayIso() && !PT.logOf(x.t, d.date); })[0], nx = days.filter(function (d) { return d.date >= App.todayIso(); })[0];

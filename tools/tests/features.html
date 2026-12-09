@@ -58,7 +58,7 @@ load(LEADS, function () {
           step("settings page", function () {
             ok("settings is a real page (sidebar link active)", !!q('.nav-item.active[data-tip="Settings"]'));
             ok("5 display rows", qa(".pref-row").length === 5);
-            ok("#157 8 page cards (one per settings page, no duplicate routes) + 3 coming soon", qa("a.soon-card").length === 8 && !!q('a.soon-card[href="pt-sessions.html"]') && !!q('a.soon-card[href="followups.html"]') && !!q('a.soon-card[href="branches.html"]') && qa(".soon-card").length === 11 && !!q('a.soon-card[href="values.html"]') && !q('a.soon-card[href*="tab="]'), qa("a.soon-card").length);
+            ok("#157 10 page cards (#163 + Assessment, Onboarding; no duplicate routes) + 3 coming soon", qa("a.soon-card").length === 10 && !!q('a.soon-card[href="assessment.html"]') && !!q('a.soon-card[href="onboarding.html"]') && !!q('a.soon-card[href="pt-sessions.html"]') && !!q('a.soon-card[href="followups.html"]') && !!q('a.soon-card[href="branches.html"]') && qa(".soon-card").length === 13 && !!q('a.soon-card[href="values.html"]') && !q('a.soon-card[href*="tab="]'), qa("a.soon-card").length);
             ok("defaults applied as attributes", Dc().documentElement.getAttribute("data-drawer") === "70" && Dc().documentElement.getAttribute("data-density") === "comfortable");
             var sp = tok("--space-4"), fs = tok("--font-size-md");
             click(q('[data-pref="density"][data-val="compact"]'));

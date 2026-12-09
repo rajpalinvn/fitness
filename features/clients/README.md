@@ -105,7 +105,11 @@ Width (#140 N, replaces #138 A): the columns stay as they were; the table only g
 Ready for review
 
 ## PT work cards (#130)
-For users with `pt.quote` (MXM, CM, RM, CEO): a second card row **PT work** with Never assessed · Trial running · Quote sent · Re-assess due · PT active (active clients only, one card each, in that order). Click = filter (tag "PT work: …"); click again = clear. Re-assess due = the last assessment ended at least Settings "Re-assess PT after" days ago (default 90) and no PT is running. MXM now sees the branch's clients (`clients.view` Branch).
+For users with `pt.quote` (MXM, CM, RM, CEO): a second card row **PT work** with No PT trial yet · Trial running · Quote sent · PT trial again due · PT active (active clients only, one card each, in that order). Click = filter (tag "PT work: …"); click again = clear. PT trial again due = the last assessment ended at least Settings "Re-assess PT after" days ago (default 90) and no PT is running. MXM now sees the branch's clients (`clients.view` Branch).
 
 ## Part 7 (#136)
-Client profiles show the PT assessment card. An SE can Request PT quote on an active client; the owner SE bills an Open quote with "Buy PT" (see conversion README). MXM work cards use the same rounds (Re-assess due = last round closed N days ago).
+Client profiles show the PT trial card. An SE can Request PT quote on an active client; the owner SE bills an Open quote with "Buy PT" (see conversion README). MXM work cards use the same rounds (PT trial again due = last round closed N days ago).
+
+## Part 21 (#162)
+- Needs attention adds the chip **Onboarding pending** (onboarding checklist not complete); the Pending filter has the same option.
+- More filters › **No PT** = never had a PT trial, a quote or PT.

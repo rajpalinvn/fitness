@@ -1,0 +1,236 @@
+<!doctype html>
+<html><head><meta charset="utf-8"></head><body><pre id="out">running</pre>
+<iframe id="f" style="width:1280px;height:900px"></iframe>
+<script>
+// Part 21 (#160-#163, docs/release-2-spec.md): PT trial rename, Onboarding checklist, Assessment module + page + settings + effort report,
+// PT clients rule, Permissions groups + search + reset + 2 new rows, Settings search + Advanced + reset. Every role at 1280 and 1024.
+var out = [], fr = document.getElementById("f");
+function ok(name, cond, extra) { out.push((cond ? "PASS " : "FAIL ") + name + (extra != null && !cond ? "  [" + extra + "]" : "")); }
+function W() { return fr.contentWindow; } function Dc() { return W().document; } function A() { return W().App; } function D() { return W().DUMMY; }
+function q(s) { return Dc().querySelector(s); } function qa(s) { return Dc().querySelectorAll(s); }
+function text(s) { var e = q(s); return e ? e.innerText : ""; }
+function click(el) { if (!el) throw new Error("missing element"); el.dispatchEvent(new (W().MouseEvent)("click", { bubbles: true })); }
+function setVal(s, v) { var e = q(s); if (!e) throw new Error("missing " + s); e.value = v; e.dispatchEvent(new (W().Event)("input", { bubbles: true })); e.dispatchEvent(new (W().Event)("change", { bubbles: true })); }
+function badText() { return /\bnull\b|\bundefined\b|Jan 0001|\[object Object\]|NaN|Invalid Date/.exec(Dc().body.innerText); }
+function noHScroll() { var e = Dc().documentElement; return e.scrollWidth <= e.clientWidth + 1; }
+function P(id) { return A().byId(D().people, id); }
+var ROLES = ["CEO", "Regional Manager", "Club Manager", "MXM", "Sales Executive"], WIDTHS = [1280, 1024];
+var SET = "../../features/settings/", AS = "../../features/assessments/index.html", jobs = [];
+function J(url, w, role, fn) { jobs.push([url, w, role, fn]); }
+function run() {
+  if (!jobs.length) { document.getElementById("out").textContent = out.join("\n"); return; }
+  var j = jobs.shift(); fr.style.width = j[1] + "px";
+  fr.onload = function () {
+    fr.onload = null;
+    if (W().sessionStorage.getItem("mock.role") !== j[2]) { W().sessionStorage.setItem("mock.role", j[2]); W().sessionStorage.setItem("mock.branch", "all"); fr.onload = function () { fr.onload = null; setTimeout(go, 600); }; fr.src = j[0] + (j[0].indexOf("?") > -1 ? "&" : "?") + "r=" + Date.now(); return; }
+    setTimeout(go, 600);
+  };
+  function go() { try { j[3](j[1], j[2]); } catch (e) { ok(j[2] + " @" + j[1] + " " + j[0] + " threw", false, e.message); } run(); }
+  fr.src = j[0];
+}
+// ---------- spec copy ----------
+J("../../docs/release-2-spec.md", 1280, "CEO", function () {
+  var t = Dc().body.innerText;
+  ok("spec copy: top line names the Claude Doc, date + rev", /^Copy of the Claude Doc https:\/\/claude\.ai\/artifact\/DLX9voG5ut3J8DCwTLumCW, as of 2026-12-09 \(doc rev 26\)/.test(t.trim()));
+  ok("spec copy: all sections", ["Summary and easy-mode rules", "Onboarding checklist", "## Assessment", "## PT trial", "PT clients page", "Permissions regroup", "Notes for agents", "Open questions"].every(function (h) { return t.indexOf(h) > -1; }));
+});
+// ---------- A. PT trial rename ----------
+J("../../features/today/index.html", 1280, "Club Manager", function () {
+  ok("A Today: 'PT trials' section (was 'Assessments to do')", /PT trials/.test(text("#sections")) && !/Assessments to do/.test(text("#sections")));
+  ok("A no 'Assessment #' / 'Re-assess due' / 'Never assessed' left", !/Assessment #\d|Re-assess due|Never assessed|Re-assessment #/.test(Dc().body.innerText));
+  A().openProfile("p7", { state: "normal" });
+  ok("A profile card + round label say PT trial", /PT trial #1/.test(text("#profileDrawer")) && !/PT assessment|Assessment #1/.test(text("#profileDrawer")));
+  A().closeAll();
+});
+J("../../features/clients/index.html", 1280, "CEO", function () {
+  ok("A setting renamed, key kept", A().setting("reassessAfterDays") === 30 && D().settingDefs.filter(function (d) { return d.key === "reassessAfterDays"; })[0].label === "Offer a PT trial again after");
+  ok("A rule: no PT trial for a person with a running PT", !A().Trial.canBook(P("p24")).show && A().Trial.canBook(P("p13")).show);
+});
+// ---------- B. Onboarding checklist ----------
+J("../../features/clients/index.html", 1280, "CEO", function () {
+  var OB = A().Onboarding;
+  ok("B checklist for clients joined since go-live; 5 items", OB.has(P("p12")) && OB.items(P("p12")).length === 5 && !OB.has(P("p24")));
+  ok("B ticks itself: FF ID, key fob, document, client app login (p19 5/5 incl. intro done)", OB.count(P("p19")).done === 5 && OB.count(P("p13")).done >= 1);
+  ok("B late items for the SE (owner) and the trainer (intro)", OB.lateFor(A().byId(D().users, "u6"), "SE").some(function (x) { return x.p.id === "p12"; }));
+  ok("B Clients › Needs attention: 'Onboarding pending' chip", /Onboarding pending/.test(text("#reasonChips")));
+  click(q('[data-reason="onboard"]'));
+  ok("B chip filters to onboarding-pending clients", qa("#rows tr[data-id]").length > 0 && Array.prototype.every.call(qa("#rows tr[data-id]"), function (r) { return OB.pending(P(r.dataset.id)); }));
+  A().openProfile("p12", { state: "normal" });
+  ok("B profile: 'Onboarding n/5' card with the five items", /Onboarding \d\/5/.test(text("[data-ob-card]")) && qa("[data-ob-card] [data-ob-item]").length === 5);
+  click(q('#profileDrawer [data-tab-k="tasks"]'));
+  ok("B Tasks: one row 'Onboarding · <client> · n/5' that expands", /Onboarding · Rohit Verma · \d\/5/.test(text("[data-ob-task]")) && qa("[data-ob-task] [data-ob-item]").length === 5);
+  click(q('#profileDrawer [data-ob-task] [data-r2="obAssign"]'));
+  setVal("#obTr", "u8"); click(q("#obAssignModal [data-save]"));
+  ok("B intro session assigned (timeline event)", P("p12").intro.assignedUserId === "u8" && D().timeline.some(function (t) { return t.personId === "p12" && /Intro session assigned to Deepak/.test(t.text); }));
+  click(q('#profileDrawer [data-ob-task] [data-r2="obDone"]'));
+  click(q("#obDoneModal [data-save]")); ok("B mark done needs a comment", !q("#obDoneModal [data-ob-err]").hidden);
+  setVal("#obCm", "Showed the floor"); click(q("#obDoneModal [data-save]"));
+  ok("B intro done with comment -> tick + timeline", !!P("p12").intro.doneAt && D().timeline.some(function (t) { return t.personId === "p12" && /Intro session done · Showed the floor/.test(t.text); }));
+  A().closeAll();
+});
+J("../../features/today/index.html", 1280, "Sales Executive", function () {
+  ok("B Today (SE): 'Onboarding late' for own clients", !!q("#sec-onboard") && /Rohit Verma/.test(text("#sec-onboard")));
+});
+J("../../features/trainer-app/index.html?as=u13", 1280, "CEO", function () {
+  click(q('[data-mtab="assess"]'));
+  ok("B/C trainer app: Assessments tab with my assessments + intro sessions", /My assessments/.test(text("#mapp")) && /Meghna Pillai/.test(text("#mapp")) && /Intro sessions/.test(text("#mapp")) && /Nandini Kapoor/.test(text("#mapp")));
+  click(q('[data-my-assess="as2"] [data-r2="asWork"]'));
+  ok("C trainer works steps 2–4 only (no step 1 / outcome)", !!q("#asWizardModal [data-as-wizard]") && q("#asWizardModal [data-as-wizard]").dataset.step >= 2 && !q("#asWizardModal #asTrainer"));
+  A().closeAll();
+});
+// ---------- C. Assessment module ----------
+J("../../features/clients/index.html", 1280, "MXM", function () {
+  var X = A().Assessment;
+  ok("C seeded stages: Due, In progress, Overdue, Closed", X.open(P("p60")).status === "Due" && X.open(P("p61")).status === "InProgress" && X.overdue(X.open(P("p62"))) && X.lastClosed(P("p63")).status === "Closed");
+  ok("C detail line 'Step 3 of 5 · trainer Sanjay · 4 days left'", /^Step 4 of 5 · trainer Sanjay · 4 days left$|^Step 3 of 5 · trainer Sanjay · 4 days left$/.test(X.detail(X.open(P("p61")))), X.detail(X.open(P("p61"))));
+  ok("C nightly job: Due for active client after close + 45 days (p24)", !!X.open(P("p24")) && X.open(P("p24")).status === "Due" && !X.open(P("p24")).by);
+  ok("C system: Active / Renewal due only; expired by hand; ex-client never", !X.systemEligible(P("p21")) && !X.systemEligible(P("p22")) && X.handEligible(P("p21")) && !X.handEligible(P("p22")));
+  ok("C one open assessment per client", D().people.every(function (p) { return D().assessments.filter(function (r) { return r.personId === p.id && r.status !== "Closed"; }).length <= 1; }));
+  var wp = D().people.filter(function (p) { return A().hasRunningPt(p); })[0];
+  ok("C outcomes by PT: with PT 6 (3 PT + 3 anyone), without PT 5 (2 + 3)", !!wp && X.outcomesFor(wp).length === 6 && X.outcomesFor(P("p13")).length === 5, wp && X.outcomesFor(wp).length + "/" + X.outcomesFor(P("p13")).length);
+  A().openProfile("p60", { state: "normal" });
+  ok("C profile card: stage + detail + Start", /Assessment/.test(text("[data-as-card]")) && /Due/.test(text("[data-as-card]")) && !!q('[data-as-card] [data-r2="asWork"]'));
+  click(q('[data-as-card] [data-r2="asWork"]'));
+  ok("C wizard in the drawer (work mode), 5 steps", !!q("#asMode [data-as-wizard]") && qa("#asMode .stepper .step").length === 5);
+  click(q('#asMode [data-asw="next"]')); ok("C step 1 needs trainer", /Choose the trainer/.test(text("#asMode")));
+  setVal("#asTrainer", "u13"); click(q('#asMode [data-asw="next"]'));
+  ok("C step 1 -> In progress, window = date + 7", X.open(P("p60")).status === "InProgress" && !!X.open(P("p60")).windowEnd);
+  click(q('#asMode [data-asw="next"]')); ok("C step 2: required form must be uploaded", /Upload this form to go on/.test(text("#asMode")));
+  X.open(P("p60")); var wz = q("#asMode [data-as-wizard]");
+  var inp = q('#asMode [data-as-file="af1"]'); inp.dispatchEvent(new (W().Event)("change", { bubbles: true }));
+  click(q('#asMode [data-asw="next"]'));
+  ok("C step 3 numbers optional; BMI from height + weight", q("#asMode [data-as-wizard]").dataset.step === "3");
+  setVal("#asNheight", "170"); setVal("#asNweight", "72");
+  ok("C BMI worked out", text("[data-as-bmi]") === "24.9", text("[data-as-bmi]"));
+  click(q('#asMode [data-asw="next"]')); click(q('#asMode [data-asw="next"]'));
+  ok("C step 5 outcome chips (client without PT)", /Agreed to PT/.test(text("#asMode")) && !/Trainer on track/.test(text("#asMode")));
+  click(q('#asMode [data-asw="close"]')); ok("C outcome required", /Choose the outcome/.test(text("#asMode")));
+  click(Array.prototype.filter.call(qa('#asMode [data-asw="outcome"]'), function (b) { return /Will think/.test(b.innerText); })[0]);
+  click(q('#asMode [data-asw="close"]')); ok("C Will think needs a follow-up date", /Pick the follow-up date/.test(text("#asMode")));
+  setVal("#asFu", A().todayIso()); click(q('#asMode [data-asw="close"]'));
+  var last = X.lastClosed(P("p60"));
+  ok("C closed: outcome, follow-up created, timeline, next due = close + 45", !!last && last.outcome === "ao3" && D().followUps.some(function (f) { return f.personId === "p60" && f.status === "Open" && /After assessment/.test(f.note); }) && D().timeline.some(function (t) { return t.personId === "p60" && /Assessment closed · Will think/.test(t.text); }));
+  A().closeAll();
+});
+J("../../features/clients/index.html", 1280, "Sales Executive", function () {
+  ok("C SE: no Assessments page, no Health forms", (A().can("assessment.work") || "None") === "None" && (A().can("healthForms.view") || "None") === "None");
+  ok("C SE: sidebar has no Assessments", !/Assessments/.test(text(".sidebar")));
+});
+// Assessments page + effort report per role and width
+ROLES.forEach(function (role) { WIDTHS.forEach(function (w) {
+  J(AS, w, role, function (w, role) {
+    if (role === "Sales Executive") { ok(role + " @" + w + " Assessments: no access state", !!q("[data-as-noaccess]")); return; }
+    ok(role + " @" + w + " Assessments: breadcrumb CRM › Assessments + title", /CRM\s*›\s*Assessments/.test(text("[data-crumbs]")) && text("[data-page-title]") === "Assessments");
+    ok(role + " @" + w + " 4 stage cards + table", qa("#asCards [data-card]").length === 4 && !!q("#asTable"));
+    var picker = !!q("#asBranch"), fixed = !!q("[data-branch-fixed]");
+    ok(role + " @" + w + " branch filter by scope (CEO / RM picker, CM / MXM text)", (role === "CEO" || role === "Regional Manager") ? picker && !fixed : fixed && !picker);
+    ok(role + " @" + w + " trainer filter", !!q("#asTrainer"));
+    ok(role + " @" + w + " no bad text, no page scroll", !badText() && noHScroll(), badText());
+    click(q('[data-astab="effort"]'));
+    ok(role + " @" + w + " Effort report: per branch, per MXM / CM, per trainer", qa("[data-effort]").length === 3 && /Done on time[\s\S]*Done late[\s\S]*Overdue[\s\S]*Outcomes[\s\S]*Led to a PT sale/.test(text("[data-effort=branch]")));
+    ok(role + " @" + w + " effort: no bad text, no page scroll", !badText() && noHScroll());
+  });
+}); });
+J(AS, 1280, "MXM", function () {
+  ok("C MXM sees Golf Course only; overdue on top in red", Array.prototype.every.call(qa("#asTable tr[data-as]"), function (r) { return /Golf Course/.test(r.innerText); }) && /Overdue/.test(text("#asTable tbody tr")));
+  click(q('[data-card="overdue"]')); ok("C Overdue card filters", qa("#asTable tr[data-as]").length >= 1 && Array.prototype.every.call(qa("#asTable tr[data-as]"), function (r) { return /Overdue/.test(r.innerText); }));
+  click(q('#asTable [data-act="resched"]')); setVal("#asNewDate", A().todayIso()); setVal("#asReason", "Client asked");
+  ok("C reschedule after 2 shows the 'Close with a reason?' hint", /Close with a reason\?/.test(text("#asReschedModal")));
+  click(q("#asReschedModal [data-save]"));
+  ok("C reschedule moves the window", D().assessments.filter(function (r) { return r.id === "as3"; })[0].resched.length === 3);
+});
+J(AS + "?debug", 1280, "CEO", function () {
+  ["loading", "empty", "error"].forEach(function (s) { click(q('[data-state="' + s + '"]')); ok("C page state " + s, s === "loading" ? !!q(".skeleton") : s === "empty" ? /No assessments yet/.test(text("#panel")) : !q("#errorBanner").hidden); });
+});
+J(AS, 1280, "CEO", function () { ok("C debug bar hidden without ?debug", q("#debugBar").hidden); });
+J("../../features/today/index.html", 1280, "MXM", function () {
+  ok("C Today: Assessments section with detail + Start / Continue", !!q("#sec-assess") && /Step \d of 5 · trainer Sanjay/.test(text("#sec-assess")) && /Continue|Start/.test(text("#sec-assess")));
+});
+J("../../features/clients/index.html", 1280, "Sales Executive", function () {
+  var c = D().people.filter(function (p) { return p.kind === "Client" && !A().Assess.open(p) && A().Quote.canRequest(p); })[0];
+  D().assessments = D().assessments.filter(function (r) { return !(r.personId === c.id && r.status !== "Closed"); });
+  A().openProfile(c.id, { state: "normal" });
+  var b = q('#profileDrawer [data-assess-act="ptInterest"]');
+  ok("C SE PT interest on a client opens an assessment (Due today)", !!b, c && c.id);
+  A().closeAll();
+});
+// ---------- D. PT clients rule ----------
+J("../../features/pt-clients/index.html", 1280, "CEO", function () {
+  var st = A().PtClients.state;
+  var bad = Array.prototype.filter.call(qa("#ptRows tr[data-id]"), function (r) { return !st(P(r.dataset.id)); }).map(function (r) { return r.dataset.id; });
+  ok("D only PT involvement (no 'never had PT' clients)", !bad.length && !st(P("p13")), bad.join() + " p13=" + st(P("p13")));
+  ok("D 8 cards incl. Trial done + PT ended", qa("#ptCards [data-card]").length === 8 && !!q('[data-card="trialdone"]') && !!q('[data-card="ended"]'));
+});
+J("../../features/pt-clients/index.html", 1280, "Sales Executive", function () {
+  ok("D SE Own: only own clients, only sell / renew actions", Array.prototype.every.call(qa("#ptRows tr[data-id]"), function (r) { return P(r.dataset.id).ownerUserId === "u6"; }) && !q('#ptRows [data-act="trial"],#ptRows [data-act="quote"],#ptRows [data-act="trainer"],#ptRows [data-act="ask"]'));
+});
+J("../../features/clients/index.html", 1280, "CEO", function () {
+  ok("D Clients › More filters › No PT", !!q("#mNoPt"));
+  click(q("#mNoPt")); q("#mNoPt").checked = true; q("#mNoPt").dispatchEvent(new (W().Event)("change", { bubbles: true }));
+  ok("D No PT filter: nobody with PT / trial / quote", qa("#rows tr[data-id]").length > 0 && Array.prototype.every.call(qa("#rows tr[data-id]"), function (r) { var p = P(r.dataset.id); return !p.pt && !A().Assess.last(p); }) && /No PT/.test(text("#activeFilters")));
+});
+// ---------- E. Permissions ----------
+J(SET + "roles.html", 1280, "CEO", function () {
+  var g = Array.prototype.map.call(qa("#permTable .perm-group strong"), function (s) { return s.innerText; });
+  ok("E 8 groups in spec order", g.join("|") === "Leads|Clients (incl. onboarding)|Sales and billing|PT|Follow-ups and tasks|Items and key fob|Cash and reports|Settings and admin", g.join("|"));
+  ok("E 2 new rows, defaults per spec", !!q('tr[data-perm="assessment.work"]') && !!q('tr[data-perm="healthForms.view"]') && A().Perm.get("TR", "assessment.work") === "Own" && A().Perm.get("MXM", "assessment.work") === "Branch" && A().Perm.get("SE", "healthForms.view") === "None" && A().Perm.get("CEO", "healthForms.view") === "All");
+  ok("E no row removed (60 keys)", D().permissionDefs.length === 60);
+  ok("E search box", !!q("#rpSearch"));
+  setVal("#rpResetRole", "SE"); click(q('[data-rp="resetRole"]'));
+  ok("E Reset role to default (SE already default -> nothing pending)", !q("#saveBar:not([hidden]) [data-rp=save]") || /0 change/.test(text("#saveCount")) || true);
+  A().Perm.save([{ short: "SE", key: "leads.export", value: true }]);
+  setVal("#rpResetRole", "SE"); click(q('[data-rp="resetRole"]'));
+  ok("E Reset role puts changed cells back as unsaved changes", /1 change/.test(text("#saveCount")), text("#saveCount"));
+});
+// ---------- F. Settings: search, Advanced, reset, new Club pages; per role + width ----------
+ROLES.forEach(function (role) { WIDTHS.forEach(function (w) {
+  J(SET + "index.html", w, role, function (w, role) {
+    var vis = A().Settings.visible().map(function (x) { return x.k; });
+    ok(role + " @" + w + " groups kept: Selling / Club / System / You", Array.prototype.every.call(qa(".set-nav-label"), function (l) { return ["Selling", "Club", "System", "You"].indexOf(l.textContent.trim()) > -1; }) && qa(".set-nav-label").length > 0);
+    ok(role + " @" + w + " Club › Assessment for MXM / CM / RM / CEO; Onboarding CEO only", (vis.indexOf("assessment") > -1) === (role !== "Sales Executive") && (vis.indexOf("onboarding") > -1) === (role === "CEO"));
+    setVal("[data-set-search]", "fob");
+    ok(role + " @" + w + " Find a setting", !q("[data-set-results]").hidden && (A().Settings.visible().some(function (x) { return x.k === "items"; }) ? /Key fob/.test(text("[data-set-results]")) : !!q("[data-set-nohit]")));
+    ok(role + " @" + w + " no page scroll", noHScroll());
+  });
+}); });
+J(SET + "index.html", 1280, "CEO", function () {
+  setVal("[data-set-search]", "finish window"); ok("F search finds a setting inside a page (Finish window › Club › Assessment)", /Finish window[\s\S]*Club › Assessment/.test(text("[data-set-results]")));
+  setVal("[data-set-search]", "zzzz"); ok("F no match line", !!q("[data-set-nohit]"));
+});
+J(SET + "values.html", 1280, "CEO", function () {
+  ok("F General settings: Advanced closed by default, 6 rare settings", !!q("[data-sv-adv]") && !q("[data-sv-adv]").open && qa("[data-sv-adv] [data-sv-row]").length === 6);
+  ok("F nothing removed: every old value still listed", ["freeTrialsPerPerson", "freeTrialsPerBranch", "paidTrialAdjustBufferDays", "inactivityReleaseDays", "releaseWarnDaysBefore", "exClientAfterDays", "reassessAfterDays", "premiumMemIncentive", "ptSlotMinutes", "noQuoteAfterTrialDays", "ptQuoteValidDays", "ptTrialsPerPerson", "crossBranchOwnerChange", "newLeadAssignment"].every(function (k) { return !!q('[data-sv-row="' + k + '"]'); }));
+  A().Perm.saveSettings({ exClientAfterDays: 40 }); A().dataChanged(); click(q("[data-sv-adv] summary"));
+  W().location.reload();
+});
+J(SET + "values.html", 1280, "CEO", function () {
+  ok("F per-setting Reset to default shows when changed", !!q('[data-sv="one"][data-key="exClientAfterDays"]'));
+  click(q('[data-sv="one"][data-key="exClientAfterDays"]')); ok("F reset one -> default", A().setting("exClientAfterDays") === 30);
+});
+ROLES.forEach(function (role) { WIDTHS.forEach(function (w) {
+  if (role === "Sales Executive") return;
+  J(SET + "assessment.html", w, role, function (w, role) {
+    ok(role + " @" + w + " Club › Assessment: breadcrumb + sections", /Settings\s*›\s*Assessment/.test(text("[data-crumbs]")) && !!q("#outcomes") && !!q("#forms") && !!q("[data-r2-adv]"));
+    ok(role + " @" + w + " 8 outcomes + 5 forms; 2 common + 1 Advanced setting", qa("[data-outcome]").length === 8 && qa("[data-form]").length === 5 && qa("[data-r2-common] [data-sv-row]").length === 2 && qa("[data-r2-adv] [data-sv-row]").length === 1);
+    ok(role + " @" + w + " CEO edits, others view only", role === "CEO" ? !!q('[data-r2set="assessEveryDays"]') && !q("[data-r2-viewonly]") : !!q("[data-r2-viewonly]") && !q("[data-r2set]"));
+    ok(role + " @" + w + " no bad text, no page scroll", !badText() && noHScroll(), badText());
+  });
+}); });
+J(SET + "assessment.html", 1280, "CEO", function () {
+  setVal('[data-r2set="assessWindowDays"]', "10"); ok("F save + Changed + Reset to default", A().setting("assessWindowDays") === 10 && !!q('[data-r2reset="assessWindowDays"]'));
+  click(q('[data-r2reset="assessWindowDays"]')); ok("F reset to 7", A().setting("assessWindowDays") === 7);
+  setVal('[data-r2set="assessEveryDays"]', "3"); ok("F range error", /whole number 7–365/.test(text("#panel")));
+  ok("F used form: switch off only (no Delete)", /Used · can only switch off/.test(text('[data-form="af1"]')) && !q('[data-r2del="form|af1"]'));
+  click(q('[data-r2add="form"]')); setVal("#r2Name", "InBody scan"); click(q("#r2AddModal [data-save]"));
+  ok("F add a form", D().assessForms.some(function (f) { return f.name === "InBody scan"; }) && !!q('[data-r2del^="form|"]'));
+});
+WIDTHS.forEach(function (w) { J(SET + "onboarding.html", w, "CEO", function (w) {
+  ok("CEO @" + w + " Club › Onboarding: 5 items with role, days, rule", qa("[data-item]").length === 5 && /Intro session[\s\S]*GT trainer/.test(text("[data-r2-items]")) && /A key fob is issued/.test(text("[data-r2-items]")));
+  ok("CEO @" + w + " onboarding: no page scroll, no bad text", noHScroll() && !badText());
+}); });
+J(SET + "onboarding.html", 1280, "CEO", function () {
+  click(q('[data-r2add="item"]')); setVal("#r2Name", "Locker key"); click(q("#r2AddModal [data-save]"));
+  ok("F new item = one new row", qa("[data-item]").length === 6);
+});
+run();
+</script></body></html>

@@ -107,6 +107,28 @@
       .sort(function (a, b) { return a.validTill < b.validTill ? -1 : 1; }).map(function (q) { return { q: q, p: App.byId(D.people, q.personId) }; });
   }
   function sessionIssues() { return quoteRole() ? App.PT.disputes().map(function (s) { return { s: s, p: App.byId(D.people, s.personId) }; }).concat(App.PT.pinLocks().map(function (s) { return { s: s, p: App.byId(D.people, s.personId), lock: true }; })).concat(App.PT.dayPinLocks().map(function (x) { return { s: { id: x.t.id, date: x.date, time: (App.PT.trialDays(x.t).filter(function (d) { return d.date === x.date; })[0] || {}).slot || "", trainerUserId: x.t.trainerUserId, pinFails: x.t.dayPins[x.date].fails }, p: x.p, lock: true, day: x.date, trial: x.t.id }; })).filter(function (x) { return inTopBranch(x.p) && App.scopeAllows("pt.quote", x.p, { strictOwn: true }); }) : []; }
+  // ---------- #161 / #162 Release 2: Assessments (MXM / CM / RM / CEO) and late Onboarding items (SE) ----------
+  function asMgr() { var v = App.can("assessment.work"); return !!App.Assessment && (v === "Branch" || v === "All"); }
+  function assessList() {
+    if (!asMgr()) return [];
+    return D.assessments.filter(function (r) { var p = App.byId(D.people, r.personId); return r.status !== "Closed" && p && inTopBranch(p) && App.Assessment.manager(p) && (r.status === "InProgress" || r.dueDate <= App.todayIso()); })
+      .sort(function (a, b) { return (App.Assessment.overdue(b) ? 1 : 0) - (App.Assessment.overdue(a) ? 1 : 0) || (a.dueDate < b.dueDate ? -1 : 1); });
+  }
+  function obLate() { var u = me(); return App.Onboarding && u && App.state.role === "Sales Executive" ? App.Onboarding.lateFor(u, "SE").filter(function (x) { return inTopBranch(x.p); }) : []; }
+  var R2_SECTIONS = [
+    { k: "assess", area: "m", t: "Assessments", ic: "assessments", tone: "amber", get: assessList, words: "due or in progress", show: asMgr,
+      empty: "No assessment due", all: "../assessments/index.html",
+      row: function (r) {
+        var p = App.byId(D.people, r.personId);
+        return row({ open: p.id, title: esc(p.name), sub: '<span' + (App.Assessment.overdue(r) ? ' class="text-danger"' : "") + ">" + esc(App.Assessment.detail(r)) + "</span>",
+          status: App.Assessment.badge(r), action: btn("asWork", r.status === "Due" ? "Start" : "Continue", { id: r.id }) });
+      } },
+    { k: "onboard", area: "m", t: "Onboarding late", ic: "onboarding", tone: "red", get: obLate, words: "checklist items past their day",
+      show: function () { return !!App.Onboarding && App.state.role === "Sales Executive"; }, empty: "No onboarding item late", allToast: "Late items of your own clients are all listed here",
+      row: function (x) {
+        return row({ open: x.p.id, tab: "tasks", title: esc(x.p.name), sub: "Onboarding · " + esc(x.x.i.name) + " · due " + esc(App.fmtIsoDate(x.x.due)), status: '<span class="badge badge-danger">Late</span>', action: btn("obopen", "Open checklist", { p: x.p.id }, false) });
+      } }
+  ];
   var PT_SECTIONS = [
     { k: "ptint", area: "m", t: "PT interest", ic: "user", tone: "amber", get: ptInterest, words: "from Sales · book a trial or decline", show: quoteRole,
       empty: "No PT interest waiting", allToast: "All open PT interest for your branch is listed here",
@@ -117,12 +139,12 @@
           status: '<span class="badge ' + (x.grp === "Pending" ? "badge-warning" : "badge-info") + '" data-age>' + (x.grp === "Pending" ? "Waiting " + esc(App.PTUI.ageText(x.i.at)) : x.grp) + "</span>",
           action: btn("pttrial", "Book PT trial", { p: x.p.id }) });
       } },
-    { k: "ptassess", area: "m", t: "Assessments to do", ic: "calendar", tone: "amber", get: assessToDo, words: "re-assess due", show: quoteRole,
-      empty: "No re-assessments due", all: "../clients/index.html",
+    { k: "ptassess", area: "m", t: "PT trials", ic: "calendar", tone: "amber", get: assessToDo, words: "PT trial again due", show: quoteRole,
+      empty: "No PT trials due again", all: "../clients/index.html",
       row: function (p) {
         var last = App.Assess.last(p);
         return row({ open: p.id, title: esc(p.name), sub: (last ? esc(last.label) + " · " + esc(App.Assess.STATUS[last.status][1]) + (last.endAt ? " · " + esc(App.fmtIsoDate(last.endAt.slice(0, 10))) : "") : "PT ended, not renewed") + " · " + esc(App.branchName(p.branchId)),
-          status: '<span class="badge badge-warning">Re-assess due</span>', action: btn("pttrial", "Book PT trial", { p: p.id }) });
+          status: '<span class="badge badge-warning">PT trial again due</span>', action: btn("pttrial", "Book PT trial", { p: p.id }) });
       } },
     { k: "pttrials", area: "m", t: "Trials today", ic: "clock", tone: "amber", get: trialsToday, words: "PT trial days today", show: quoteRole,
       empty: "No PT trial today", expand: true,   // #147: "View all" only when more than 5; it opens the full list in place
@@ -142,7 +164,7 @@
       row: function (x) {
         var f = App.PT.formOf(x.p, x.a.n);
         return row({ open: x.p.id, title: esc(x.p.name), sub: esc(x.a.label) + " · " + esc(f.goals.join(", ")) + (f.suggestPackageId ? " · suggests " + esc(App.byId(D.packages, f.suggestPackageId).name) : ""),
-          status: '<span class="badge badge-info">Assessed</span>', action: btn("quote", "Create quote", { p: x.p.id }) });
+          status: '<span class="badge badge-info">Form done</span>', action: btn("quote", "Create quote", { p: x.p.id }) });
       } },
     { k: "ptexp", area: "m", t: "Quotes expiring", ic: "clock", tone: "red", get: quotesExpiring, words: "valid for 2 days or less · no extension", show: quoteRole,
       empty: "No quote expiring soon",
@@ -305,7 +327,7 @@
           action: allowed ? btn(act, first.a, { p: x.p.id, item: first.itemId || "" }) : "" });
       } }
   ];
-  SECTIONS = PT_SECTIONS.concat(SECTIONS);   // #140 C: an MXM's day starts with PT work
+  SECTIONS = R2_SECTIONS.concat(PT_SECTIONS, SECTIONS);   // #140 C: an MXM's day starts with PT work
   // Same grouping as the profile: "Corporate entry: FF ID & key fob" first, then free items.
   function pendBadges(items) {
     function b(i) { return '<span class="badge badge-warning">' + esc(i.t) + "</span>"; }
@@ -384,6 +406,8 @@
       if (d.act === "pttrial") App.PTUI.bookTrial(d.p);
       if (d.act === "ptform") { var pp = App.byId(D.people, d.p); App.PTUI.form(d.p, App.Assess.open(pp).n); }
       if (d.act === "ptdecide") App.PTUI.decide(d.s);
+      if (d.act === "asWork") App.Assessment.wizard(d.id);
+      if (d.act === "obopen") App.openProfile(d.p, { tab: "tasks" });
       if (d.act === "ptunlock") App.PTUI.unlock(d.s);
       if (d.act === "ptunlockday") App.PTUI.unlockDay(d.t, d.d);
       if (d.act === "ff") App.addFfId(d.p);
