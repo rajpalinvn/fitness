@@ -24,7 +24,7 @@
         out.push({ type: "bill", at: firstAt, what: "Sale · bill", item: orig ? orig.package : l.package, amount: billedPkg, counted: false, receipt: pay && pay.receipts[0] ? pay.receipts[0].no : null, by: l.salesRepUserId || (pay && pay.receipts[0] && pay.receipts[0].by), branch: b, status: orig ? "Upgraded" : null });
         ups.forEach(function (u) {
           out.push({ type: "upgrade", at: u.at, what: "Upgrade difference", item: u.from.package + " → " + u.to.package, amount: u.toPay - (u.oldDue || 0), counted: false, receipt: u.receiptNo, by: u.byUserId, branch: u.branchId,
-            note: "Old " + App.fmtMoney(u.from.billed) + " · new " + App.fmtMoney(u.to.price) + (u.discount ? " · discount " + App.fmtMoney(u.discount) : "") + (u.oldDue ? " · old due " + App.fmtMoney(u.oldDue) + " carried over" : "") });
+            note: U.billLine(u) + (u.discount ? " · discount " + App.fmtMoney(u.discount) : "") + (u.oldDue ? " · old due " + App.fmtMoney(u.oldDue) + " carried over" : "") });
         });
         var upTotal = ups.reduce(function (s, u) { return s + u.toPay - (u.oldDue || 0); }, 0);
         if (pay) {
@@ -80,6 +80,9 @@
   // ======================= Upgrade =======================
   // Same type, higher price, while the old package is Active / Renewal due. To pay = new price − billed price (+ old due). No new permission row.
   var U = App.Upgrade = {
+    // #168 (Q42 decided): the bill / receipt shows the credit line "Upgrade <old> → <new>: old ₹x, new ₹y, difference ₹z".
+    billLine: function (u) { return "Upgrade " + u.from.package + " → " + u.to.package + ": old " + App.fmtMoney(u.from.billed) + ", new " + App.fmtMoney(u.to.price) + ", difference " + App.fmtMoney(u.diff); },
+    forReceipt: function (line, no) { return (line && line.upgrades || []).filter(function (u) { return u.receiptNo === no; })[0] || null; },
     catOf: function (p, which) { var m = p.membership; if (which === "pt") return "PT"; return m && m.premium ? "Premium PT" : "Membership"; },
     lineOf: function (p, which) { return which === "pt" ? p.pt : p.membership; },
     billed: function (p, which) {
@@ -183,7 +186,7 @@
         App.addTimeline(p.id, "milestone", "Upgraded " + fromPkg.replace(/ Membership$/, "") + " → " + o.name + " by " + App.firstName(me) + " · difference " + App.fmtMoney(diff()) + " · paid " + App.fmtMoney(amt) + (App.payBalance(l.payment) ? " · due " + App.fmtMoney(App.payBalance(l.payment)) : ""));
         App.Event && App.Event.log && App.Event.log(p.id, { type: "PackageUpgraded", from: u.from.packageId, to: o.id, remark: no });
         C.done = true;
-        m.body.innerHTML = '<div class="state" data-up-done>' + icon("check") + "<h3>Upgraded to " + esc(o.name) + '</h3><p class="muted">' + esc(App.fmtDate(l.start)) + " → " + esc(App.fmtDate(l.end)) + " · paid " + App.fmtMoney(amt) + (amt > 0 ? " · receipt " + esc(no) : "") + (App.payBalance(l.payment) ? " · due " + App.fmtMoney(App.payBalance(l.payment)) : "") + "</p></div>";
+        m.body.innerHTML = '<div class="state" data-up-done>' + icon("check") + "<h3>Upgraded to " + esc(o.name) + '</h3><p data-up-billline>' + esc(U.billLine(u)) + '</p><p class="muted">' + esc(App.fmtDate(l.start)) + " → " + esc(App.fmtDate(l.end)) + " · paid " + App.fmtMoney(amt) + (amt > 0 ? " · receipt " + esc(no) : "") + (App.payBalance(l.payment) ? " · due " + App.fmtMoney(App.payBalance(l.payment)) : "") + "</p></div>";
         m.foot.innerHTML = '<button class="btn btn-primary" data-up="done">Done</button>';
         App.toast("Upgraded to " + o.name, "success"); App.dataChanged();
       }

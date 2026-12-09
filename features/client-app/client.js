@@ -101,7 +101,8 @@
       '<div class="field"><label for="bkDay">Day</label><input class="input" type="date" id="bkDay" min="' + App.todayIso() + '" max="' + p.pt.end.slice(0, 10) + '" value="' + S.bookDate + '"></div>' +
       '<div class="mcard mslots" data-slots-card><strong>Free slots · ' + esc(App.fmtIsoDate(S.bookDate)) + "</strong>" +
         (!PT.hasSlots(t.id) ? '<p class="muted">No slots set by your trainer yet.</p>' : PT.onLeave(t.id, S.bookDate) ? '<p class="muted">' + esc(App.firstName(t)) + " is on leave this day.</p>" : free.length ? '<div class="chips" data-free>' + free.map(function (x) { return '<button type="button" class="chip' + (x === S.bookTime ? " selected" : "") + '" data-bt="' + x + '">' + PT.timeText(x) + "</button>"; }).join("") + "</div>" : '<p class="muted">No free slot this day. Try another day.</p>') +
-      "</div>" + '<button class="btn btn-primary" data-book' + (left <= 0 ? " disabled" : "") + ">Ask for this session</button></div>";
+      "</div>" + (function () { var ok = left > 0 && !!S.bookTime && free.indexOf(S.bookTime) > -1;   // #168: only with a free time picked
+        return '<button class="btn btn-primary" data-book' + (ok ? "" : " disabled") + ">Ask for this session</button>" + (ok || left <= 0 ? "" : '<p class="hint" data-book-hint>' + (free.length ? "Pick a free time first." : "No free time this day: pick another day.") + "</p>"); })() + "</div>";
   }
   // ---------- My sessions ----------
   function sessions(p) {

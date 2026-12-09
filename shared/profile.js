@@ -1078,7 +1078,8 @@
         "<dt>Balance due</dt><dd>" + (bal ? '<span class="badge badge-warning">' + App.fmtMoney(bal) + (pay.dueDate ? " by " + esc(App.fmtIsoDate(pay.dueDate)) : "") + "</span>" +
           (can ? ' <button class="link-btn" data-pd="pay" data-item="' + (line === p.pt ? "pt" : "membership") + '">Collect payment</button>' : "") : '<span class="badge badge-success">Paid in full</span>') + "</dd>" +
         "<dt>Receipts</dt><dd>" + pay.receipts.map(function (r) {
-          return '<div><span class="mono">' + esc(r.no) + "</span> · " + esc(App.fmtDate(r.at)) + " · " + r.rows.map(function (x) {
+          var upl = App.Upgrade && App.Upgrade.forReceipt(line, r.no);   // #168 Q42: the upgrade bill line on the receipt
+          return (upl ? '<div class="cell-sub" data-up-billline>' + esc(App.Upgrade.billLine(upl)) + "</div>" : "") + '<div><span class="mono">' + esc(r.no) + "</span> · " + esc(App.fmtDate(r.at)) + " · " + r.rows.map(function (x) {
             return esc(x.method) + " " + App.fmtMoney(x.amount) + (x.ref ? " (" + (x.bank ? esc(x.bank) + " " : "") + esc(x.ref) + ")" : "") +
               (x.dup ? (x.dup.reviewed
                 ? ' <span class="badge" data-pay-reviewed>Duplicate reference · Reviewed by ' + esc(App.userName(x.dup.reviewed.by)) + " · " + esc(App.fmtDate(x.dup.reviewed.at)) + "</span>" + (x.dup.reviewed.note ? ' <span class="cell-sub">“' + esc(x.dup.reviewed.note) + "”</span>" : "")

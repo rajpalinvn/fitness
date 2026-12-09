@@ -28,7 +28,7 @@
     if (S.state === "loading") { b.innerHTML = '<div class="mcard"><div class="skeleton"></div><div class="skeleton"></div></div><div class="mcard"><div class="skeleton"></div></div>'; return; }
     if (S.state === "error") { b.innerHTML = '<div class="mcard state">' + icon("alert") + '<h3>Couldn\'t load</h3><p class="muted">Check your connection.</p><button class="btn btn-primary" data-retry>Retry</button></div>'; return; }
     // #149: tablet / desktop (768 px+) = staff-style page header + filter row + table; phone keeps the cards.
-    var wide = App.mappWide(768), T = { today: wToday, clients: wClients, trials: wTrials };
+    var wide = App.mappWide(768), T = { today: wToday, clients: wClients, trials: wTrials, avail: wAvail, assess: wAssess };   // #168: Availability + Assessments get the desktop layout too
     b.innerHTML = wide && T[S.tab] ? '<div class="mwide" data-wide="' + S.tab + '">' + T[S.tab](u) + "</div>" : { today: today, clients: clients, avail: avail, trials: trials, assess: assess }[S.tab](u);
     b.oninput = function (e) { if (e.target.id === "wSearch") { S.q = e.target.value; var pos = e.target.selectionStart; render(); var i = el().querySelector("#wSearch"); if (i) { i.focus(); i.setSelectionRange(pos, pos); } } };
     Array.prototype.forEach.call(b.querySelectorAll("select[data-enh]"), function (x) { App.enhanceSelect && App.enhanceSelect(x); });
@@ -188,6 +188,22 @@
   }
   // ---------- Availability ----------
   var ALL_SLOTS = ["06:00", "07:00", "08:00", "09:00", "10:00", "11:00", "12:00", "16:00", "17:00", "18:00", "19:00", "20:00"];
+  function wAvail(u) { return head("Availability", "your week and leave days") + avail(u); }
+  // #168 desktop: assigned assessments + intro sessions as tables (phone keeps the cards).
+  function wAssess(u) {
+    var AS = App.Assessment, OB = App.Onboarding; if (!AS) return "";
+    var mine = S.state === "empty" ? [] : D.assessments.filter(function (r) { return r.trainerUserId === u.id && r.status !== "Closed"; });
+    var intro = S.state === "empty" ? [] : D.people.filter(function (p) { return p.intro && p.intro.assignedUserId === u.id && !p.intro.doneAt; });
+    return head("Assessments", mine.length + (mine.length === 1 ? " assessment" : " assessments") + " · " + intro.length + " intro " + (intro.length === 1 ? "session" : "sessions")) +
+      '<p class="muted">You fill the forms, numbers and notes; the MXM / CM chooses the outcome and closes it.</p>' +
+      '<h2 class="msec">My assessments</h2><div class="table-wrap" data-grid="assess"><table class="table"><thead><tr><th>Client</th><th>Stage</th><th>Detail</th><th>Action</th></tr></thead><tbody>' +
+      (mine.length ? mine.map(function (r) { var p = App.byId(D.people, r.personId); return '<tr data-my-assess="' + r.id + '"><td><strong>' + esc(p.name) + "</strong></td><td>" + AS.badge(r) + '</td><td class="' + (AS.overdue(r) ? "text-danger" : "") + '">' + esc(AS.detail(r)) + '</td><td><button class="btn btn-sm btn-primary" data-r2="asWork" data-modal="1" data-id="' + r.id + '">Forms, numbers and notes</button></td></tr>'; }).join("")
+        : '<tr><td colspan="4"><div class="state"><p class="muted">No assessment assigned to you.</p></div></td></tr>') + "</tbody></table></div>" +
+      '<h2 class="msec">Intro sessions (onboarding)</h2><div class="table-wrap" data-grid="intro"><table class="table"><thead><tr><th>Client</th><th>Due</th><th>Branch</th><th>Status</th><th>Action</th></tr></thead><tbody>' +
+      (intro.length ? intro.map(function (p) { var it = OB.items(p).filter(function (x) { return x.i.rule === "manual"; })[0];
+        return '<tr data-pid="' + p.id + '" data-my-intro="' + p.id + '"><td><strong>' + esc(p.name) + "</strong></td><td>" + esc(it ? App.fmtIsoDate(it.due) : "—") + "</td><td>" + esc(App.branchName(p.branchId)) + "</td><td>" + (it && it.late ? '<span class="badge badge-danger">Late</span>' : '<span class="badge badge-warning">To do</span>') + '</td><td><button class="btn btn-sm btn-primary" data-r2="obDone">Mark done</button></td></tr>'; }).join("")
+        : '<tr><td colspan="5"><div class="state"><p class="muted">No intro session waiting.</p></div></td></tr>') + "</tbody></table></div>";
+  }
   function avail(u) {
     var a = PT.avail(u.id), len = App.setting("ptSlotMinutes") || 60;
     return '<p class="muted">Tap a time to switch it on or off. Slot length ' + len + ' minutes (setting). Booked slots are blocked for others.</p>' +

@@ -79,7 +79,7 @@ h3 { font-size: var(--font-size-lg); margin: 0 0 var(--space-2); }
 .grid-3 { grid-template-columns: repeat(3, 1fr); }
 .grid-4 { grid-template-columns: repeat(4, 1fr); }
 
-.table-wrap { overflow-x: auto; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-lg); }
+.table-wrap { position: relative; overflow-x: auto;   /* #168: keeps absolutely positioned bits (sr-only labels) inside the scroll box */ background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-lg); }
 .table { width: 100%; border-collapse: collapse; min-width: 860px; }
 .table th:first-child, .table td:first-child { padding-left: var(--space-4); }
 .table th, .table td { text-align: left; padding: var(--space-3) var(--space-2); border-bottom: 1px solid var(--color-border); white-space: nowrap; }
@@ -1293,3 +1293,5 @@ a.set-hit:hover, a.set-hit:focus { background: var(--color-primary-soft); }
 .up-row.up-total strong { font-size: var(--font-size-lg); color: var(--color-primary); }
 .row-alert td { background: var(--color-danger-soft); }
 .cash-day .crumbs { margin-bottom: var(--space-2); }
+.mwide .mbtns > .btn { flex: 0 0 auto; }   /* #168: desktop buttons keep their size */
+.mwide .mbtns > .input { flex: 0 1 220px; }

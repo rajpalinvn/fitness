@@ -1236,3 +1236,12 @@ rules › Cash shift difference). Kept: cash taken after a closed shift / day go
 cash. Grid: new row reports.shiftClose (SE, SM, CM); reports.cashClose now means Check day (RM added, Branch); reports.cashView adds
 Finance (Branch). Seeded closed days = two closed shifts each + the CM's check; Sec 65 yesterday has a Not counted shift.
 
+### 168 · Small round after Part 23 (2026-12-09)
+168. (a) Tables never widen the page: every table box is a positioning context, so hidden screen-reader labels (the Packages
+"Actions" header) stay inside its scroll box; Packages is checked at 900–1280 px for every role. (b) Q42 decided: the upgrade bill /
+receipt shows "Upgrade <old> → <new>: old ₹x, new ₹y, difference ₹z" (Plans receipt list, Transactions row, done screen). (c) Q43
+decided as built: trials and corporate memberships get no Upgrade; free items stay. (d) Q44 decided as built: CM / RM / CEO count a
+Not counted shift (count + reason). (e) Q45 decided as built: Close my shift = SE, SM, CM (grid row, editable). (f) Trainer app
+desktop: Availability gets a page title and normal-size buttons; Assessments shows tables (phone keeps cards). Client app: "Ask for
+this session" stays disabled until a free time is picked, with a hint.
+

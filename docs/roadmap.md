@@ -38,3 +38,15 @@ feature README. Rules: `docs/decisions.md`. Questions: `docs/open-questions.md`.
 - **Payment** module: converts on payment success, deposits, refunds, receipts.
 - **Data migration** from the old system (people, memberships, FF IDs, fobs).
 - **Meta sync**: live lead sync and round-robin assignment (Q10, parked).
+
+## App polish round (trainer app + client portal, found in the Part 24 check, #168)
+Not mockup-only; for the real apps:
+- Sign-in is a mock name picker in both apps; the real one is mobile + one-time code.
+- The bell in both apps shows a count but opens nothing: a notifications list is missing.
+- Client portal has no profile / plans detail page and no payments; renew / upgrade say "at the front desk".
+- Client portal does not show assessment results yet (later release, release-2 spec).
+- Client Book: no "next day with a free slot" jump; the client changes the date by hand.
+- Trainer Availability on a phone is a long list of 7 days; a compact week grid would be easier.
+- Trainer app has no trainer payout / earnings view (estimate per Done session, upgrade spec).
+- Push / WhatsApp reminders for sessions are not built (phone app integration).
+
