@@ -191,6 +191,7 @@
     // Admin screens (#125): Branches, Staff, Regions. CEO all; RM + CM view / edit their own branches; Regions (and a branch's region) CEO only.
     { key: "admin.viewBranches", module: "Admin", label: "View branches",                                    type: "scope", defaults: { CM: "Branch", RM: "Branch", CEO: "All" } },
     { key: "admin.editBranches", module: "Admin", label: "Edit branches (All = also add a branch)",          type: "scope", defaults: { CM: "Branch", RM: "Branch", CEO: "All" } },
+    { key: "staff.availability", module: "Admin", label: "View trainer availability + leaves (trainers see their own in the trainer app)", type: "scope", defaults: { MXM: "Branch", CM: "Branch", RM: "Branch", CEO: "All" } },   // #157
     { key: "admin.viewStaff",    module: "Admin", label: "View staff",                                       type: "scope", defaults: { CM: "Branch", RM: "Branch", CEO: "All" } },
     { key: "admin.editStaff",    module: "Admin", label: "Edit staff role + branches",                       type: "scope", defaults: { CM: "Branch", RM: "Branch", CEO: "All" } },
     { key: "admin.followUps",    module: "Admin", label: "Follow-up types and outcomes (company-wide lists)", type: "tick", defaults: { CEO: true } },
@@ -1172,6 +1173,7 @@
       [-1, 9, 15,  "b1", "p18", "Sale payment",    "Cash",          "",             3000,  "u6"],
       [-1, 11, 45, "b1", "p39", "Paid trial",      "Card",          "6650",         1499,  "u5"],
       [-1, 16, 0,  "b1", "p19", "Accessories",     "Cash",          "",             499,   "u6"],
+      [-1, 21, 40, "b1", "p19", "Accessories",     "Cash",          "",             299,   "u4", "Taken after the day was closed (#159: counts in the next open day)"],
       [-1, 18, 25, "b2", "p20", "Due collection",  "UPI",           "UPI-52200106", 5000,  "u7"],
       [-1, 19, 10, "b2", "p64", "Deposit forfeited", "",            "",             1200,  "u18", "Key fob not returned in 30 days"],
       [0, 7, 30,   "b1", "p22", "Sale payment",    "UPI",           "UPI-41500107", 8000,  "u6"],
@@ -1211,7 +1213,7 @@
       D.cashDays.slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; }).forEach(function (c) {
         var open = byB[c.branchId] != null ? byB[c.branchId] : D.cashFloat[c.branchId], cin = 0, cout = 0;
         D.collections.forEach(function (x) { var d = new Date(x.at), k = d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2);
-          if (x.branchId === c.branchId && k === c.date && x.method === "Cash" && !x.noCash) { if (x.amount >= 0) cin += x.amount; else cout -= x.amount; } });
+          if (x.branchId === c.branchId && k === c.date && x.method === "Cash" && !x.noCash && new Date(x.at) <= new Date(c.at)) { if (x.amount >= 0) cin += x.amount; else cout -= x.amount; } });   // #159: after the close -> next open day
         c.opening = open; c.cashIn = cin; c.cashOut = cout; c.expected = open + cin - cout; c.counted = c.expected + (c.short || 0); c.diff = c.counted - c.expected;
         c.reason = c.reason || null; delete c.short; byB[c.branchId] = c.counted;
       });

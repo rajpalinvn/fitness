@@ -43,9 +43,10 @@
             esc(o[1]) + (o[0] === def ? ' <span class="muted">(default)</span>' : "") + "</button>";
         }).join("") + "</div></div>";
     }).join("");
-    document.getElementById("soon").innerHTML = LIVE.filter(function (s) { return (s[3] !== "values.html" || App.canEditSettingsValues()) && (s[3] !== "followups.html" || App.can("admin.followUps") === true) && (s[3] !== "branches.html" || ["admin.viewBranches", "admin.viewStaff", "admin.regions"].some(function (k) { var v = App.can(k); return !!v && v !== "None"; })); }).map(function (s) {
-      return '<a class="card soon-card" href="' + s[3] + '"><span class="tl-ico">' + App.icon(s[0]) + '</span><strong>' + s[1] +
-        '</strong><span class="cell-sub">' + s[2] + '</span><span class="badge badge-success">Open</span></a>';
+    // #157: one card per page from App.Settings (same list as the sub-nav); only pages this role can use.
+    document.getElementById("soon").innerHTML = App.Settings.visible().filter(function (x) { return x.k !== "display"; }).map(function (s) {
+      return '<a class="card soon-card" href="' + s.f + '" data-set-card="' + s.k + '"><span class="tl-ico">' + App.icon(s.ic) + '</span><strong>' + esc(s.t) +
+        '</strong><span class="cell-sub">' + esc(s.d) + '</span><span class="badge badge-success">Open</span></a>';
     }).join("") + SOON.map(function (s) {
       return '<div class="card soon-card"><span class="tl-ico">' + App.icon(s[0]) + '</span><strong>' + s[1] +
         '</strong><span class="cell-sub">' + s[2] + '</span><span class="badge">Coming soon</span></div>';

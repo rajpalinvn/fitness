@@ -220,10 +220,10 @@
             (leadFlag(p) || '<span class="badge badge-' + p.temperature.toLowerCase() + '">' + esc(p.temperature) + "</span>")) +
       "</div>" +
       '<div class="pd-actions">' +
-        qa("call", "phone", "Call", false) + qa("wa", "message", "WhatsApp", false) +
+        (App.PHONE_ACTIONS ? qa("call", "phone", "Call", false) + qa("wa", "message", "WhatsApp", false) : "") +   // #158
         qa("email", "mail", "Email", !p.email, "No email yet") +
         qa("follow", "plus", "Follow-up", !!App.Followup.blockReason(p), App.Followup.blockReason(p)) +
-      "</div>" +
+      "</div>" + (App.PHONE_ACTIONS ? "" : '<p class="hint pd-phone-note" data-phone-note>' + esc(App.PHONE_NOTE) + "</p>") +
       (noOwner(p) ? noOwnerBox(p) : nextStep(p)) + transferBox(p) + App.QuoteUI.box(p) +
       '<dl class="kv pd-kv">' +
         "<dt>Owner</dt><dd>" + ownerRow(p, owner) + "</dd>" +
@@ -712,7 +712,7 @@
     var box = drawer.querySelector("[data-composer]"); if (!box) return;
     var lost = isLost(p), fuBlock = App.Followup.blockReason(p);   // #119: lost or unassigned lead
     if (fuBlock && S.mode === "follow") S.mode = "note";
-    var modes = [["note", "Note", "note"], ["follow", "Follow-up", "clock"], ["wa", "WhatsApp", "message"]];
+    var modes = [["note", "Note", "note"], ["follow", "Follow-up", "clock"]].concat(App.PHONE_ACTIONS ? [["wa", "WhatsApp", "message"]] : []);   // #158
     box.innerHTML = '<div class="seg" role="tablist" aria-label="Add to timeline">' + modes.map(function (m) {
       var dis = m[0] === "follow" && !!fuBlock;
       return '<button class="seg-btn' + (S.mode === m[0] ? " active" : "") + '" role="tab" aria-selected="' + (S.mode === m[0]) + '" data-mode="' + m[0] + '"' +

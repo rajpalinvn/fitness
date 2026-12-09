@@ -477,6 +477,9 @@
     var duePay = lines.filter(function (l) { return App.payBalance(l.payment); })[0];
     return { due: Math.round(due * 100) / 100, lifetime: Math.round(paid * 100) / 100, dueWhat: duePay ? (duePay === p.pt ? "pt" : "membership") : null, hasPayments: paid !== 0 || due > 0 };
   };
+  // #158: Call / WhatsApp / SMS buttons are hidden everywhere until the phone app integration (Vishal). Email stays.
+  App.PHONE_ACTIONS = false;
+  App.PHONE_NOTE = "Call, WhatsApp and SMS come with the phone app integration (Vishal).";
   App.payBalance = function (pay) { return pay ? Math.max(0, Math.round((pay.total - pay.paid) * 100) / 100) : 0; };
   App.activePayMethods = function () { return DUMMY.paymentMethods.filter(function (m) { return m.active; }); };
   // Duplicate payment reference (#116): same method + same reference anywhere in the company (cheque: same bank + number).

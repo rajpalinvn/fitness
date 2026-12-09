@@ -164,8 +164,8 @@
       '<td class="col-branch">' + esc(App.branchName(p.branchId)) + "</td>" +
       // #140 N: Call + WhatsApp icons on one row, the main button under them.
       '<td><div class="row-actions row-actions-2">' +
-        '<div class="ra-icons"><button class="btn btn-sm icon-btn" data-act="call" data-id="' + p.id + '" title="Call" aria-label="Call ' + esc(p.name) + '">' + App.icon("phone") + "</button>" +
-        '<button class="btn btn-sm icon-btn" data-act="wa" data-id="' + p.id + '" title="WhatsApp" aria-label="WhatsApp ' + esc(p.name) + '">' + App.icon("message") + "</button></div>" +
+        (App.PHONE_ACTIONS ? '<div class="ra-icons"><button class="btn btn-sm icon-btn" data-act="call" data-id="' + p.id + '" title="Call" aria-label="Call ' + esc(p.name) + '">' + App.icon("phone") + "</button>" +
+        '<button class="btn btn-sm icon-btn" data-act="wa" data-id="' + p.id + '" title="WhatsApp" aria-label="WhatsApp ' + esc(p.name) + '">' + App.icon("message") + "</button></div>" : "") +   // #158 hidden until the phone app
         (b.length ? '<button class="btn btn-sm btn-primary" data-act="pay" data-id="' + p.id + '" data-what="' + b[0].what + '">Collect payment</button>'
           : (st.key === "renewal" || st.key === "expired") && App.Renew.can(p) ? '<button class="btn btn-sm btn-primary" data-act="renew" data-id="' + p.id + '">' + App.icon("refresh") + "Renew</button>"   // #129
           : '<button class="btn btn-sm" data-act="follow" data-id="' + p.id + '">' + App.icon("plus") + "Follow-up</button>") +

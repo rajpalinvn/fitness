@@ -1141,3 +1141,23 @@ error screen adds "Something went wrong · ERR-xxxx" with a "Report a bug" link 
 payment for that package), "Lifetime ₹y" (everything this person paid: membership and PT packages incl. past and next, paid trials, key
 fob deposits and accessories, minus refunds) and "PT sessions left N" (only while PT is running; sessions minus used). No wallet. A lead
 shows the strip only when it has payments (e.g. a paid trial); a lead never shows the PT chip.
+
+### 157 · Part 20: one navigation pattern (Settings + Staff › Trainer availability) (2026-12-09)
+157. Every Settings and Staff page uses the same header: breadcrumb "Section › Page › Item" (every part is a link back), page title,
+then the filter row, actions on the right. Settings: one sidebar entry (Settings); inside, a left sub-nav grouped Selling (Packages,
+Items & stock, Sales rules) · Club (Branches & staff, PT sessions, Follow-ups) · System (General settings, Roles & permissions) · You
+(Display). The sub-nav and the Settings home cards come from one list and show ONLY pages the role can use; duplicate routes are gone
+(Key fobs and GST rates are tabs of Items & stock, Payment methods a tab of Sales rules). On tablet the sub-nav is one row above the
+page. New sidebar group Staff › Trainer availability (grid row staff.availability: CEO All, RM / CM / MXM Branch): trainer list
+(weekly slots, next leave, booked next 7 days) → one trainer (Staff › Trainer availability › name: facts, week view, leave). View only;
+trainers set slots and leave in the trainer app. Filters follow the role's scope: CEO / RM = branch picker (their branches, same state
+as the top-bar switcher) + trainer; CM / MXM = their branch as text + trainer; Trainer = trainer app, own availability, no filters; SE
+and others = no sidebar item (page says no access).
+
+### 158 · Call / WhatsApp / SMS hidden (2026-12-09)
+158. Call, WhatsApp and SMS buttons are hidden everywhere (lead and client rows, profile quick actions, the WhatsApp composer mode).
+They come with the phone app integration (Vishal); the profile shows that note. Email stays.
+
+### 159 · Cash after a closed day (2026-12-09)
+159. Cash taken after a branch's cash day is closed counts in the next OPEN day (the closed day stays locked and unchanged). The Cash
+drawer says so above the table and the receiving day shows "incl. ₹x taken after <date> was closed".

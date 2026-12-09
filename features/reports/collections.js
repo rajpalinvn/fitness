@@ -119,24 +119,28 @@
   function cashView() { var sc = App.can("reports.cashView"); return !!sc && sc !== "None"; }
   function closed(b, d) { return D.cashDays.filter(function (c) { return c.branchId === b && c.date === d; })[0] || null; }
   function canClose(b) { return scopeHas("reports.cashClose", b); }
-  function cashIO(b, d) { var cin = 0, cout = 0; D.collections.forEach(function (x) { if (x.branchId === b && dayOf(x.at) === d && x.method === "Cash" && !x.noCash) { if (x.amount >= 0) cin += x.amount; else cout -= x.amount; } }); return { cin: cin, cout: cout }; }
+  // #159: cash taken after its day was closed counts in the NEXT OPEN day (a closed day stays locked).
+  function nextDay(d) { var t = new Date(d + "T00:00"); t.setDate(t.getDate() + 1); return iso(t); }
+  function cashDayOf(x) { var d = dayOf(x.at), cl, n = 0; while ((cl = closed(x.branchId, d)) && new Date(x.at) > new Date(cl.at) && n++ < 60) d = nextDay(d); return d; }
+  function cashIO(b, d) { var cin = 0, cout = 0, late = 0, from = null; D.collections.forEach(function (x) { if (x.branchId === b && cashDayOf(x) === d && x.method === "Cash" && !x.noCash) { if (x.amount >= 0) cin += x.amount; else cout -= x.amount; if (dayOf(x.at) !== d) { late += x.amount; from = dayOf(x.at); } } }); return { cin: cin, cout: cout, late: late, from: from }; }
   function lastClosedBefore(b, d) { return D.cashDays.filter(function (c) { return c.branchId === b && c.date < d; }).sort(function (a, c) { return a.date < c.date ? 1 : -1; })[0] || null; }
   function openDayBefore(b, d) {   // an earlier day with cash that is still open -> close that first (days close in order)
-    return D.collections.map(function (x) { return x.branchId === b && x.method === "Cash" && !x.noCash ? dayOf(x.at) : null; }).filter(function (x) { return x && x < d && !closed(b, x); }).sort()[0] || null;
+    return D.collections.map(function (x) { return x.branchId === b && x.method === "Cash" && !x.noCash ? cashDayOf(x) : null; }).filter(function (x) { return x && x < d && !closed(b, x); }).sort()[0] || null;
   }
   function drawer(b, d) {
     var cl = closed(b, d); if (cl) return { opening: cl.opening, cin: cl.cashIn, cout: cl.cashOut, expected: cl.expected, counted: cl.counted, diff: cl.diff, cl: cl };
     var io = cashIO(b, d), prev = lastClosedBefore(b, d), opening = prev ? prev.counted : (D.cashFloat[b] || 0);
-    return { opening: opening, cin: io.cin, cout: io.cout, expected: opening + io.cin - io.cout, counted: null, diff: null, cl: null };
+    return { opening: opening, cin: io.cin, cout: io.cout, expected: opening + io.cin - io.cout, counted: null, diff: null, cl: null, late: io.late, lateFrom: io.from };
   }
   function cash() {
     if (!cashView()) return '<div class="state" data-noaccess>' + icon("lock") + "<h3>You can't see the cash drawer</h3><p>Ask an admin for the \"View cash drawer\" permission.</p></div>";
     var sp = span(), keys = {}, list = [];
-    D.collections.forEach(function (x) { var d = dayOf(x.at); if (x.method === "Cash" && !x.noCash && d >= sp[0] && d <= sp[1] && scopeHas("reports.cashView", x.branchId) && (!S.branch || x.branchId === S.branch)) keys[d + "|" + x.branchId] = 1; });
+    D.collections.forEach(function (x) { var d = cashDayOf(x); if (x.method === "Cash" && !x.noCash && d >= sp[0] && d <= sp[1] && scopeHas("reports.cashView", x.branchId) && (!S.branch || x.branchId === S.branch)) keys[d + "|" + x.branchId] = 1; });
     D.cashDays.forEach(function (c) { if (c.date >= sp[0] && c.date <= sp[1] && scopeHas("reports.cashView", c.branchId) && (!S.branch || c.branchId === S.branch)) keys[c.date + "|" + c.branchId] = 1; });
     list = Object.keys(keys).sort().reverse().map(function (k) { var p = k.split("|"); return { date: p[0], b: p[1] }; });
     if (!list.length) return '<div class="state" data-cash-empty>' + icon("collections") + "<h3>No cash in this period</h3><p>Cash payments and cash refunds show here per branch per day.</p></div>";
     return '<p class="muted">Cash only, for the whole branch (the method, type and staff filters don\'t apply here). Expected = opening + cash in − cash out. A closed day is locked.</p>' +
+      '<p class="callout" data-cash-rollover>' + icon("info") + "<span>Cash taken after a day is closed goes to the next open day.</span></p>" +
       '<div class="table-wrap"><table class="table" data-cash><thead><tr><th>Date</th><th>Branch</th><th class="num">Opening</th><th class="num">Cash in</th><th class="num">Cash out</th><th class="num">Expected</th><th class="num">Counted</th><th class="num">Difference</th><th>Day</th></tr></thead><tbody>' +
       list.map(function (g) {
         var x = drawer(g.b, g.date), cl = x.cl, day;
@@ -147,7 +151,7 @@
           day = '<span class="badge badge-warning">Open</span>' + (canClose(g.b) ? (before ? '<div class="cell-sub">Close ' + esc(fmtDate(before)) + " first</div>" : ' <button class="btn btn-sm" data-close-day="' + g.b + "|" + g.date + '">Close day</button>') : "");
         }
         return '<tr data-cash-row="' + g.b + "|" + g.date + '"' + (cl ? ' class="row-locked"' : "") + "><td>" + esc(fmtDate(g.date)) + "</td><td>" + esc(App.branchName(g.b)) + '</td><td class="num">' + App.fmtMoney(x.opening) +
-          '</td><td class="num amt-in">' + App.fmtMoney(x.cin) + '</td><td class="num' + (x.cout ? " amt-out" : "") + '">' + (x.cout ? "− " + App.fmtMoney(x.cout) : App.fmtMoney(0)) + '</td><td class="num"><strong>' + App.fmtMoney(x.expected) + "</strong></td>" +
+          '</td><td class="num amt-in">' + App.fmtMoney(x.cin) + (x.late ? '<div class="cell-sub" data-late>incl. ' + App.fmtMoney(x.late) + " taken after " + esc(fmtDate(x.lateFrom)) + " was closed</div>" : "") + '</td><td class="num' + (x.cout ? " amt-out" : "") + '">' + (x.cout ? "− " + App.fmtMoney(x.cout) : App.fmtMoney(0)) + '</td><td class="num"><strong>' + App.fmtMoney(x.expected) + "</strong></td>" +
           '<td class="num">' + (x.counted == null ? '<span class="muted">—</span>' : App.fmtMoney(x.counted)) + '</td><td class="num' + (x.diff ? " amt-out" : "") + '" data-diff>' + (x.diff == null ? '<span class="muted">—</span>' : x.diff ? (x.diff < 0 ? "− " : "+ ") + App.fmtMoney(Math.abs(x.diff)) : App.fmtMoney(0)) + "</td><td>" + day + "</td></tr>";
       }).join("") + "</tbody></table></div>";
   }

@@ -97,6 +97,8 @@ load(PG, function () {
         // #146: opening / in / out / expected / counted / difference; reason when not 0; closed day locked.
         var cin = 0, cout = 0; D().collections.forEach(function (x) { if (x.branchId === "b1" && x.method === "Cash" && dayOf(x.at) === iso(0)) { if (x.amount > 0) cin += x.amount; else cout -= x.amount; } });
         var y = D().cashDays.filter(function (c) { return c.branchId === "b1" && c.date === iso(-1); })[0];
+        // #159: cash taken yesterday after the close counts today
+        D().collections.forEach(function (x) { if (x.branchId === "b1" && x.method === "Cash" && !x.noCash && dayOf(x.at) === iso(-1) && new Date(x.at) > new Date(y.at)) cin += x.amount; });
         ok("opening = yesterday's counted cash", today.children[2].innerText.indexOf(rupees(y.counted)) > -1, today.children[2].innerText);
         ok("expected = opening + in − out", today.children[5].innerText.indexOf(rupees(y.counted + cin - cout)) > -1, today.children[5].innerText);
         ok("past day: Closed · locked by Sunita + note", /Closed · locked[\s\S]*Sunita[\s\S]*Handed to bank pickup/.test(text('[data-cash-row="b1|' + iso(-1) + '"]')) || iso(-1) < iso(-((new Date().getDay() + 6) % 7)));

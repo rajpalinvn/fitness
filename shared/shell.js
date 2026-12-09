@@ -37,6 +37,7 @@
     tasks: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 12l3 3 5-6"/>',
     leads: '<path d="M3 4h18l-7 8v6l-4 2v-8L3 4z"/>',
     clients: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5a6.5 6.5 0 0 1 3.5 5.5"/>',
+    availability: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M8 14h2M14 14h2M8 17h2"/>',
     ptclients: '<path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/>',
     settings: '<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="7"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1"/>',
     search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>',
@@ -171,6 +172,9 @@
       { key: "leads", label: "Leads", path: "features/leads/index.html" },
       { key: "clients", label: "Clients", path: "features/clients/index.html" },
       { key: "ptclients", label: "PT clients", path: "features/pt-clients/index.html", perm: "ptclients.view" }] },   // #152
+    // #157: Staff group: Trainer availability (+ leaves, trainer profile). Grid row staff.availability.
+    { label: "Staff", perm: "staff.availability", items: [
+      { key: "availability", label: "Trainer availability", path: "features/staff/availability.html", perm: "staff.availability" }] },
     // #142: Reports group, shown only when a report's grid row is not None.
     { label: "Reports", perm: "reports.collections", items: [
       { key: "collections", label: "Collections", path: "features/reports/collections.html", perm: "reports.collections" }] }
@@ -181,7 +185,7 @@
     dueToday: { cls: "amber", say: "follow-ups due today" },
     openTasks: { cls: "neutral", say: "open tasks" }
   };
-  App.built = ["today", "leads", "clients", "ptclients", "settings", "collections"]; // screens that exist; others show a toast instead of a broken link
+  App.built = ["today", "leads", "clients", "ptclients", "availability", "settings", "collections"]; // screens that exist; others show a toast instead of a broken link
 
   var app, root, active, isTablet = window.matchMedia("(max-width: 1024px)");
 
@@ -549,6 +553,7 @@
     if (main) content.appendChild(main);
     app.classList.toggle("sb-collapsed", initialCollapsed());
     render();
+    if (active === "settings" && App.Settings) App.Settings.mount(root);   // #157: sub-nav + breadcrumb + title
     App.fillIcons(document);
     // Leaving tablet width removes the overlay state.
     var onMQ = function () { setPh(); app.classList.remove("sb-overlay-open"); if (isTablet.matches) app.classList.add("sb-collapsed"); renderSidebar(); };
@@ -594,6 +599,55 @@
 //   -> { body } (the scroll area). The login screen uses the same header without tabs.
 // #148: true when the window is at least this wide (phone < 768, tablet 768-1023, desktop 1024+).
 App.mappWide = function (px) { try { return window.matchMedia("(min-width: " + (px || 1024) + "px)").matches; } catch (e) { return false; } };
+// ---------- #157 one navigation pattern ----------
+// Breadcrumb "Section › Page › Item": every part is a link back. parts = [[label, href], ...]
+App.crumbsHtml = function (parts) {
+  var esc = App.esc;
+  return '<nav class="crumbs" aria-label="Breadcrumb" data-crumbs>' + parts.map(function (x, i) {
+    var last = i === parts.length - 1;
+    return (i ? '<span class="crumb-sep" aria-hidden="true">›</span>' : "") + '<a href="' + esc(x[1] || "#") + '"' + (last ? ' aria-current="page"' : "") + (x[2] ? " " + x[2] : "") + ">" + esc(x[0]) + "</a>";
+  }).join("") + "</nav>";
+};
+// Settings: one registry for the left sub-nav, the Settings home cards and the breadcrumb. A page shows only when the role can use it.
+App.Settings = {
+  GROUPS: ["Selling", "Club", "System", "You"],
+  PAGES: [
+    { k: "packages", g: "Selling", t: "Packages", f: "packages.html", ic: "tag", d: "Membership, PT and Add-ons. Price incl. GST, price history, free items.", can: function () { return App.access.viewMaster("packages"); } },
+    { k: "items", g: "Selling", t: "Items & stock", f: "items.html", ic: "box", d: "Accessories, free items, key fobs (tab) and GST rates (tab).", can: function () { return App.access.viewMaster("items") || App.access.stock() || App.access.viewMaster("tax"); } },
+    { k: "sales", g: "Selling", t: "Sales rules", f: "sales.html", ic: "flag", d: "Discount limits per role and payment methods (tab).", can: function () { return App.access.viewMaster("salesRules"); } },
+    { k: "branches", g: "Club", t: "Branches & staff", f: "branches.html", ic: "building", d: "Branches by region and each staff member's role and branches.", can: function () { return ["admin.viewBranches", "admin.viewStaff", "admin.regions"].some(function (k) { var v = App.can(k); return !!v && v !== "None"; }); } },
+    { k: "pt-sessions", g: "Club", t: "PT sessions", f: "pt-sessions.html", ic: "calendar", d: "One policy for all branches: booking, cancel, grace, no-show, PIN. CEO edits.", can: function () { var v = App.can("pt.quote"); return !!v && v !== "None"; } },
+    { k: "followups", g: "Club", t: "Follow-ups", f: "followups.html", ic: "clock", d: "Follow-up types and outcomes for the whole company.", can: function () { return App.can("admin.followUps") === true; } },
+    { k: "values", g: "System", t: "General settings", f: "values.html", ic: "settings", d: "Settings values: trial limits, inactivity release, quote validity and more.", can: function () { return App.canEditSettingsValues(); } },
+    { k: "roles", g: "System", t: "Roles & permissions", f: "roles.html", ic: "shield", d: "Roles × actions grid, trainer types, audit log. CEO only.", can: function () { return App.can("settings.rolesPermissions") === true; } },
+    { k: "display", g: "You", t: "Display", f: "index.html", ic: "eye", d: "Drawer width, density, text size, sidebar.", can: function () { return true; } }
+  ],
+  visible: function () { return App.Settings.PAGES.filter(function (x) { return x.can(); }); },
+  current: function () { var f = location.pathname.split("/").pop() || "index.html"; return App.Settings.PAGES.filter(function (x) { return x.f === f; })[0] || App.Settings.PAGES[App.Settings.PAGES.length - 1]; },
+  navHtml: function (root) {
+    var cur = App.Settings.current(), vis = App.Settings.visible(), base = root + "features/settings/";
+    return '<nav class="set-nav" aria-label="Settings" data-set-nav>' + App.Settings.GROUPS.map(function (g) {
+      var l = vis.filter(function (x) { return x.g === g; }); if (!l.length) return "";
+      return '<div class="set-nav-group"><div class="set-nav-label">' + g + "</div>" + l.map(function (x) {
+        return '<a class="set-nav-item' + (x === cur ? " active" : "") + '" href="' + base + x.f + '" data-set-page="' + x.k + '"' + (x === cur ? ' aria-current="page"' : "") + ">" + App.icon(x.ic, "ico-sm") + "<span>" + App.esc(x.t) + "</span></a>"; }).join("") + "</div>";
+    }).join("") + "</nav>";
+  },
+  // Same header on every settings page: breadcrumb (Settings › Page), title, then the page's own filter row / actions.
+  mount: function (root) {
+    var main = document.querySelector(".main"); if (!main || main.querySelector("[data-set-nav]")) return;
+    var cur = App.Settings.current(), base = root + "features/settings/";
+    var head = main.querySelector(".page-head");
+    if (!head) { head = document.createElement("div"); head.className = "page-head"; var dbg = main.querySelector(".debug-bar"); main.insertBefore(head, dbg ? dbg.nextSibling : main.firstChild); }
+    var old = head.querySelector(".crumbs"); if (old) old.remove();
+    head.classList.add("page-head-std");
+    head.insertAdjacentHTML("afterbegin", '<div class="ph-left">' + App.crumbsHtml([["Settings", base + "index.html"], [cur.t, base + cur.f]]) + '<h1 class="page-title" data-page-title>' + App.esc(cur.t) + "</h1></div>");
+    var wrap = document.createElement("div"); wrap.className = "set-layout";
+    var body = document.createElement("div"); body.className = "set-body";
+    while (main.firstChild) body.appendChild(main.firstChild);
+    wrap.innerHTML = App.Settings.navHtml(root); wrap.appendChild(body); main.appendChild(wrap);
+    document.addEventListener("mock:context", function () { var n = main.querySelector("[data-set-nav]"); if (n) n.outerHTML = App.Settings.navHtml(root); });
+  }
+};
 // #155 Report a bug: what happened (required) + optional screenshot; page, user, role, time and version are added automatically.
 App.reportBug = function (o) {
   o = o || {};

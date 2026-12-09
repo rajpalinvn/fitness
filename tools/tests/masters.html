@@ -222,7 +222,8 @@ load(PK, function () {
           });
           load(SET, function () {
             step("settings home", function () {
-              ok("live cards link to packages + items", !!q('a[href="packages.html"]') && !!q('a[href="items.html?tab=fobs"]') && !!q('a[href="items.html?tab=tax"]'));
+              role("CEO");   // #157: cards show only pages the role can use (SE sees none of these)
+              ok("#157 cards link to packages + items (fobs / tax are tabs inside Items)", !!q('a.soon-card[href="packages.html"]') && !!q('a.soon-card[href="items.html"]') && !q('a.soon-card[href*="tab="]'));
               ok("key fob card no longer 'coming soon'", !/Key fob stock/.test(text("#soon")));
             });
             load(SET.replace("index.html", "") + "../leads/index.html", function () {

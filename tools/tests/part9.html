@@ -36,7 +36,7 @@ part(function (done) {
         Array.prototype.map.call(qa("#clientTable thead th"), function (t) { return t.innerText.trim(); }).join("|").replace(/&/g, "&") === "Name & mobile|Ends on|Membership|Balance due|Pending|Sales rep|Branch|Actions",
         Array.prototype.map.call(qa("#clientTable thead th"), function (t) { return t.innerText.trim(); }).join("|"));
       ok("pending: all chips stacked, no +N", !q("[data-pend-more]") && Array.prototype.every.call(qa("#rows [data-pending]"), function (c) { return W().getComputedStyle(c).flexDirection === "column"; }));
-      ok("actions: icons on one row, main button under", Array.prototype.every.call(qa("#rows .row-actions-2"), function (r) { return r.querySelectorAll(".ra-icons .btn").length === 2 && r.children.length === 2; }));
+      ok("#158 actions: no Call / WhatsApp icons (phone app later), main button only", Array.prototype.every.call(qa("#rows .row-actions-2"), function (r) { return !r.querySelector(".ra-icons") && r.children.length === 1; }));
       ok("badges wrap at whole words", Array.prototype.every.call(qa("#rows .badge"), function (b) { var cs = W().getComputedStyle(b); return cs.whiteSpace === "normal" && cs.wordBreak === "normal"; }));
       ok("no bad text", !badText(), badText());
     });
