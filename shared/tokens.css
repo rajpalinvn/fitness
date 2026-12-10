@@ -75,10 +75,24 @@
   --bill-width: 380px;
   --sell-main-max: 760px;
   --field-max: 480px;
-  --drawer-mode-min: 80vw;
   --mode-content-max: 1040px;
   --palette-width: 600px;
   --icon-size: 20px;
+
+  /* #170 design rules (CLAUDE.md "Design rules"): screen sizes, forms, grid.
+     Breakpoints live ONLY here; shell.js reads them and sets .scr-tablet / .scr-phone on <html>. */
+  --bp-tablet: 1024px;            /* <= this = tablet (sidebar collapses to icons) */
+  --bp-phone: 768px;              /* < this = phone (review size only for staff pages) */
+  --form-max: 760px;              /* form / step content max width */
+  --input-sm: 140px;              /* numbers, PIN, units */
+  --input-md: 320px;              /* name, phone, select */
+  --help-max: 80ch;               /* help text line length */
+  --grid-gap: var(--space-4);
+  --grid-cols: 4;                 /* card groups: 4 / 3 / 2 / 1 columns by screen width (.grid-auto) */
+  --grid-card-min: 240px;
+  --profile-left: clamp(320px, 30%, 400px);   /* profile left column: 30% of the drawer, 320-400 px */
+  --badge-font: 10px;             /* tiny count badges on icons */
+  --font-size-display: 40px;      /* big PIN digits in the trainer app */
 
   /* Shell */
   --color-sidebar-bg: #ffffff;
@@ -109,11 +123,11 @@
 /* ---------- Display preferences (decision #35) ----------
    Set by shell.js as data attributes on <html>; presets only. */
 :root { --search-w: 440px; --search-w-open: calc(var(--search-w) + 220px); }
-:root[data-drawer="60"] { --drawer-width: 60vw; }
-:root[data-drawer="70"] { --drawer-width: 70vw; }
-:root[data-drawer="80"] { --drawer-width: 80vw; }
-:root[data-drawer="92"] { --drawer-width: 92vw; }
-@media (max-width: 1024px) { :root[data-drawer], :root { --drawer-width: 92vw; --drawer-mode-min: 92vw; } } /* tablet: at least 92% */
+/* #170: drawer width = the setting (slider 50-95 %, step 1); shell.js writes --drawer-pct. EVERY drawer and work mode uses it. */
+:root { --drawer-pct: 70; --drawer-width: calc(var(--drawer-pct) * 1vw); }
+:root.scr-tablet { --drawer-width: 92vw; }   /* tablet: 92% */
+:root.scr-tablet { --grid-cols: 2; }
+:root.scr-phone { --grid-cols: 1; }
 
 :root[data-density="compact"]  { --space-1: 3px; --space-2: 6px; --space-3: 8px;  --space-4: 12px; --space-5: 16px; --space-6: 24px; }
 :root[data-density="spacious"] { --space-1: 5px; --space-2: 10px; --space-3: 16px; --space-4: 20px; --space-5: 32px; --space-6: 40px; }

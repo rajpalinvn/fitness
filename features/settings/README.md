@@ -19,7 +19,7 @@
 ## 3. Field table
 | Field | Type | Required | Unique | Default | Notes |
 |---|---|---|---|---|---|
-| Drawer width | preset | Yes | — | 70% | 60% / 70% / 80% / 92%. Tablet always ≥ 92%. |
+| Drawer width | slider 50–95 % (step 1) + quick buttons | Yes | — | 70% | #170: slider plus quick 60 / 70 / 80 / 92. EVERY drawer and work mode uses exactly this (docs/drawers.md). Tablet always 92%. |
 | Density | preset | Yes | — | Comfortable | Compact / Comfortable / Spacious (switches the spacing tokens). |
 | Text size | preset | Yes | — | Medium | Small / Medium / Large (switches the font-size tokens). |
 | Search bar width | preset | Yes | — | Medium | Narrow 300px / Medium 440px / Wide 580px; expands +220px when open. |

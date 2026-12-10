@@ -32,12 +32,20 @@
     overdue: function (r) { return r.status !== "Closed" && AS.windowEnd(r) < today(); },
     daysLeft: function (r) { return daysBetween(today(), AS.windowEnd(r)); },
     // One line of detail, same on the list, the profile card and Today: "Step 3 of 5 · trainer Rahul · 4 days left".
-    detail: function (r) {
+    // #170: stepNow = the step on screen (wizard), so the info box and this line always say the same step.
+    // noBy: leave out the finish-by date (the Assessments list shows it in its own Due column)
+    detail: function (r, stepNow, noBy) {
       if (r.status === "Closed") { var o = AS.outcome(r.outcome); return (o ? o.name : "Closed") + " · " + App.fmtIsoDate(isoOf(r.closedAt)); }
       var left = AS.daysLeft(r), tail = left < 0 ? "overdue " + (-left) + (left === -1 ? " day" : " days") : left === 0 ? "last day today" : left + (left === 1 ? " day left" : " days left");
-      if (r.status === "Due") return "Due " + App.fmtIsoDate(r.dueDate) + (r.by ? " · opened by " + App.firstName(user(r.by)) : " · by System") + " · " + tail;
-      return "Step " + Math.max(1, Math.min(5, r.step + 1)) + " of 5 · trainer " + App.firstName(user(r.trainerUserId)) + " · " + tail;
+      // #170: "Due 4 Dec · finish by 11 Dec · 1 day left" (the days count to the finish-by date, so say that date too)
+      var by = noBy ? "" : "finish by " + App.fmtIsoDate(AS.windowEnd(r)) + " · ";
+      if (r.status === "Due") return "Due " + App.fmtIsoDate(r.dueDate) + (r.by ? " · opened by " + App.firstName(user(r.by)) : " · by System") + " · " + by + tail;
+      return "Step " + (stepNow || AS.stepOf(r)) + " of 5 · trainer " + App.firstName(user(r.trainerUserId)) + " · " + by + tail;
     },
+    // #170 Q47: "Sent for review" is a label, not a status: In progress with steps 2-4 done (trainer sent it), waiting for MXM / CM.
+    inReview: function (r) { return r.status === "InProgress" && r.step >= 4; },
+    reviewChip: function (r) { return AS.inReview(r) ? '<span class="badge badge-review" data-as-review>Sent for review</span>' : ""; },
+    stepOf: function (r) { return r.status === "Due" ? 1 : Math.max(1, Math.min(5, r.step + 1)); },
     badge: function (r) {
       if (AS.overdue(r)) return '<span class="badge badge-danger" data-as-stage="overdue">Overdue</span>';
       var m = { Due: ["badge-warning", "Due"], InProgress: ["badge-info", "In progress"], Closed: ["badge-success", "Closed"] }[r.status];
@@ -136,22 +144,22 @@
           stage(2, "IN PROGRESS", m2, num(2, "Forms", sub(2)) + num(3, "Numbers", sub(3)) + num(4, "Goal and notes", sub(4)), "Trainer fills during / after the session") + arrow +
           stage(3, "CLOSED", m3, num(5, "Outcome", m3), "MXM / CM reviews and closes") + "</div>";
       }
-      var MSG = { 1: ["Right now, only pick the trainer and date.", "When you assign, the assessment moves to In progress and the trainer is notified. Forms, numbers and notes come later."],
+      var MSG = { 1: ["Step 1 of 5 · Trainer and date (MXM / CM).", "Only pick the trainer and date. When you assign, it moves to In progress and the trainer is notified."],
         2: ["Step 2 of 5 · Forms (trainer).", "Upload the forms the gym uses. Only the pre-assessment is required, and only the first time."],
         3: ["Step 3 of 5 · Numbers (optional).", "Fill what you measured; leave the rest empty. BMI is worked out from height and weight."],
         4: ["Step 4 of 5 · Goal and notes (optional).", "When done, send it for review. MXM / CM then picks the outcome."],
         5: ["Step 5 of 5 · Outcome (MXM / CM only).", "Pick one outcome. Each opens its next action, already filled for this client."] };
       function msg() { var x = closed ? ["Closed.", "The next assessment is scheduled automatically."] : MSG[step];
         return '<div class="as-msg" data-as-msg>' + icon("info", "ico-sm") + "<div><strong>" + esc(x[0]) + "</strong><span>" + esc(x[1]) + "</span></div></div>"; }
-      function statusText() { return closed ? "Closed" : r.status === "Due" ? "Open" : step === 5 || r.step >= 4 ? "In review" : "In progress"; }
+      function statusText() { return closed ? "Closed" : r.status === "Due" ? "Open" : step === 5 || AS.inReview(r) ? "In progress · Sent for review" : "In progress"; }   // #170 Q47: label, not a status
       function fld(label, req, inner, e, hint) { return '<div class="field"><label>' + label + (req ? ' <span class="req">*</span>' : "") + "</label>" + inner + (e ? '<span class="error">' + esc(e) + "</span>" : "") + (hint ? '<span class="hint">' + hint + "</span>" : "") + "</div>"; }
       function body() {
         if (closed) return stepper() + msg() + summary();
-        var h = stepper() + msg() + '<p class="muted" data-as-detail>' + esc(AS.detail(r)) + "</p>";
+        var h = stepper() + msg() + '<p class="muted" data-as-detail>' + esc(AS.detail(r, closed ? null : step)) + "</p>";
         if (step === 1) {
           if (!mgr) return h + '<p class="hint">MXM / CM picks the trainer and the date.</p>';
-          h += fld("Trainer", true, '<select class="input as-w320" id="asWzTrainer"><option value="">Choose a trainer</option>' + trainersAt(p.branchId).map(function (u) { return '<option value="' + u.id + '"' + (u.id === C.trainer ? " selected" : "") + ">" + esc(u.name) + "</option>"; }).join("") + "</select>", err.trainer, "The trainer gets notified") +
-            fld("Assessment date", true, '<input class="input as-w320" type="date" id="asDate" value="' + esc(C.date) + '">', err.date, "Trainer must complete it within " + (setNum("assessWindowDays") || 7) + " days");
+          h += fld("Trainer", true, '<select class="input in-md" id="asWzTrainer"><option value="">Choose a trainer</option>' + trainersAt(p.branchId).map(function (u) { return '<option value="' + u.id + '"' + (u.id === C.trainer ? " selected" : "") + ">" + esc(u.name) + "</option>"; }).join("") + "</select>", err.trainer, "The trainer gets notified") +
+            fld("Assessment date", true, '<input class="input in-md" type="date" id="asDate" value="' + esc(C.date) + '">', err.date, "Trainer must complete it within " + (setNum("assessWindowDays") || 7) + " days");
           if (r.status === "InProgress") h += '<button class="btn btn-sm" data-asw="resched">' + icon("calendar", "ico-sm") + "Reschedule</button>" + (r.resched.length ? ' <span class="muted">Rescheduled ' + r.resched.length + "×</span>" : "");
           return h;
         }
@@ -159,20 +167,20 @@
           if (!(tr || AS.canSeeForms(r))) return h + '<p class="hint" data-as-noforms>Health forms are private: only CEO, CM, MXM and the assigned trainer see them.</p>';
           return h + '<p class="hint">Upload the forms the gym uses. Files are private health data.</p>' + forms().map(function (f) {
             var have = C.forms[f.id];
-            return '<div class="as-form" data-as-form="' + f.id + '"><div><strong>' + esc(f.name) + "</strong>" + (f.required ? ' <span class="req">*</span>' : ' <span class="muted">(optional)</span>') + '<div class="cell-sub">' + (f.when === "first" ? "First time only" : "Every time") + "</div></div>" +
+            return '<div class="as-form" data-as-form="' + f.id + '"><div class="as-form-name"><strong>' + esc(f.name) + "</strong>" + (f.required ? ' <span class="req">*</span>' : ' <span class="muted">(optional)</span>') + '<div class="cell-sub">' + (f.when === "first" ? "First time only" : "Every time") + "</div></div>" +
               (have ? '<span class="badge badge-success" data-as-uploaded>' + icon("check", "ico-sm") + esc(have) + '</span> <button class="btn btn-ghost btn-sm" data-asw="unfile" data-f="' + f.id + '">Replace</button>'
                 : '<label class="btn btn-sm">' + icon("upload", "ico-sm") + 'Upload<input type="file" hidden data-as-file="' + f.id + '"></label>') +
-              (err["f" + f.id] ? '<span class="error">' + esc(err["f" + f.id]) + "</span>" : "") + "</div>";
+              (err["f" + f.id] ? '<span class="error as-form-err">' + esc(err["f" + f.id]) + "</span>" : "") + "</div>";
           }).join("") + (first ? fld("Doctor clearance needed?", false, '<div class="seg" role="radiogroup">' + ["Yes", "No"].map(function (v) { return '<button type="button" class="seg-btn' + (C.doctor === v ? " active" : "") + '" role="radio" aria-checked="' + (C.doctor === v) + '" data-asw="doctor" data-v="' + v + '">' + v + "</button>"; }).join("") + "</div>") +
-            fld("Note", false, '<input class="input" id="asDocNote" value="' + esc(C.doctorNote || "") + '" placeholder="e.g. knee surgery 2023, cleared">') : "");
+            fld("Note", false, '<input class="input in-full" id="asDocNote" value="' + esc(C.doctorNote || "") + '" placeholder="e.g. knee surgery 2023, cleared">') : "");
         }
         if (step === 3) {
           var n = C.numbers, b = AS.bmi(n), prev = AS.lastClosed(p);
-          function num(k, l, u) { return '<div class="field"><label for="asN' + k + '">' + l + '</label><div class="row row-tight"><input class="input input-num input-xs" type="number" step="0.1" min="0" id="asN' + k + '" data-as-num="' + k + '" value="' + esc(n[k] == null ? "" : n[k]) + '"><span>' + u + "</span></div>" + (prev && prev !== r && prev.numbers[k] != null ? '<span class="hint">Last time ' + prev.numbers[k] + " " + u + "</span>" : "") + "</div>"; }
+          function num(k, l, u) { return '<div class="field"><label for="asN' + k + '">' + l + '</label><div class="row row-tight"><input class="input input-num in-sm" type="number" step="0.1" min="0" id="asN' + k + '" data-as-num="' + k + '" value="' + esc(n[k] == null ? "" : n[k]) + '"><span>' + u + "</span></div>" + (prev && prev !== r && prev.numbers[k] != null ? '<span class="hint">Last time ' + prev.numbers[k] + " " + u + "</span>" : "") + "</div>"; }
           return h + '<p class="hint">All optional. They build the progress graph on the profile.</p><div class="as-nums">' + num("height", "Height", "cm") + num("weight", "Weight", "kg") + num("fat", "Body fat", "%") + num("muscle", "Muscle / lean mass", "kg") + num("visceral", "Visceral fat", "level") + num("waist", "Waist", "cm") +
             '<div class="field"><label>BMI</label><strong data-as-bmi>' + (b ? b : "—") + '</strong><span class="hint">Worked out from height + weight</span></div></div>';
         }
-        if (step === 4) return h + fld("Goal", false, '<input class="input" id="asGoal" value="' + esc(C.goal) + '" placeholder="One line, e.g. Lose 5 kg by March">') + fld("Strengths", false, '<textarea class="input" rows="2" id="asStr">' + esc(C.strengths) + "</textarea>") + fld("Weak points", false, '<textarea class="input" rows="2" id="asWeak">' + esc(C.weak) + "</textarea>");
+        if (step === 4) return h + fld("Goal", false, '<input class="input in-full" id="asGoal" value="' + esc(C.goal) + '" placeholder="One line, e.g. Lose 5 kg by March">') + fld("Strengths", false, '<textarea class="input in-full" rows="3" id="asStr">' + esc(C.strengths) + "</textarea>") + fld("Weak points", false, '<textarea class="input in-full" rows="3" id="asWeak">' + esc(C.weak) + "</textarea>");
         // step 5
         if (!mgr) return h + '<p class="hint" data-as-mgronly>MXM / CM chooses the outcome and closes the assessment. Your forms, numbers and notes are saved.</p>';
         var o = AS.outcome(C.outcome);
@@ -180,14 +188,14 @@
           App.hasRunningPt(p) ? "Client with PT: outcomes about the trainer and PT renewal." : "Client without PT: outcomes that move towards PT.");
         if (o) {
           h += '<p class="muted" data-as-next>Opens next: ' + esc(AS.NEXT[o.next]) + "</p>";
-          if (o.next === "followup") h += fld("Follow-up date", true, '<input class="input" type="date" id="asFu" min="' + today() + '" value="' + esc(C.followUpDate) + '">', err.fu);
-          h += fld(o.next === "reason" ? "Reason" : o.next === "change" ? "Next action" : "Note", o.next === "reason" || o.next === "change", '<input class="input" id="asOutNote" value="' + esc(C.outcomeNote) + '">', err.note);
+          if (o.next === "followup") h += fld("Follow-up date", true, '<input class="input in-md" type="date" id="asFu" min="' + today() + '" value="' + esc(C.followUpDate) + '">', err.fu);
+          h += fld(o.next === "reason" ? "Reason" : o.next === "change" ? "Next action" : "Note", o.next === "reason" || o.next === "change", '<input class="input in-full" id="asOutNote" value="' + esc(C.outcomeNote) + '">', err.note);
         }
         return h;
       }
       function foot() {
         if (closed) { var o = AS.outcome(r.outcome), nx = o && !opts.modal && (o.next === "quote" ? ["quote", "Create quote"] : o.next === "trial" ? ["trial", "Book PT trial"] : null);
-          box.foot.innerHTML = '<span></span><span class="stack"><button class="btn' + (nx ? "" : " btn-primary") + '" data-asw="done">Back to profile</button>' + (nx ? '<button class="btn btn-primary" data-asw="go-' + nx[0] + '">' + nx[1] + "</button>" : "") + "</span>"; return; }
+          box.foot.innerHTML = '<span></span><span class="stack"><button class="btn' + (nx ? "" : " btn-primary") + '" data-asw="done">' + esc(box.backLabel || "Done") + '</button>' + (nx ? '<button class="btn btn-primary" data-asw="go-' + nx[0] + '">' + nx[1] + "</button>" : "") + "</span>"; return; }
         var last = step === 5 && mgr, canPrev = step > (mgr ? 1 : 2);
         var label = step === 1 ? (r.status === "Due" ? "Assign to trainer → In progress" : "Next") : step === 4 ? "Send for review" : "Next";
         var later = (step >= 2 && step <= 4) || (step === 5 && !mgr) || (step === 1 && r.status !== "Due");

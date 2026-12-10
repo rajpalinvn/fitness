@@ -4,7 +4,7 @@
 (function () {
   var D = window.DUMMY, esc = App.esc, AS = App.Assessment;
   var $ = function (id) { return document.getElementById(id); };
-  var CARDS = [["Due", "Due", "waiting for a trainer"], ["InProgress", "In progress", "forms and numbers"], ["overdue", "Overdue", "past the finish window"], ["Closed", "Closed", "this month"]];
+  var CARDS = [["Due", "Due", "waiting for a trainer"], ["InProgress", "In progress", "forms and numbers"], ["review", "Sent for review", "MXM / CM picks the outcome"], ["overdue", "Overdue", "past the finish window"], ["Closed", "Closed", "this month"]];
   var S = { tab: /[?&]tab=effort\b/.test(location.search) ? "effort" : "list", card: "", q: "", trainer: "", branch: "all", month: 0, mode: "loading" };
   function scopeV() { return App.can("assessment.work"); }
   function can() { var v = scopeV(); return !!v && v !== "None"; }
@@ -21,7 +21,8 @@
   }
   function all() { return S.mode === "empty" ? [] : D.assessments.filter(inScope); }
   function cardOf(r) { return AS.overdue(r) ? "overdue" : r.status; }
-  function inCard(r, k) { return k === "Closed" ? r.status === "Closed" && inMonth(isoOf(r.closedAt), 0) : cardOf(r) === k; }
+  function inCard(r, k) { if (k === "review") return AS.inReview(r);   // #170 Q47: a filter on In progress, not a status
+    return k === "Closed" ? r.status === "Closed" && inMonth(isoOf(r.closedAt), 0) : cardOf(r) === k; }
   function list() {
     var q = S.q.trim().toLowerCase();
     return all().filter(function (r) {
@@ -52,7 +53,7 @@
   function row(r) {
     var p = App.byId(D.people, r.personId), o = AS.outcome(r.outcome), work = r.status !== "Closed" && AS.canWork(r);
     return '<tr data-id="' + p.id + '" data-as="' + r.id + '"><td><span class="cell-title">' + esc(p.name) + '</span><div class="cell-sub">' + esc(p.clientNo || "") + " · " + esc(App.branchName(r.branchId)) + "</div></td>" +
-      "<td>" + AS.badge(r) + '<div class="cell-sub' + (AS.overdue(r) ? " text-danger" : "") + '">' + esc(AS.detail(r)) + "</div></td>" +
+      "<td>" + AS.badge(r) + " " + AS.reviewChip(r) + '<div class="cell-sub' + (AS.overdue(r) ? " text-danger" : "") + '">' + esc(AS.detail(r, null, true)) + "</div></td>" +
       "<td>" + (r.trainerUserId ? esc(App.userName(r.trainerUserId)) : '<span class="muted">Not set yet</span>') + "</td>" +
       "<td>" + esc(App.fmtIsoDate(r.dueDate)) + '<div class="cell-sub">' + (r.status === "Closed" ? "Closed " + esc(App.fmtIsoDate(isoOf(r.closedAt))) : "Finish by " + esc(App.fmtIsoDate(AS.windowEnd(r)))) + "</div></td>" +
       "<td>" + (o ? esc(o.name) : '<span class="muted">—</span>') + (r.ptTrialId ? '<div class="cell-sub">PT trial linked</div>' : "") + "</td>" +

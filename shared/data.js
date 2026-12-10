@@ -1324,7 +1324,10 @@
       A({ id: "as7", personId: "p66", branchId: "b3", dueDate: dd(-12), createdAt: day(-12, 2), status: "Closed", assignedBy: "u9", trainerUserId: "u13", date: dd(-11), windowEnd: dd(-4), step: 5,
         outcome: "ao8", outcomeNote: "Did not come twice, will try next cycle", closedAt: day(-3, 19), closedBy: "u9" }),
       // SE "PT interest" on a client opens an assessment now (Due today, by the SE).
-      A({ id: "as8", personId: "p19", branchId: "b1", dueDate: dd(0), createdAt: day(0, 9, 15), by: "u6", note: "PT interest from Priya · Client asked · wants to build strength" })
+      A({ id: "as8", personId: "p19", branchId: "b1", dueDate: dd(0), createdAt: day(0, 9, 15), by: "u6", note: "PT interest from Priya · Client asked · wants to build strength" }),
+      // #170 (Q47): trainer finished steps 2-4 and sent it for review; still In progress, MXM / CM picks the outcome.
+      A({ id: "as9", personId: "p69", branchId: "b3", dueDate: dd(-3), createdAt: day(-3, 2), status: "InProgress", trainerUserId: "u13", assignedBy: "u9", date: dd(-2), windowEnd: dd(5), step: 4,
+        forms: { af1: "Pre-assessment Ritika (signed).pdf" }, doctor: "No", numbers: { height: 158, weight: 61, fat: 30 }, goal: "Better form and posture", strengths: "Trains daily", weak: "Shoulders" })
     ];
     D.timeline.push(
       { personId: "p61", at: day(-3, 11), kind: "milestone", text: "Assessment started · trainer Sanjay · finish within 7 days", by: "u9" },

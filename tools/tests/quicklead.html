@@ -164,22 +164,22 @@ load(LEADS, function () {
       p.source = old; p.branchId = ob; W().App.closeProfile();
     });
     step("Drawer width setting applies to every drawer", function () {
-      Dc().documentElement.setAttribute("data-drawer", "60");
+      W().App.setPref("drawer", "60");
       click(q(".topbar [data-new-lead]"));
       ok("quick lead 60%", Math.abs(width("quickLeadDrawer") - W().innerWidth * 0.6) < 3, width("quickLeadDrawer"));
       key("Escape");
       W().App.openProfile("p1", { state: "normal" });
       ok("profile 60%", Math.abs(width("profileDrawer") - W().innerWidth * 0.6) < 3);
       click(q('#profileDrawer [data-pd="convert"]'));
-      ok("sell mode one size wider than the setting (#169: 60% -> 70%)", width("profileDrawer") >= W().innerWidth * 0.69, width("profileDrawer"));
+      ok("sell mode exactly the setting (#170: 60%)", Math.abs(width("profileDrawer") - W().innerWidth * 0.6) < 3, width("profileDrawer"));
       key("Escape"); key("Escape");
-      Dc().documentElement.setAttribute("data-drawer", "70");
+      W().App.setPref("drawer", "70");
     });
     step("Profile: Corporate entry section on Membership", function () {
       W().App.setRole("CEO"); W().App.setBranch("all");
       W().App.openProfile("p12", { state: "normal", tab: "membership", pkg: "corp" });
-      ok("one section: FF ID & key fob (#169: Corporate entry label only for a corporate membership)", /FF ID & key fob/i.test(text("#profileDrawer")) && !/Corporate entry/.test(text("#profileDrawer")) && !!q('[data-tab-k="items"].active') && /FF ID pending/.test(text("[data-corp]")) && /Key fob pending/.test(text("[data-corp]")), text("[data-corp]") + " / " + text(".pd-tabs .tab.active"));
-      ok("Work list shows the two (no Corporate label, not corporate)", /FF ID pending/.test(text("[data-work-list]")) && /Key fob pending/.test(text("[data-work-list]")) && !/Corporate entry/.test(text("[data-work-list]")));
+      ok("one section: Corporate entry: FF ID & key fob (#170, every client)", /Corporate entry: FF ID & key fob/i.test(text("#profileDrawer")) && !!q('[data-tab-k="items"].active') && /FF ID pending/.test(text("[data-corp]")) && /Key fob pending/.test(text("[data-corp]")), text("[data-corp]") + " / " + text(".pd-tabs .tab.active"));
+      ok("Work list shows the two under Corporate entry", /FF ID pending/.test(text("[data-work-list]")) && /Key fob pending/.test(text("[data-work-list]")) && /Corporate entry/.test(text("[data-work-list]")));
       key("Escape");
     });
     load(PKGS, function () {

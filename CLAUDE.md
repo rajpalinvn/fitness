@@ -36,6 +36,36 @@
 ## Screen sizes
 - Desktop (1280px+) and tablet (768–1024px) only. No mobile layouts.
 - Tablet: sidebar collapses to icons; wide tables scroll inside their own box.
+- Breakpoints (768, 1024) live ONLY in shared/tokens.css (`--bp-phone`,
+  `--bp-tablet`). shell.js sets `.scr-tablet` / `.scr-phone` on `<html>`;
+  CSS uses those classes and JS uses `App.screen()` / `App.mappWide("phone")`.
+  Never write 768 / 1024 in a page, a component or a media query.
+- 390px is a review screenshot size only (no phone layouts for staff pages).
+
+## Design rules (#170, every part follows them)
+1. Theme tokens only. Colours, fonts, text sizes, spacing, radius, shadows,
+   input widths and breakpoints come from shared/tokens.css (CSS variables).
+   Nothing hard-coded in pages, components or JS strings. Primary = theme
+   blue for the current step and the main button. Green only for a small
+   "done" tick or a success chip. Never black blocks.
+2. Automatic check: `bash tools/run-tests.sh` runs tools/check-tokens.py and
+   FAILs on a raw colour (#hex, rgb()/hsl(), named colours like black/green),
+   a fixed font-size or font, or a 768/1024 breakpoint outside tokens.css.
+3. Grid: card and box groups use `.grid-auto` (4 / 3 / 2 / 1 columns by
+   screen width, `--grid-cols`) for settings cards, dashboard boxes, etc.
+4. Forms: content max width `--form-max` (~760px, class `.form-w`). Only three
+   input sizes: Small `.in-sm` (~140px: numbers, PIN, units), Medium `.in-md`
+   (~320px: name, phone, select), Full `.in-full` (= form width: notes).
+   Buttons sit next to their field / row, not at the far screen edge. Help
+   text lines max ~80 characters (`--help-max`, class `.help`).
+5. After every screen: look at screenshots at 1280 and 390 and fill a short
+   checklist in the reply: colours from theme, alignment, widths, nothing cut
+   off, no overlap. Tests passing is not enough.
+6. Drawers: every drawer and work mode uses exactly the Drawer width setting
+   (50–95 %, tablet 92 %). List of drawers: docs/drawers.md.
+7. Back rule: Back returns to where the user came from; a drawer never
+   changes the page underneath (a work mode opened from a list closes back to
+   that list; opened from the profile, back to the profile).
 
 ## Design principles
 - List-first: the user stays on the list. Opening a record opens a side

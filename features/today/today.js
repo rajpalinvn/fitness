@@ -340,7 +340,7 @@
   function pendBadges(items, p) {
     function b(i) { return '<span class="badge badge-warning">' + esc(i.t) + "</span>"; }
     var corp = items.filter(function (i) { return i.k === "addFf" || i.k === "goFob"; }), rest = items.filter(function (i) { return i.k !== "addFf" && i.k !== "goFob"; });
-    return (corp.length ? (App.isCorporateMember && !App.isCorporateMember(p) ? "" : '<span class="corp-label">' + esc(App.CORP_LABEL) + "</span>") + corp.map(b).join("") : "") + rest.map(b).join("");
+    return (corp.length ? '<span class="corp-label">' + esc(App.CORP_LABEL) + "</span>" + corp.map(b).join("") : "") + rest.map(b).join("");
   }
   function ruleOn() { var u = me(), r = u && App.Perm.roleByName(u.role); return !!(r && (App.Notify.rules().dupRef || {})[r.short]); }
   function visible() { return SECTIONS.filter(function (s) { return (s.show ? s.show() : true) && (leadsRole() || s.k === "tasks" || s.k === "quotes" || s.k === "flagged" || s.k === "comp" || s.area === "m"); }); }

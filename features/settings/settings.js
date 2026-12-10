@@ -2,7 +2,7 @@
 (function () {
   var esc = App.esc;
   var PREFS = [
-    { k: "drawer", t: "Drawer width", d: "How wide every drawer opens (profiles, quick lead, package and item forms, history). Sell mode is at least 80%. Tablet always uses 92%.",
+    { k: "drawer", t: "Drawer width", d: "How wide every drawer opens: profiles, Convert / Renew / Upgrade / Assessment / trials, quick lead, settings forms. Tablet always uses 92%.", range: true,
       o: [["60", "60%"], ["70", "70%"], ["80", "80%"], ["92", "92%"]] },
     { k: "density", t: "Density", d: "Padding and spacing between items.",
       o: [["compact", "Compact"], ["comfortable", "Comfortable"], ["spacious", "Spacious"]] },
@@ -36,12 +36,15 @@
   function render() {
     document.getElementById("prefs").innerHTML = PREFS.map(function (p) {
       var cur = App.prefs[p.k], def = App.PREF_DEFAULTS[p.k];
+      // #170: drawer width = slider 50-95 % (step 1) + quick buttons 60 / 70 / 80 / 92
+      var rng = p.range ? '<div class="pref-range"><input type="range" class="range" min="' + App.DRAWER_MIN + '" max="' + App.DRAWER_MAX + '" step="1" value="' + App.drawerPct() + '" data-pref-range="' + p.k + '" aria-labelledby="pt-' + p.k + '">' +
+        '<output class="pref-val" data-pref-out="' + p.k + '">' + App.drawerPct() + "%</output></div>" : "";
       return '<div class="pref-row"><div><div class="pref-title" id="pt-' + p.k + '">' + p.t + '</div><div class="cell-sub">' + p.d + "</div></div>" +
-        '<div class="seg" role="radiogroup" aria-labelledby="pt-' + p.k + '">' + p.o.map(function (o) {
-          var on = o[0] === cur;
+        "<div" + (p.range ? ' class="pref-ctl"' : "") + ">" + rng + '<div class="seg" role="radiogroup" aria-labelledby="pt-' + p.k + '">' + p.o.map(function (o) {
+          var on = o[0] === String(cur);
           return '<button class="seg-btn' + (on ? " active" : "") + '" role="radio" aria-checked="' + on + '" data-pref="' + p.k + '" data-val="' + o[0] + '">' +
             esc(o[1]) + (o[0] === def ? ' <span class="muted">(default)</span>' : "") + "</button>";
-        }).join("") + "</div></div>";
+        }).join("") + "</div></div></div>";
     }).join("");
     // #157: one card per page from App.Settings (same list as the sub-nav); only pages this role can use.
     document.getElementById("soon").innerHTML = App.Settings.visible().filter(function (x) { return x.k !== "display"; }).map(function (s) {
@@ -58,6 +61,16 @@
     if (b) { App.setPref(b.dataset.pref, b.dataset.val); App.toast(b.closest(".pref-row").querySelector(".pref-title").textContent + ": " + b.textContent.replace(" (default)", ""), ""); return; }
     if (e.target.closest("#btnReset")) { App.resetPrefs(); App.toast("Display reset to default", ""); }
     if (e.target.closest("#btnPreview")) App.openProfile("p1");
+  });
+  // #170 slider: live preview while dragging, saved on release
+  document.addEventListener("input", function (e) {
+    var r = e.target.closest && e.target.closest("[data-pref-range]"); if (!r) return;
+    document.documentElement.style.setProperty("--drawer-pct", App.drawerPct(r.value));
+    var o = document.querySelector('[data-pref-out="' + r.dataset.prefRange + '"]'); if (o) o.textContent = App.drawerPct(r.value) + "%";
+  });
+  document.addEventListener("change", function (e) {
+    var r = e.target.closest && e.target.closest("[data-pref-range]"); if (!r) return;
+    App.setPref(r.dataset.prefRange, String(App.drawerPct(r.value))); App.toast("Drawer width: " + App.drawerPct(r.value) + "%", "");
   });
   // Arrow keys move within a radio group
   document.addEventListener("keydown", function (e) {

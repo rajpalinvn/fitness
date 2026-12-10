@@ -60,7 +60,7 @@
     var t = trainer(p), next = list(p).filter(function (s) { return s.status === "Booked" && PT.at(s.date, s.time) > new Date(Date.now() - PT.rules(s.policyV).graceMinutes * 60000); })[0];
     var asked = list(p).filter(function (s) { return s.status === "Requested" && s.requestedBy === "client"; });
     var un = App.ptUnlockedOf(p), use = App.ptUsable(p), used = Math.min(un, PT.used(p));
-    var wide = App.mappWide(768), out = {};
+    var wide = App.mappWide("phone"), out = {};
     out.pop = trialDayCards(p) + popups(p).map(function (s) {
       return '<div class="mcard mpop" role="alertdialog" aria-label="Session request" data-popup="' + s.id + '"><strong>' + esc(App.firstName(App.byId(D.users, s.trainerUserId))) + " asks: PT session " + esc(App.fmtDay(s.date + "T12:00:00").split(",")[0] + " " + App.fmtIsoDate(s.date).replace(/ \d{4}$/, "")) + " · " + esc(PT.timeText(s.time)) + "</strong>" +
         '<div class="mbtns"><button class="btn" data-cdecline="' + s.id + '">Decline</button><button class="btn btn-primary" data-caccept="' + s.id + '">Accept</button></div></div>'; }).join("");
@@ -141,8 +141,8 @@
   }
   function onChange(e) { if (e.target.id === "bkDay") { S.bookDate = e.target.value || App.todayIso(); S.bookTime = ""; render(); } }
   // #148: re-render when crossing the 768 px step.
-  var lastWide = App.mappWide(768);
-  window.addEventListener("resize", function () { var w = App.mappWide(768); if (w !== lastWide) { lastWide = w; if (me()) render(); } });
+  var lastWide = App.mappWide("phone");
+  window.addEventListener("resize", function () { var w = App.mappWide("phone"); if (w !== lastWide) { lastWide = w; if (me()) render(); } });
   document.addEventListener("DOMContentLoaded", function () {
     var b = document.getElementById("debugBar"); b.hidden = !App.isDebug();
     b.addEventListener("click", function (e) { var s = e.target.closest("[data-state]"); if (!s) return; S.state = s.dataset.state; render(); if (S.state === "loading") setTimeout(function () { S.state = "normal"; render(); }, 700); });

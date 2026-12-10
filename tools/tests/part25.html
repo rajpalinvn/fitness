@@ -41,7 +41,7 @@ J(CL, 1280, "CEO", function () {
   ok("1 no big left cards: Next step, PT trial, Onboarding, Assessment cards are not in the left column", !q(".pd-left [data-as-card]") && !q(".pd-left [data-ob-card]") && !q(".pd-left [data-quote-box]") && !q(".pd-left div.next-step"));
   ok("1 'Work for this client' list with chips + chevrons", !!q(".pd-left [data-work-list]") && qa("[data-work-list] .wl-row").length > 0 && Array.prototype.every.call(qa("[data-work-list] .wl-row"), function (r) { return !!r.querySelector(".badge") && !!r.querySelector(".wl-chev"); }));
   ok("1 the phone-app note is gone", !/phone app integration/i.test(text("#profileDrawer")) && !q("[data-phone-note]"));
-  ok("1 left column narrower than the tabs side", q(".pd-left").getBoundingClientRect().width < 300 && q(".pd-right").getBoundingClientRect().width > 500);
+  ok("1 left column 320-400 px (#170), tabs side wider", q(".pd-left").getBoundingClientRect().width >= 319 && q(".pd-left").getBoundingClientRect().width <= 401 && q(".pd-right").getBoundingClientRect().width > 500);
   ok("1 no bad text", !badText(), badText());
   // work line -> destination
   var tl = Array.prototype.filter.call(qa("[data-work-list] .wl-row"), function (r) { return r.getAttribute("data-tab-k") === "tasks"; })[0];
@@ -65,7 +65,7 @@ J(CL, 1280, "CEO", function () {
 J(CL, 1280, "CEO", function () {
   var c = D().people.filter(function (p) { return p.kind === "Client" && p.membership && p.membership.saleType === "Paid" && !p.keyFob; })[0];
   A().openProfile(c.id, { state: "normal" });
-  ok("1 not corporate: no 'Corporate entry: FF ID & key fob'", !/Corporate entry/.test(text("#profileDrawer")), c.id);
+  ok("1 every client: 'Corporate entry: FF ID & key fob' (#170 replaces #169 b)", /Corporate entry: FF ID & key fob/.test(text("#profileDrawer")), c.id);
   c.membership.corporate = true; A().openProfile(c.id, { state: "normal", tab: "items" });
   ok("1 corporate membership: label shows", /Corporate entry: FF ID & key fob/.test(text("#profileDrawer")));
   delete c.membership.corporate; A().closeAll();
@@ -83,7 +83,7 @@ J(CL, 1280, "MXM", function () {
   X.wizard(X.open(p).id);
   ok("2 three stage boxes Open / In progress / Closed", qa("#asMode [data-as-stage-box]").length === 3 && /OPEN/.test(text('[data-as-stage-box="1"]')) && /IN PROGRESS/.test(text('[data-as-stage-box="2"]')) && /CLOSED/.test(text('[data-as-stage-box="3"]')));
   ok("2 Open = NOW, the rest LATER", /NOW/.test(text('[data-as-stage-box="1"]')) && /LATER/.test(text('[data-as-stage-box="2"]')) && /LATER/.test(text('[data-as-stage-box="3"]')));
-  ok("2 message line: only pick the trainer and date", /only pick the trainer and date/.test(text("[data-as-msg]")));
+  ok("2 message line: only pick the trainer and date", /only pick the trainer and date/i.test(text("[data-as-msg]")));
   ok("2 Open shows trainer + date only", !!q("#asWzTrainer") && !!q("#asDate") && !q("[data-as-file]") && !q("[data-as-num]"));
   var tw = q('#asMode [data-sel="asWzTrainer"]').closest(".dd-select").querySelector(".select-btn").getBoundingClientRect(), dw = q("#asDate").closest(".date-field").getBoundingClientRect();
   ok("2 dropdown and date picker same size", Math.abs(tw.width - dw.width) < 2 && Math.abs(tw.height - dw.height) < 2, Math.round(tw.width) + "x" + Math.round(tw.height) + " / " + Math.round(dw.width) + "x" + Math.round(dw.height));
@@ -96,7 +96,7 @@ J(CL, 1280, "MXM", function () {
   Array.prototype.forEach.call(qa("#asMode [data-as-file]"), function (i) { i.dispatchEvent(new (W().Event)("change", { bubbles: true })); });
   click(q('#asMode [data-asw="next"]')); ok("2 Numbers step", /Numbers/.test(text("[data-as-msg]")));
   click(q('#asMode [data-asw="next"]')); ok("2 Goal and notes -> 'Send for review'", /Goal and notes/.test(text("[data-as-msg]")) && /Send for review/.test(text('#asMode [data-asw="next"]')));
-  click(q('#asMode [data-asw="next"]')); ok("2 Outcome (MXM / CM) -> 'Close assessment', Closed box NOW", /Outcome/.test(text("[data-as-msg]")) && !!q('#asMode [data-asw="close"]') && /NOW/.test(text('[data-as-stage-box="3"]')) && /In review/.test(text("#asMode [data-dm-title]")));
+  click(q('#asMode [data-asw="next"]')); ok("2 Outcome (MXM / CM) -> 'Close assessment', Closed box NOW", /Outcome/.test(text("[data-as-msg]")) && !!q('#asMode [data-asw="close"]') && /NOW/.test(text('[data-as-stage-box="3"]')) && /Sent for review/.test(text("#asMode [data-dm-title]")));
   var o = Array.prototype.filter.call(qa('#asMode [data-asw="outcome"]'), function (b) { return /Not interested/.test(b.innerText); })[0] || qa('#asMode [data-asw="outcome"]')[0];
   click(o); var n = q("#asOutNote"); if (n) setVal("#asOutNote", "Busy for now"); var fu = q("#asFu"); if (fu) setVal("#asFu", A().todayIso());
   click(q('#asMode [data-asw="close"]'));
@@ -120,7 +120,7 @@ J("../../features/trainer-app/index.html?as=u13&tab=assess", 1280, "CEO", functi
     A().openProfile("p7", { state: "normal" });
     ok("3 drawer " + pref + "%: profile uses it", Math.abs(width("profileDrawer") - want) < 3, width("profileDrawer"));
     A().DrawerMode.open("p7", { key: "renew", title: "Renew" });
-    ok("3 drawer " + pref + "%: work mode (Renew / Upgrade / Convert / Assessment) one size wider", Math.abs(width("profileDrawer") - wide) < 3, width("profileDrawer"));
+    ok("3 drawer " + pref + "%: work mode (Renew / Upgrade / Convert / Assessment) exactly the setting (#170)", Math.abs(width("profileDrawer") - want) < 3, width("profileDrawer"));
     A().closeAll(); A().closeAll();
     A().QuickLead.open({}); ok("3 drawer " + pref + "%: quick lead drawer uses it", Math.abs(width("quickLeadDrawer") - want) < 3, width("quickLeadDrawer")); A().closeAll();
     A().resetPrefs && A().resetPrefs();

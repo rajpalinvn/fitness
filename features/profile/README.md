@@ -263,3 +263,15 @@ Flow: Work line → Tasks tab (Next step, Onboarding, PT trial cards) · Assessm
 
 States: empty work list "Nothing open for this client"; loading skeleton; error Retry; Closed summary after Close assessment.
 Status: Ready for review.
+
+## Part 26 (#170): left column, drawer width, Back, Corporate entry
+- **Left column**: 30% of the drawer, at least 320 px and at most 400 px (`--profile-left`). The status chip in "Work for this client" has its own column, so it never covers the text. Owner · source · last activity wraps to 2 lines instead of being cut off.
+- **Drawer width**: the profile and every work mode (Convert, Renew, Buy PT, Upgrade, Book trial, Book PT trial, Assessment) use exactly the Drawer width setting. "One size wider" and the 80% minimum are gone. On tablet it is 92%. All drawers are listed in docs/drawers.md.
+- **Back**: a work mode opened from a page (a list row, Today) closes back to that page and leaves the URL alone. Opened from the profile, it returns to the profile.
+- **Corporate entry**: "Corporate entry: FF ID & key fob" is the same section with the same label for every client, in Convert, the profile work list, the Items tab and Today. This undoes the #169 corporate-only label.
+
+| Field | Type | Required | Unique | Default | Notes |
+|---|---|---|---|---|---|
+| Drawer width (You › Display) | slider 50–95 % step 1 + quick 60 / 70 / 80 / 92 | — | — | 70 % | Per user; tablet always 92 % |
+
+Status: Ready for review.

@@ -1,0 +1,186 @@
+<!doctype html>
+<html><head><meta charset="utf-8"></head><body><pre id="out">running</pre>
+<iframe id="f" style="width:1280px;height:900px"></iframe>
+<script>
+// Part 26 (#170): design rules (tokens, breakpoints, form widths), assessment fixes, profile left column, exact drawer width
+// (slider 50-95), Back rule, Corporate entry for every client, "Sent for review" chip + filter.
+var out = [], fr = document.getElementById("f");
+function ok(name, cond, extra) { out.push((cond ? "PASS " : "FAIL ") + name + (extra != null && !cond ? "  [" + extra + "]" : "")); }
+function W() { return fr.contentWindow; } function Dc() { return W().document; } function A() { return W().App; } function D() { return W().DUMMY; }
+function q(s) { return Dc().querySelector(s); } function qa(s) { return Dc().querySelectorAll(s); }
+function text(s) { var e = q(s); return e ? e.innerText : ""; }
+function click(el) { if (!el) throw new Error("missing element"); el.dispatchEvent(new (W().MouseEvent)("click", { bubbles: true })); }
+function key(k) { Dc().dispatchEvent(new (W().KeyboardEvent)("keydown", { key: k, bubbles: true })); }
+function setVal(s, v) { var e = q(s); e.value = v; e.dispatchEvent(new (W().Event)("input", { bubbles: true })); e.dispatchEvent(new (W().Event)("change", { bubbles: true })); }
+function badText() { return /\bnull\b|\bundefined\b|Jan 0001|\[object Object\]|NaN|Invalid Date/.exec(Dc().body.innerText); }
+function rect(e) { return e.getBoundingClientRect(); }
+function overlap(a, b) { var x = rect(a), y = rect(b); return !(x.right <= y.left + 0.5 || y.right <= x.left + 0.5 || x.bottom <= y.top + 0.5 || y.bottom <= x.top + 0.5); }
+function width(id) { return Dc().getElementById(id).getBoundingClientRect().width; }
+function cs(e, p) { return W().getComputedStyle(e).getPropertyValue(p).trim(); }
+var jobs = [];
+function J(url, w, role, fn) { jobs.push([url, w, role, fn]); }
+function run() {
+  if (!jobs.length) { document.getElementById("out").textContent = out.join("\n"); return; }
+  var j = jobs.shift(); fr.style.width = j[1] + "px";
+  fr.onload = function () {
+    fr.onload = null;
+    if (W().sessionStorage.getItem("mock.role") !== j[2]) { W().sessionStorage.setItem("mock.role", j[2]); W().sessionStorage.setItem("mock.branch", "all"); fr.onload = function () { fr.onload = null; setTimeout(go, 600); }; fr.src = j[0] + (j[0].indexOf("?") > -1 ? "&" : "?") + "r=" + Date.now(); return; }
+    setTimeout(go, 600);
+  };
+  function go() { try { j[3](j[1], j[2]); } catch (e) { ok(j[2] + " @" + j[1] + " threw", false, e.message); } run(); }
+  fr.src = j[0];
+}
+var CL = "../../features/clients/index.html", AL = "../../features/assessments/index.html", ST = "../../features/settings/index.html";
+
+// A. Breakpoints come from tokens.css; screen classes on <html>
+J(CL, 1280, "CEO", function () {
+  var r = Dc().documentElement;
+  ok("A tokens: --bp-tablet 1024px, --bp-phone 768px, --form-max 760px, --input-sm 140px, --input-md 320px", cs(r, "--bp-tablet") === "1024px" && cs(r, "--bp-phone") === "768px" && cs(r, "--form-max") === "760px" && cs(r, "--input-sm") === "140px" && cs(r, "--input-md") === "320px");
+  ok("A 1280 = desktop (no screen class)", A().screen() === "desktop" && !r.classList.contains("scr-tablet") && !r.classList.contains("scr-phone"));
+});
+J(CL, 1000, "CEO", function () {
+  var r = Dc().documentElement;
+  ok("A 1000 = tablet: .scr-tablet, sidebar collapsed, drawer 92%", A().screen() === "tablet" && r.classList.contains("scr-tablet") && !!q(".app.sb-collapsed"));
+  A().openProfile("p7", { state: "normal" });
+  ok("A tablet profile drawer = 92%", Math.abs(width("profileDrawer") - W().innerWidth * 0.92) < 3, width("profileDrawer"));
+  A().closeAll();
+});
+J(CL, 700, "CEO", function () {
+  ok("A 700 = phone class too (review size only)", A().screen() === "phone" && Dc().documentElement.classList.contains("scr-phone") && Dc().documentElement.classList.contains("scr-tablet"));
+});
+// A3 grid + form sizes exist in the theme
+J(ST, 1280, "CEO", function () {
+  var g = Dc().createElement("div"); g.className = "grid-auto"; g.innerHTML = "<i></i><i></i><i></i><i></i>"; Dc().body.appendChild(g);
+  ok("A3 .grid-auto = 4 columns on desktop", cs(g, "grid-template-columns").split(" ").length === 4, cs(g, "grid-template-columns"));
+  var i = Dc().createElement("input"); i.className = "input in-sm"; Dc().body.appendChild(i);
+  ok("A4 .in-sm = 140 px", Math.round(rect(i).width) === 140, rect(i).width);
+  i.className = "input in-md"; ok("A4 .in-md = 320 px", Math.round(rect(i).width) === 320, rect(i).width);
+  g.remove(); i.remove();
+});
+J(ST, 1000, "CEO", function () {
+  var g = Dc().createElement("div"); g.className = "grid-auto"; g.innerHTML = "<i></i><i></i><i></i><i></i>"; Dc().body.appendChild(g);
+  ok("A3 .grid-auto = 2 columns on tablet", cs(g, "grid-template-columns").split(" ").length === 2, cs(g, "grid-template-columns")); g.remove();
+});
+
+// B1 Assessment wizard
+J(AL, 1280, "MXM", function () {
+  var AS = A().Assessment, r = D().assessments.filter(function (x) { return x.id === "as2"; })[0];
+  click(q('#asTable [data-act="work"][data-id="as2"]'));
+  var wiz = q("#asMode [data-as-wizard]");
+  ok("B1 opens at the data step (Step " + AS.stepOf(r) + ")", !!wiz && wiz.getAttribute("data-step") === String(AS.stepOf(r)));
+  for (var s = 1; s <= 5; s++) {
+    var st = +q("#asMode [data-as-wizard]").getAttribute("data-step"), m = /Step (\d) of 5/.exec(text("[data-as-msg]")), d = /Step (\d) of 5/.exec(text("[data-as-detail]"));
+    if (!m || !d) break;
+    ok("B1 step " + st + ": info box and the line below say the same step", +m[1] === st && +d[1] === st, m[1] + " / " + d[1]);
+    if (st === 2) {
+      var f = q("#asMode .as-form"), nm = f.querySelector(".as-form-name"), up = f.querySelector("label.btn, [data-asw='unfile']");
+      ok("B1 Upload / Replace sits right next to the form name (gap <= 24 px)", !!up && rect(up).left - rect(nm).right <= 24 && rect(up).left - rect(nm).right >= 0, up && (rect(up).left - rect(nm).right));
+    }
+    if (st === 4) {
+      var ta = q("#asStr"), msg = q("#asMode [data-as-msg]");
+      ok("B1 notes box inside the form width (not full screen)", rect(ta).width <= 762 && rect(ta).width > 600, rect(ta).width);
+      ok("B1 info box and form share one width", Math.abs(rect(msg).width - rect(ta).width) < 2, rect(msg).width + " / " + rect(ta).width);
+    }
+    var nx = q('#asMode [data-asw="next"]'); if (!nx) break; click(nx);
+  }
+  var boxes = qa("#asMode [data-as-stage-box]"), hs = Array.prototype.map.call(boxes, function (b) { return Math.round(rect(b).height); });
+  ok("B1 three stage boxes, same height", boxes.length === 3 && hs[0] === hs[1] && hs[1] === hs[2], hs.join());
+  var now = q("#asMode .as-stage.as-now"), primary = cs(Dc().documentElement, "--color-primary");
+  ok("B1 current stage = theme blue border, no black block", !!now && W().getComputedStyle(now).borderTopColor === W().getComputedStyle(Dc().querySelector(".btn-primary")).backgroundColor, now && W().getComputedStyle(now).borderTopColor);
+  var tag = q("#asMode .as-tag-now");
+  ok("B1 NOW tag = primary background", !!tag && W().getComputedStyle(tag).backgroundColor === W().getComputedStyle(Dc().querySelector(".btn-primary")).backgroundColor);
+  var done = q("#asMode .as-stage.as-done");
+  ok("B1 done stage = calm surface (green only on the small tick)", !!done && W().getComputedStyle(done).backgroundColor === W().getComputedStyle(Dc().querySelector(".pd-right") || Dc().body).backgroundColor || (done && W().getComputedStyle(done).backgroundColor === "rgb(255, 255, 255)"));
+  ok("B1 wizard content max 760 px", rect(q("#asMode .as-wiz")).width <= 761, rect(q("#asMode .as-wiz")).width);
+  ok("B1 detail line names the finish-by date", /finish by \d{1,2} \w{3}/.test(text("[data-as-detail]")), text("[data-as-detail]"));
+  ok("B1 no bad text", !badText(), badText());
+  // B4 Back from a work mode opened on the Assessments list = the Assessments list
+  var path = W().location.pathname + W().location.search, hash = W().location.hash;
+  click(q("#asMode [data-dm-back]"));
+  ok("B4 Back -> drawer closed, still on the Assessments list, URL unchanged", !q("#profileDrawer.open") && /assessments\/index\.html$/.test(W().location.pathname) && !!q("#asTable") && W().location.pathname + W().location.search === path && W().location.hash === hash, W().location.href);
+  click(q('#asTable [data-act="work"][data-id="as2"]')); key("Escape");
+  ok("B4 Esc -> same list, no profile left open", !q("#profileDrawer.open") && !!q("#asTable"));
+});
+J(AL, 1280, "MXM", function () {
+  // B4: from inside the profile, Back returns to the profile
+  A().openProfile("p61", { state: "normal" });
+  click(q('#profileDrawer [data-work="assessment"]'));
+  ok("B4 opened from the profile: mode origin = profile", !!q('#asMode[data-origin="profile"]'));
+  click(q("#asMode [data-dm-back]"));
+  ok("B4 Back -> the profile (still open, no mode)", !!q("#profileDrawer.open") && !q("#asMode") && !!q("#profileDrawer [data-work-list]"));
+  A().closeAll();
+  // B6 Sent for review chip + filter
+  var c = q('#asCards [data-card="review"]');
+  ok("B6 'Sent for review' filter card with a count", !!c && /Sent for review/.test(c.innerText) && +c.querySelector(".count").textContent >= 1);
+  click(c);
+  var rows = qa("#asTable tbody tr[data-as]");
+  ok("B6 filter shows only sent-for-review rows, each with the chip", rows.length >= 1 && Array.prototype.every.call(rows, function (r) { return !!r.querySelector("[data-as-review]"); }), rows.length);
+  ok("B6 still In progress (no new status)", Array.prototype.every.call(rows, function (r) { return /In progress/.test(r.querySelector("[data-as-stage]").innerText); }));
+  ok("B6 filter tag shows and clears", /Sent for review/.test(text("#asFilters")));
+  click(q("[data-clearall]"));
+  ok("B6 chip also shows on the unfiltered list", !!q("#asTable [data-as-review]"));
+});
+
+// B2 profile left column
+[1280, 1000].forEach(function (w) {
+  J(CL, w, "CEO", function () {
+    ["p7", "p13", "p61", "p12"].forEach(function (id) {
+      A().openProfile(id, { state: "normal" });
+      var L = q(".pd-left"), dw = width("profileDrawer"), lw = rect(L).width, want = Math.min(400, Math.max(320, dw * 0.3));
+      ok("B2 @" + w + " " + id + ": left column = 30% of drawer within 320-400 (" + Math.round(lw) + ")", Math.abs(lw - want) < 2, Math.round(want));
+      var bad = Array.prototype.filter.call(qa("[data-work-list] .wl-row"), function (r) { var b = r.querySelector(".badge"), m = r.querySelector(".wl-main"); return overlap(b, m) || rect(b).right > rect(r).right + 0.5; });
+      ok("B2 @" + w + " " + id + ": work-list chips never overlap the text", bad.length === 0, bad.length);
+      var m = q("[data-pc-meta]");
+      ok("B2 @" + w + " " + id + ": owner · source · last activity not cut (wraps)", m.scrollWidth <= m.clientWidth + 1 && /Active /.test(m.innerText));
+      A().closeAll();
+    });
+  });
+});
+
+// B3 drawers use exactly the setting
+J(CL, 1280, "CEO", function () {
+  [60, 70, 80, 92, 55, 95].forEach(function (v) {
+    A().setPref("drawer", String(v));
+    A().openProfile("p1", { state: "normal" });
+    var pw = width("profileDrawer"); click(q('#profileDrawer [data-pd="convert"]'));
+    var mw = width("profileDrawer");
+    ok("B3 " + v + "%: profile and Convert work mode both exactly " + v + "%", Math.abs(pw - W().innerWidth * v / 100) < 3 && Math.abs(mw - W().innerWidth * v / 100) < 3, Math.round(pw) + " / " + Math.round(mw));
+    A().closeAll(); A().closeAll();
+    click(q(".topbar [data-new-lead]"));
+    ok("B3 " + v + "%: quick lead drawer exactly " + v + "%", Math.abs(width("quickLeadDrawer") - W().innerWidth * v / 100) < 3);
+    A().closeAll();
+  });
+  A().setPref("drawer", "30"); ok("B3 slider limits: 30 -> 50", A().drawerPct() === 50);
+  A().setPref("drawer", "99"); ok("B3 slider limits: 99 -> 95", A().drawerPct() === 95);
+  A().resetPrefs();
+});
+J("../../features/settings/index.html", 1280, "CEO", function () {
+  var r = q('[data-pref-range="drawer"]');
+  ok("B3 Display: slider 50-95 step 1", !!r && r.min === "50" && r.max === "95" && r.step === "1");
+  ok("B3 Display: quick buttons 60 / 70 / 80 / 92", ["60", "70", "80", "92"].every(function (v) { return !!q('[data-pref="drawer"][data-val="' + v + '"]'); }));
+  ok("B3 Display: no 'at least 80%' text", !/at least 80/i.test(Dc().body.innerText));
+  r.value = "77"; r.dispatchEvent(new (W().Event)("input", { bubbles: true })); r.dispatchEvent(new (W().Event)("change", { bubbles: true }));
+  ok("B3 slider 77 -> saved + shown", A().prefs.drawer === "77" && /77%/.test(text('[data-pref-out="drawer"]')));
+  click(q('[data-pref="drawer"][data-val="80"]'));
+  ok("B3 quick button 80 -> slider follows", A().prefs.drawer === "80" && q('[data-pref-range="drawer"]').value === "80");
+  A().resetPrefs();
+});
+
+// B5 Corporate entry for every client
+J(CL, 1280, "CEO", function () {
+  var p = D().people.filter(function (x) { return x.kind === "Client" && A().profilePending(x).some(function (i) { return i.k === "addFf" || i.k === "goFob"; }); })[0];
+  A().openProfile(p.id, { state: "normal" });
+  ok("B5 work list: FF ID / key fob lines say 'Corporate entry: FF ID & key fob'", /Corporate entry: FF ID & key fob/.test(text("[data-work-list]")));
+  A().openProfile(p.id, { state: "normal", tab: "items" });
+  ok("B5 Items tab: 'Corporate entry: FF ID & key fob' section", /Corporate entry: FF ID & key fob/.test(text("#profileDrawer")));
+  A().closeAll();
+  A().openProfile("p1", { state: "normal" }); click(q('#profileDrawer [data-pd="convert"]'));
+  ok("B5 Convert keeps the 'Corporate entry' step", /Corporate entry/.test(text("#profileDrawer")));
+  A().closeAll(); A().closeAll();
+});
+J("../../features/today/index.html", 1280, "Club Manager", function () {
+  var t = Dc().body.innerText;
+  ok("B5 Today: pending rows group under 'Corporate entry: FF ID & key fob'", /Corporate entry: FF ID & key fob/.test(t) || !/FF ID pending|Key fob pending/.test(t));
+});
+run();
+</script></body></html>

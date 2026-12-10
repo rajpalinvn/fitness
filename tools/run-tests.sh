@@ -30,9 +30,18 @@ run_chrome() { "$CHROME" --headless=new --disable-gpu --hide-scrollbars --allow-
 
 TOTAL_PASS=0; TOTAL_FAIL=0; STATUS=0
 echo "Mockup tests  $(date '+%Y-%m-%d %H:%M')"
-for suite in shell profile features convert masters today quicklead payments clients roles access trial ownership answers renewal lifecycle ptquote nodecision values branches clientwork realign part7 part8 part9 part10 part11 part12 part13 part14 part15 part16 part17 part18 part19 part20 part21 part22 part23 part24 part25 console; do
+# #170 design rule A2: no hard-coded colour / font size / font / breakpoint outside shared/tokens.css
+PY="$(command -v python 2>/dev/null || command -v python3 2>/dev/null)"
+if [ -z "$PY" ]; then echo "  tokens: FAIL (python not found, cannot run tools/check-tokens.py)"; STATUS=1; TOTAL_FAIL=$((TOTAL_FAIL + 1))
+else
+  "$PY" "$ROOT/tools/check-tokens.py" > "$OUT/tokens.txt"
+  P=$(grep -c '^PASS' "$OUT/tokens.txt"); F=$(grep -c '^FAIL' "$OUT/tokens.txt")
+  echo "  tokens: $P PASS, $F FAIL"; grep '^FAIL' "$OUT/tokens.txt" | sed 's/^/    /'
+  TOTAL_PASS=$((TOTAL_PASS + P)); TOTAL_FAIL=$((TOTAL_FAIL + F)); [ "$F" -gt 0 ] && STATUS=1
+fi
+for suite in shell profile features convert masters today quicklead payments clients roles access trial ownership answers renewal lifecycle ptquote nodecision values branches clientwork realign part7 part8 part9 part10 part11 part12 part13 part14 part15 part16 part17 part18 part19 part20 part21 part22 part23 part24 part25 part26 console; do
   RES="$OUT/$suite.txt"
-  run_chrome --window-size=1400,1000 --virtual-time-budget=$( { [ "$suite" = console ] || [ "$suite" = part20 ] || [ "$suite" = part21 ] || [ "$suite" = part22 ] || [ "$suite" = part23 ] || [ "$suite" = part24 ] || [ "$suite" = part25 ]; } && echo 240000 || echo 30000) --dump-dom "$BASE/tools/tests/$suite.html" \
+  run_chrome --window-size=1400,1000 --virtual-time-budget=$( { [ "$suite" = console ] || [ "$suite" = part20 ] || [ "$suite" = part21 ] || [ "$suite" = part22 ] || [ "$suite" = part23 ] || [ "$suite" = part24 ] || [ "$suite" = part25 ] || [ "$suite" = part26 ]; } && echo 240000 || echo 30000) --dump-dom "$BASE/tools/tests/$suite.html" \
     | sed -n '/<pre id="out">/,/<\/pre>/p' | sed 's/<[^>]*>//g; s/&gt;/>/g; s/&lt;/</g; s/&amp;/\&/g' > "$RES"
   P=$(grep -c '^PASS' "$RES"); F=$(grep -c '^FAIL' "$RES")
   if [ "$P" -eq 0 ] && [ "$F" -eq 0 ]; then echo "  $suite: DID NOT FINISH (see $RES)"; STATUS=1; continue; fi

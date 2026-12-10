@@ -83,7 +83,7 @@ J("../../features/trainer-app/index.html?as=u13", 1280, "CEO", function () {
 J("../../features/clients/index.html", 1280, "MXM", function () {
   var X = A().Assessment;
   ok("C seeded stages: Due, In progress, Overdue, Closed", X.open(P("p60")).status === "Due" && X.open(P("p61")).status === "InProgress" && X.overdue(X.open(P("p62"))) && X.lastClosed(P("p63")).status === "Closed");
-  ok("C detail line 'Step 3 of 5 · trainer Sanjay · 4 days left'", /^Step 4 of 5 · trainer Sanjay · 4 days left$|^Step 3 of 5 · trainer Sanjay · 4 days left$/.test(X.detail(X.open(P("p61")))), X.detail(X.open(P("p61"))));
+  ok("C detail line 'Step 3 of 5 · trainer Sanjay · 4 days left'", /^Step [34] of 5 · trainer Sanjay · finish by \d{1,2} \w{3}( \d{4})? · 4 days left$/.test(X.detail(X.open(P("p61")))), X.detail(X.open(P("p61"))));
   ok("C nightly job: Due for active client after close + 45 days (p24)", !!X.open(P("p24")) && X.open(P("p24")).status === "Due" && !X.open(P("p24")).by);
   ok("C system: Active / Renewal due only; expired by hand; ex-client never", !X.systemEligible(P("p21")) && !X.systemEligible(P("p22")) && X.handEligible(P("p21")) && !X.handEligible(P("p22")));
   ok("C one open assessment per client", D().people.every(function (p) { return D().assessments.filter(function (r) { return r.personId === p.id && r.status !== "Closed"; }).length <= 1; }));
@@ -122,7 +122,7 @@ ROLES.forEach(function (role) { WIDTHS.forEach(function (w) {
   J(AS, w, role, function (w, role) {
     if (role === "Sales Executive") { ok(role + " @" + w + " Assessments: no access state", !!q("[data-as-noaccess]")); return; }
     ok(role + " @" + w + " Assessments: breadcrumb CRM › Assessments + title", /CRM\s*›\s*Assessments/.test(text("[data-crumbs]")) && text("[data-page-title]") === "Assessments");
-    ok(role + " @" + w + " 4 stage cards + table", qa("#asCards [data-card]").length === 4 && !!q("#asTable"));
+    ok(role + " @" + w + " 5 stage cards (incl. Sent for review, #170) + table", qa("#asCards [data-card]").length === 5 && !!q("#asTable"));
     var picker = !!q("#asBranch"), fixed = !!q("[data-branch-fixed]");
     ok(role + " @" + w + " branch filter by scope (CEO / RM picker, CM / MXM text)", (role === "CEO" || role === "Regional Manager") ? picker && !fixed : fixed && !picker);
     ok(role + " @" + w + " trainer filter", !!q("#asTrainer"));

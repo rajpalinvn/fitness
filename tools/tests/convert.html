@@ -43,7 +43,7 @@ load(LEADS, function () {
       ok("Sell mode opens IN the drawer, no modal", q("#profileDrawer").classList.contains("mode-wide") && !q(".modal.open") && M().parentNode === q("#profileDrawer"));
       ok("header: <Name> › Convert to client + Back", /Aarav Patel/.test(text(".dm-crumb")) && /Convert to client/.test(text(".dm-crumb")) && !!q("[data-dm-back]"));
       ok("profile hidden while in Sell mode", !vis(q("#profileDrawer .pd-body")));
-      ok("drawer is wide (>= 80% of window)", q("#profileDrawer").getBoundingClientRect().width >= W().innerWidth * 0.79, q("#profileDrawer").getBoundingClientRect().width);
+      ok("drawer = the Drawer width setting (#170: no 80% minimum)", Math.abs(q("#profileDrawer").getBoundingClientRect().width - W().innerWidth * W().App.drawerPct() / 100) < 3, q("#profileDrawer").getBoundingClientRect().width);
       ok("5 steps before a package is chosen", steps() === "Details,Package,Sale & start,Corporate entry,Summary,Payment", steps());
       ok("checkout layout: steps left, bill right", !!q("#sellMode .cv-main") && !!q("#sellMode .cv-bill") && q("#sellMode .cv-bill").getBoundingClientRect().left > q("#sellMode .cv-main").getBoundingClientRect().left);
       ok("bill shows the person + waits for a package", /Bill summary/.test(text(".cv-bill")) && /Aarav Patel/.test(text(".cv-bill")) && /Choose a package/.test(text(".cv-bill")));

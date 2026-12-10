@@ -7,7 +7,7 @@ D.assessForms, D.onboardItems, D.onboardRules, D.r2GoLive).
 ## 1. Screens
 | Screen | For |
 |---|---|
-| CRM › **Assessments** (`index.html`) | Every assessment in my scope: 4 stage cards (Due · In progress · Overdue · Closed this month), search, branch by scope, trainer filter. Row actions: Start / Continue, Reschedule. |
+| CRM › **Assessments** (`index.html`) | Every assessment in my scope: 5 cards (Due · In progress · Sent for review · Overdue · Closed this month; "Sent for review" is a filter on In progress, #170), search, branch by scope, trainer filter. Row actions: Start / Continue, Reschedule. |
 | Assessments › **Effort report** (`?tab=effort`) | For a month (this / last): per branch, per MXM / CM, per trainer: Due · Done on time · Done late · Overdue · Outcomes · Led to a PT sale. |
 | **Assessment wizard** (profile drawer, work mode `#asMode`) | 5 steps, Next / Previous: 1 Trainer and date · 2 Forms · 3 Numbers (optional) · 4 Goal and notes (optional) · 5 Outcome (MXM / CM). Steps 1–4: Save and continue later. |
 | Trainer app › **Assessments** tab | Assessments assigned to me (steps 2–4 in a modal) + Intro sessions to mark done. |
@@ -44,6 +44,18 @@ D.assessForms, D.onboardItems, D.onboardRules, D.r2GoLive).
 ## 4. States
 - Assessments page: loading (skeleton), empty ("No assessments yet"), no results (Clear filters), error (banner + Retry), no access (SE). `?debug` shows the test-state bar.
 - Wizard: field errors in place; Overdue detail in red. Profile cards show "—" / "Not set yet" for empty values.
+
+## Part 26 (#170)
+- **Sent for review** (Q47): no new status. In progress + steps 2–4 done = violet chip "Sent for review" on the row and its own filter card. The wizard title says "In progress · Sent for review".
+- **Wizard layout**: one width of 760 px for the stage boxes, info box and fields. The stage boxes are the same height; the current one is theme blue, done boxes are white with a small green tick. Upload sits next to each form name. Inputs are 140 px (numbers), 320 px (trainer, date) or full width (notes).
+- **Same step everywhere**: the info box and the detail line read the step from one place. The detail line also gives the finish-by date: "Due 4 Dec · finish by 11 Dec · 1 day left".
+- **Back** (docs/drawers.md): opened from this list, Back / Esc / Done close the drawer and you stay on the list (filters kept). Opened from the profile, Back returns to the profile.
+
+| Field | Type | Required | Unique | Default | Notes |
+|---|---|---|---|---|---|
+| Sent for review filter | card toggle | No | — | off | Count = In progress with step ≥ 4 |
+
+States: the filter with nothing in it shows "No assessments match these filters" + Clear filters.
 
 ## 5. Status
 Ready for review.

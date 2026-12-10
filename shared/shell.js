@@ -5,6 +5,20 @@
 (function () {
   var $ = App.$, $all = App.$all, esc = App.esc;
 
+  // ---------- #170 screen size: breakpoints come ONLY from tokens.css (--bp-tablet, --bp-phone) ----------
+  // <html> gets .scr-tablet (width <= --bp-tablet, phone included), .scr-phone (width < --bp-phone) and .scr-wide (width >= --bp-tablet);
+  // styles.css uses these classes instead of repeating the numbers in @media queries.
+  App.bp = function (k) { return parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--bp-" + k)) || 0; };
+  App.screen = function () { var w = window.innerWidth; return w < App.bp("phone") ? "phone" : w <= App.bp("tablet") ? "tablet" : "desktop"; };
+  function applyScreen() {
+    var r = document.documentElement, sc = App.screen();
+    r.classList.toggle("scr-tablet", sc !== "desktop"); r.classList.toggle("scr-phone", sc === "phone");
+    r.classList.toggle("scr-wide", window.innerWidth >= App.bp("tablet"));   // >= --bp-tablet (the old min-width rules; 1024 itself counts as wide too)
+    return sc;
+  }
+  var lastScreen = applyScreen();
+  window.addEventListener("resize", function () { var sc = applyScreen(); if (sc !== lastScreen) { lastScreen = sc; document.dispatchEvent(new CustomEvent("mock:screen", { detail: sc })); } });
+
   // ---------- Display preferences (decision #35) ----------
   // Per user in the real app; session storage in the mockup. Applied as data attributes
   // on <html>; tokens.css switches token values, so pages need no changes.
@@ -17,7 +31,10 @@
   App.applyPrefs = function () {
     var r = document.documentElement;
     ["drawer", "density", "text", "search"].forEach(function (k) { r.setAttribute("data-" + k, App.prefs[k]); });
+    r.style.setProperty("--drawer-pct", App.drawerPct());   // #170: any 50-95 % (slider), every drawer uses it
   };
+  App.DRAWER_MIN = 50; App.DRAWER_MAX = 95; App.DRAWER_QUICK = [60, 70, 80, 92];
+  App.drawerPct = function (v) { var n = Math.round(+(v == null ? App.prefs.drawer : v)); return isFinite(n) && n ? Math.min(App.DRAWER_MAX, Math.max(App.DRAWER_MIN, n)) : +PREF_DEFAULTS.drawer; };
   App.setPref = function (k, v) {
     App.prefs[k] = v; App.sessionSet("prefs", JSON.stringify(App.prefs)); App.applyPrefs();
     if (k === "sidebar" && app) { App.sessionSet("sidebar", ""); if (!isTablet.matches) setCollapsed(v === "collapsed", false); }
@@ -190,7 +207,7 @@
   };
   App.built = ["today", "leads", "clients", "ptclients", "assessments", "availability", "settings", "collections"]; // screens that exist; others show a toast instead of a broken link
 
-  var app, root, active, isTablet = window.matchMedia("(max-width: 1024px)");
+  var app, root, active, isTablet = { get matches() { return App.screen() !== "desktop"; } };   // #170: from tokens.css
 
   function navItem(n, counts) {
     var built = App.built.indexOf(n.key) > -1 && n.path;
@@ -560,7 +577,7 @@
     App.fillIcons(document);
     // Leaving tablet width removes the overlay state.
     var onMQ = function () { setPh(); app.classList.remove("sb-overlay-open"); if (isTablet.matches) app.classList.add("sb-collapsed"); renderSidebar(); };
-    if (isTablet.addEventListener) isTablet.addEventListener("change", onMQ); else isTablet.addListener(onMQ);
+    document.addEventListener("mock:screen", onMQ);
   });
   // Bell (#120): the unread count refreshes every 60 s and when the tab gets focus (the real app polls the API).
   // Read notifications older than 90 days are deleted by a nightly job at 02:00 India time (mockup: once on load).
@@ -600,8 +617,8 @@
 // #140 I/J: mobile-first app shell for the trainer and client web apps (apps later). Staff pages keep data-shell.
 //   App.mobileShell({ el, app: "Trainer", user: "Sanjay Pillai", tabs: [{ k, t, ic }], active, onTab(k), onLogout(), bell: n })
 //   -> { body } (the scroll area). The login screen uses the same header without tabs.
-// #148: true when the window is at least this wide (phone < 768, tablet 768-1023, desktop 1024+).
-App.mappWide = function (px) { try { return window.matchMedia("(min-width: " + (px || 1024) + "px)").matches; } catch (e) { return false; } };
+// #148: true when the window is at least this breakpoint wide. #170: k = "phone" | "tablet" (values from tokens.css).
+App.mappWide = function (k) { return window.innerWidth >= App.bp(k || "tablet"); };
 // ---------- #157 one navigation pattern ----------
 // Breadcrumb "Section › Page › Item": every part is a link back. parts = [[label, href], ...]
 App.crumbsHtml = function (parts) {

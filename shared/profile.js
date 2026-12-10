@@ -43,12 +43,17 @@
   App.DrawerMode = {
     open: function (personId, opts) {
       opts = opts || {};
-      if (!drawer || !drawer.classList.contains("open") || S.id !== personId) App.openProfile(personId, { state: "normal" });
+      // #170 Back rule: Back returns to where the user came from, and a drawer never changes the page underneath.
+      // Opened from a page (a list row, Today, a card) -> Back / Esc closes the drawer and the user is on the same page.
+      // Opened from inside the profile -> Back returns to the profile.
+      var fromPage = !drawer || !drawer.classList.contains("open") || S.id !== personId;
+      if (MODE && !fromPage) fromPage = MODE.origin === "page";   // a mode opened from another mode keeps the first origin
+      if (!drawer || !drawer.classList.contains("open") || S.id !== personId) App.openProfile(personId, { state: "normal", noHash: true });
       if (MODE) MODE.exit(true);
       var p = P(), root = document.createElement("div");
-      root.className = "dmode"; root.id = opts.id || "sellMode"; root.dataset.dmode = opts.key || "work";
+      root.className = "dmode"; root.id = opts.id || "sellMode"; root.dataset.dmode = opts.key || "work"; root.dataset.origin = fromPage ? "page" : "profile";
       root.innerHTML = '<div class="drawer-head dm-head">' +
-          '<div class="dm-crumb"><button class="btn btn-ghost btn-sm" data-dm-back>' + icon("chevron-left") + 'Back</button>' +
+          '<div class="dm-crumb"><button class="btn btn-ghost btn-sm" data-dm-back title="' + (fromPage ? "Back to the page" : "Back to the profile") + '">' + icon("chevron-left") + 'Back</button>' +
           '<span class="dm-name">' + esc(p.name) + '</span><span class="muted" aria-hidden="true">›</span><h2 class="dm-title" id="dmTitle" data-dm-title>' + esc(opts.title || "") + "</h2></div></div>" +
         '<div class="dm-body" data-dm-body></div><div class="drawer-foot" data-dm-foot></div>';
       drawer.appendChild(root);
@@ -56,11 +61,14 @@
       drawer.setAttribute("aria-labelledby", "dmTitle");
       var api = {
         el: root, title: root.querySelector("[data-dm-title]"), body: root.querySelector("[data-dm-body]"), foot: root.querySelector("[data-dm-foot]"),
+        origin: fromPage ? "page" : "profile",
+        backLabel: fromPage ? "Done" : "Back to profile",
         exit: function (silent) {
           if (MODE !== api) return;
           MODE = null; root.remove(); drawer.classList.remove("mode-wide", "in-mode");
           drawer.setAttribute("aria-labelledby", "pdTitle");
           if (!silent && opts.onExit) opts.onExit();
+          if (!silent && api.origin === "page") { App.close(drawer); return; }   // back to the page it came from
           render();
         }
       };
@@ -85,7 +93,7 @@
     if (opts.pkg) S.pkg = opts.pkg;
     render();
     if (!drawer.classList.contains("open")) App.openDrawer("profileDrawer");
-    setHash(P());
+    if (!opts.noHash) setHash(P());   // #170: a work mode opened from a page leaves the page URL alone
     if (S.state === "loading") setTimeout(function () { if (S.state === "loading") { S.state = "normal"; render(); } }, 300);
   };
   App.closeProfile = function () { if (drawer) App.close(drawer); };
@@ -279,18 +287,18 @@
         App.Followup.isAssignee(f) ? 'data-pd="outcome" data-f="' + f.id + '"' : tasks)); }
     App.Trial.running(p).forEach(function (t) { var left = App.daysFromToday(t.to);
       rows.push(workRow("trial", t.type + " trial", (left === 0 ? "Ends today" : "Ends " + esc(App.fmtShortWhen(t.to))) + (trialTag(p, t) ? " · " + esc(trialTag(p, t)) : ""), "Running", "badge-info", tasks)); });
-    var pend = pendingList(p), corp = isCorporate(p);
+    var pend = pendingList(p);
     pend.forEach(function (x) {
       var can = App.access.pendingActions(p, x.k), at = can ? 'data-pd="' + x.k + '"' + (x.itemId ? ' data-item="' + x.itemId + '"' : "") : tasks;
       var corpItem = x.k === "addFf" || x.k === "goFob";
-      rows.push(workRow("pending-" + x.k, x.t, corpItem && corp ? esc(App.CORP_LABEL) : can ? esc(x.a) : "", x.k === "pay" ? "Due" : "Pending", "badge-warning", at));
+      rows.push(workRow("pending-" + x.k, x.t, corpItem ? esc(App.CORP_LABEL) : can ? esc(x.a) : "", x.k === "pay" ? "Due" : "Pending", "badge-warning", at));
     });
     if (App.Onboarding && App.Onboarding.pending(p)) {
       var oc = App.Onboarding.count(p), oi = App.Onboarding.items(p), late = oi.some(function (x) { return x.late; });
       rows.push(workRow("onboarding", "Onboarding " + oc.done + "/" + oc.of, esc(oi.filter(function (x) { return !x.done; }).map(function (x) { return x.i.name; }).join(", ")) + " left", late ? "Late" : "To do", late ? "badge-danger" : "badge-warning", tasks));
     }
     var AS = App.Assessment, r = AS && AS.open(p);
-    if (r) rows.push(workRow("assessment", "Assessment", esc(AS.detail(r)), AS.overdue(r) ? "Overdue" : r.status === "Due" ? "Due" : r.step >= 4 ? "In review" : "In progress",
+    if (r) rows.push(workRow("assessment", "Assessment", esc(AS.detail(r)), AS.overdue(r) ? "Overdue" : r.status === "Due" ? "Due" : AS.inReview(r) ? "Sent for review" : "In progress",
       AS.overdue(r) ? "badge-danger" : r.status === "Due" ? "badge-warning" : "badge-info", AS.canWork(r) ? 'data-r2="asWork" data-id="' + r.id + '"' : tasks));
     if (App.QuoteUI.box(p)) {
       var as = App.Assess.list(p), last = as[as.length - 1] || null, act = (App.QuoteUI.actions(p, last) || [])[0];
@@ -309,13 +317,8 @@
     if (!isClient(p)) return "";
     return '<div class="work-cards" data-work-cards>' + nextStep(p) + App.QuoteUI.box(p) + (App.Assessment ? App.Assessment.card(p) : "") + "</div>";
   }
-  // #169: "Corporate entry: FF ID & key fob" shows only for a corporate membership (package sub-type Corporate).
-  function isCorporate(p) {
-    var m = p && p.membership, k = m && D.packages.filter(function (x) { return x.name === m.package || x.id === m.packageId; })[0];
-    return !!(m && (m.corporate || (k && k.subType === "Corporate")));
-  }
-  App.isCorporateMember = isCorporate;
-  function corpTitle(p) { return isCorporate(p) ? App.CORP_LABEL : "FF ID & key fob"; }
+  // #170 (replaces part of #169): "Corporate entry" = the FF ID + key fob section, NOT tied to a package. Same label for every client.
+  function corpTitle() { return App.CORP_LABEL; }
   App.corpTitle = corpTitle;
   // #137 F: a lead with no owner (Released / Unassigned) shows ONE amber box with Take this lead / Assign and one hint line.
   // Every other button stays full size, disabled, with the reason only in its tooltip.
@@ -485,7 +488,7 @@
         (can ? '<button class="link-btn" data-pd="' + x.k + '"' + (x.itemId ? ' data-item="' + x.itemId + '"' : "") + ">" + esc(x.a) + "</button>" : "") + "</div>";
     }
     var corp = list.filter(function (x) { return x.k === "addFf" || x.k === "goFob"; }), rest = list.filter(function (x) { return x.k !== "addFf" && x.k !== "goFob"; });
-    return (corp.length ? (isCorporate(p) ? '<div class="corp-label">' + esc(App.CORP_LABEL) + "</div>" : "") + corp.map(one).join("") : "") + rest.map(one).join("");
+    return (corp.length ? '<div class="corp-label">' + esc(App.CORP_LABEL) + "</div>" + corp.map(one).join("") : "") + rest.map(one).join("");
   }
   App.CORP_LABEL = "Corporate entry: FF ID & key fob";
   App.profilePending = pendingList;

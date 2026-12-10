@@ -28,7 +28,7 @@
     if (S.state === "loading") { b.innerHTML = '<div class="mcard"><div class="skeleton"></div><div class="skeleton"></div></div><div class="mcard"><div class="skeleton"></div></div>'; return; }
     if (S.state === "error") { b.innerHTML = '<div class="mcard state">' + icon("alert") + '<h3>Couldn\'t load</h3><p class="muted">Check your connection.</p><button class="btn btn-primary" data-retry>Retry</button></div>'; return; }
     // #149: tablet / desktop (768 px+) = staff-style page header + filter row + table; phone keeps the cards.
-    var wide = App.mappWide(768), T = { today: wToday, clients: wClients, trials: wTrials, avail: wAvail, assess: wAssess };   // #168: Availability + Assessments get the desktop layout too
+    var wide = App.mappWide("phone"), T = { today: wToday, clients: wClients, trials: wTrials, avail: wAvail, assess: wAssess };   // #168: Availability + Assessments get the desktop layout too
     b.innerHTML = wide && T[S.tab] ? '<div class="mwide" data-wide="' + S.tab + '">' + T[S.tab](u) + "</div>" : { today: today, clients: clients, avail: avail, trials: trials, assess: assess }[S.tab](u);
     b.oninput = function (e) { if (e.target.id === "wSearch") { S.q = e.target.value; var pos = e.target.selectionStart; render(); var i = el().querySelector("#wSearch"); if (i) { i.focus(); i.setSelectionRange(pos, pos); } } };
     Array.prototype.forEach.call(b.querySelectorAll("select[data-enh]"), function (x) { App.enhanceSelect && App.enhanceSelect(x); });
@@ -77,7 +77,7 @@
       '</strong><button class="btn btn-ghost" data-day="1" aria-label="Next day">' + icon("chevron-right") + "</button></div>" +
       (PT.onLeave(u.id, S.day) ? '<div class="callout callout-warn">' + icon("alert") + "<span>You are on leave this day.</span></div>" : "") +
       (reqs.length ? '<h2 class="mh2">Asked by clients</h2>' + reqs.map(function (s) { return itemCard({ k: "session", time: s.time, p: App.byId(D.people, s.personId), s: s }).replace('<strong>', "<strong>" + esc(App.fmtIsoDate(s.date)) + " · "); }).join("") : "") +
-      (App.mappWide(1024) && items.length ? wideDay(items) :   // #148: desktop = sessions and trials side by side
+      (App.mappWide("tablet") && items.length ? wideDay(items) :   // #148: desktop = sessions and trials side by side
       '<h2 class="mh2">' + items.length + (items.length === 1 ? " item" : " items") + " · trials and sessions</h2>" +
       (items.length ? '<div class="mgrid">' + items.map(itemCard).join("") + "</div>" : '<div class="mcard state" data-empty>' + icon("check") + "<p>Nothing booked " + (S.day === App.todayIso() ? "today" : "this day") + ".</p></div>"));
   }
@@ -262,8 +262,8 @@
   function onChange(e) { if (e.target.id === "wFilter") { S.f = e.target.value; render(); } }
   document.addEventListener("mock:data", function () { if (me()) render(); });
   // #148: re-render when crossing the 1024 px step.
-  var lastWide = App.mappWide(768);
-  window.addEventListener("resize", function () { var w = App.mappWide(768); if (w !== lastWide) { lastWide = w; if (me()) render(); } });
+  var lastWide = App.mappWide("phone");
+  window.addEventListener("resize", function () { var w = App.mappWide("phone"); if (w !== lastWide) { lastWide = w; if (me()) render(); } });
   document.addEventListener("DOMContentLoaded", function () {
     var b = document.getElementById("debugBar"); b.hidden = !App.isDebug();
     b.addEventListener("click", function (e) { var s = e.target.closest("[data-state]"); if (!s) return; S.state = s.dataset.state; render(); if (S.state === "loading") setTimeout(function () { S.state = "normal"; render(); }, 700); });

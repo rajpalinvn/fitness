@@ -1250,10 +1250,29 @@ Ex-client on its corner, mobile + email (copy), tags Client / PT / renewal due, 
 source · last activity on one line, Due / Lifetime / PT left boxes. The left cards (Next step, PT trial, Onboarding, Assessment) are
 one "Work for this client" list (one line per open item, status chip + chevron, click goes to the place the work is done); the full
 cards live in the Tasks tab. Leads use the same header; their NEXT STEP box stays in the left column. The phone-app note is a code
-comment only. (b) "Corporate entry: FF ID & key fob" shows only for a corporate membership (package sub-type Corporate);
+comment only. (b) **Replaced by #170 (i), Q46 closed:** "Corporate entry: FF ID & key fob" shows only for a corporate membership (package sub-type Corporate);
 otherwise "FF ID & key fob". (c) Assessment = AssessSteps variant A: Open / In progress / Closed boxes with NOW / DONE / LATER, one
 message line per step, Open = trainer + date (same size), "Assign to trainer → In progress", Forms → Numbers → Goal and notes →
 "Send for review", Outcome → "Close assessment", Closed summary with the next due date (Create quote / Book PT trial from there).
-No single-screen variant B existed. (d) Drawer width: every drawer uses Settings › Display › Drawer width; work modes (Convert,
+No single-screen variant B existed. (d) **Replaced by #170 (g), Q48:** Drawer width: every drawer uses Settings › Display › Drawer width; work modes (Convert,
 Renew, Upgrade, Assessment, trials) were fixed at 80% minimum and now use the setting one size wider (60→70, 70→80, 80→92).
 (e) Transitions: drawers slide, modals fade + scale in and out, tabs and cards fade, hover 150 ms; prefers-reduced-motion = none.
+
+170. Part 26 (2026-12-10), design rules + fixes from the Part 25 review. (a) Design rules written into CLAUDE.md: theme tokens only
+(colours, fonts, sizes, spacing, radius, shadows, input widths, breakpoints in shared/tokens.css); primary blue = current step /
+main button, green only for a small done tick or success chip, never black blocks. (b) tools/check-tokens.py runs inside
+tools/run-tests.sh and FAILs on a raw colour, fixed font-size / font, or a 768 / 1024 breakpoint outside tokens.css. Breakpoints
+live only in tokens.css (--bp-tablet 1024, --bp-phone 768); shell.js sets .scr-tablet / .scr-phone on <html>. (c) Grid .grid-auto
+(4 / 3 / 2 / 1 columns); forms max 760 px; three input sizes (.in-sm 140, .in-md 320, .in-full); help text max 80 characters.
+(d) Screenshot review at 1280 and 390 after every screen (390 = review size only, no phone layouts for staff pages).
+(e) Assessment: stage boxes in theme colours and the same height; info box + form share one width; Upload next to each form name;
+notes inside the form width; the info box and the detail line always show the same step; detail line says the finish-by date
+("Due 4 Dec · finish by 11 Dec · 1 day left"). (f) Profile left column = 30% of the drawer, 320-400 px; work-list chips in their
+own column (no overlap); owner · source · last activity wraps to 2 lines. (g) Q48 decided: ALL drawers use exactly the Drawer
+width setting, now a slider 50-95 % (step 1) with quick buttons 60 / 70 / 80 / 92; "one size wider" (#169 d) and "Sell mode at
+least 80%" are removed. Every drawer is listed in docs/drawers.md. (h) Back rule: Back returns to where the user came from and a
+drawer never changes the page underneath. A work mode opened from a page closes back to it (Assessments → Continue → Back = the
+Assessments list); opened from the profile, back to the profile. (i) Replaces #169 (b) and closes Q46: "Corporate entry: FF ID &
+key fob" is the FF ID + key fob section, NOT tied to a package; same section and label for every client in Convert, profile, Items
+tab and Today. (j) Q47 decided: no new status. "Sent for review" (In progress, trainer finished steps 2-4) is a chip on the
+Assessments list with its own filter card; the wizard title says "In progress · Sent for review".
