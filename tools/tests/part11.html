@@ -17,7 +17,7 @@ function setVal(s, v) { var e = typeof s === "string" ? q(s) : s; if (!e) throw 
 function step(name, fn) { try { fn(); } catch (e) { ok(name + " (threw)", false, e.message); } }
 function badText() { return /\bnull\b|\bundefined\b|Jan 0001|\[object Object\]|NaN|Invalid Date/.exec(Dc().body.innerText); }
 function role(r) { A().setRole(r); }
-function openP(id, tab) { A().openProfile(id, { state: "normal", tab: tab }); }
+function openP(id, tab) { var pp = A().byId(D().people, id); if (tab === "timeline" && pp && pp.kind === "Client") tab = "tasks"; A().openProfile(id, { state: "normal", tab: tab }); }   // #169: client work cards live in the Tasks tab
 function person(id) { return A().byId(D().people, id); }
 function chip(root, t) { return Array.prototype.find.call(root.querySelectorAll(".chip"), function (c) { return c.textContent.trim().indexOf(t) === 0; }); }
 function iso(n) { var d = new Date(); d.setDate(d.getDate() + n); return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }

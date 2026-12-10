@@ -20,7 +20,7 @@
   function open(id) {
     var el = document.getElementById(id); if (!el) return;
     returnFocus.push(document.activeElement);
-    el.classList.add("open"); syncOverlay();
+    el.classList.remove("closing"); el.classList.add("open"); syncOverlay();
     var f = el.querySelector("input, select, textarea, button:not([data-close])"); if (f) setTimeout(function () { f.focus(); }, 50);
   }
   App.openDrawer = open;
@@ -30,6 +30,8 @@
     // A drawer in a work mode (e.g. Sell mode) goes back to its normal view first (Esc / outside click).
     if (el.beforeClose && el.beforeClose() === false) return;
     el.classList.remove("open"); syncOverlay();
+    // #169: a modal fades + scales out (the drawer slides out by its CSS transition)
+    if (el.classList.contains("modal")) { el.classList.add("closing"); setTimeout(function () { if (!el.classList.contains("open")) el.classList.remove("closing"); }, 160); }
     if (el.onCloseHook) el.onCloseHook();
     var r = returnFocus.pop(); if (r && r.focus && document.contains(r)) r.focus();
   };
@@ -45,7 +47,7 @@
       $all(".tab", group).forEach(function (tab) {
         tab.addEventListener("click", function () {
           $all(".tab", group).forEach(function (t) { t.classList.toggle("active", t === tab); });
-          $all(".tab-panel", group).forEach(function (p) { p.classList.toggle("active", p.dataset.panel === tab.dataset.tab); });
+          $all(".tab-panel", group).forEach(function (p) { p.classList.toggle("active", p.dataset.panel === tab.dataset.tab); if (p.dataset.panel === tab.dataset.tab) { p.classList.remove("fx-fade"); void p.offsetWidth; p.classList.add("fx-fade"); } });
         });
       });
     });
@@ -480,7 +482,7 @@
   };
   // #158: Call / WhatsApp / SMS buttons are hidden everywhere until the phone app integration (Vishal). Email stays.
   App.PHONE_ACTIONS = false;
-  App.PHONE_NOTE = "Call, WhatsApp and SMS come with the phone app integration (Vishal).";
+  // #169: no user-visible note any more (the reason stays in this comment only).
   App.payBalance = function (pay) { return pay ? Math.max(0, Math.round((pay.total - pay.paid) * 100) / 100) : 0; };
   App.activePayMethods = function () { return DUMMY.paymentMethods.filter(function (m) { return m.active; }); };
   // Duplicate payment reference (#116): same method + same reference anywhere in the company (cheque: same bank + number).

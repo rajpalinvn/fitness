@@ -129,7 +129,7 @@ load(LEADS, function () {
         ok("#151 PT outlives membership: p40 under Expired (membership only), PT tag shown", !!q('#rows tr[data-id="p40"] [data-pt-tag]'));
         click(q('[data-card="expired"]'));
         A().openProfile("p39", { state: "normal" });
-        ok("profile: Ex-client badge + NEXT STEP 'last package ended'", /Ex-client/.test(text(".pd-badges")) && /Ex-client · last package ended/.test(text(".next-step")));
+        ok("profile: Ex-client badge + NEXT STEP 'last package ended'", /Ex-client/.test(text("[data-photo-status]")) && /Ex-client · last package ended/.test(text(".next-step")));
         A().closeProfile();
         ok("no bad text (clients)", !badText(), badText());
       });

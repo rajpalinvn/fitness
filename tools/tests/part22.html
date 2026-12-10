@@ -145,8 +145,8 @@ J(CL, 1280, "Sales Executive", function () {
 // ---------- C. RM assigns intro sessions ----------
 J(CL, 1280, "Regional Manager", function () {
   ok("C RM may assign intro sessions", A().Onboarding.canAssign(P("p12")));
-  A().openProfile("p12", { state: "normal" });
-  ok("C Assign shown to RM", !!q('[data-ob-card] [data-r2="obAssign"]'));
+  A().openProfile("p12", { state: "normal", tab: "tasks" });   // #169 Tasks tab
+  ok("C Assign shown to RM", !!q('[data-ob-task] [data-r2="obAssign"]'));
   A().closeAll();
 });
 // ---------- every role, 1280 + 1024 ----------

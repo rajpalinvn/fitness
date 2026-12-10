@@ -172,7 +172,7 @@ load(LEADS, function () {
       click(q('#sellMode [data-cv="done"]'));
       ok("Done returns to the profile (mode closed, drawer open)", !M() && q("#profileDrawer").classList.contains("open") && !q("#profileDrawer").classList.contains("mode-wide"));
       ok("drawer shows Client + Active on Membership tab", /Client/.test(text(".pd-left")) && /Active/.test(text(".pd-left")) && q(".pd-tabs .tab.active").dataset.tabK === "membership");
-      ok("NEXT STEP lists Payment due (no FF ID pending)", !/FF ID pending/.test(text(".next-step")) && /Payment due · ₹6,600/.test(text(".next-step")));
+      ok("NEXT STEP lists Payment due (no FF ID pending)", !/FF ID pending/.test(text("[data-work-list]")) && /Payment due · ₹6,600/.test(text("[data-work-list]")));
       click(q('[data-pkg-k="membership"]'));
       ok("Membership tab: Payments section", /Balance due/.test(text("[data-pay-sec]")) && /S31-000124/.test(text("[data-pay-sec]")) && /UPI ₹6,200 \(UPI-99887766\)/.test(text("[data-pay-sec]")));
       ok("closed follow-up struck in timeline", (click(q('[data-tab-k="timeline"]')), /System closed \d+ follow-ups?\s+because client converted/.test(text(".pd-scroll"))));
@@ -211,7 +211,7 @@ load(LEADS, function () {
       ok("Sneha is a Client with membership (₹8,000, not discounted) AND PT (₹19,800, 12 sessions)", p.kind === "Client" && p.membership.finalPrice === 8000 && p.membership.discount === 0 && p.membership.incentiveByScheme === true && p.membership.salesRepUserId === null && p.membership.incentive === "No incentive" && p.pt.salesRepUserId === "u8" && p.pt.soldByUserId === W().App.me().id && p.membership.premium === true && p.pt && p.pt.finalPrice === 19800 && p.pt.sessions === 12 && p.pt.premium === true);
       ok("one receipt, both lines paid in full", p.membership.payment.paid === 8000 && p.pt.payment.paid === 19800 && W().App.payBalance(p.pt.payment) === 0 && p.pt.payment.receipts[0].no === p.membership.payment.receipts[0].no);
       click(q('#sellMode [data-cv="done"]'));
-      ok("profile: Key fob pending only; PT section 12 of 12", /Key fob pending/.test(text(".next-step")) && !/FF ID pending/.test(text(".next-step")));
+      ok("profile: Key fob pending only; PT section 12 of 12", /Key fob pending/.test(text("[data-work-list]")) && !/FF ID pending/.test(text("[data-work-list]")));
       click(q('[data-tab-k="membership"]')); click(q('[data-pkg-k="premium"]')); ok("Membership tab shows the PT (included) section", /PT \(included\)/i.test(text(".pd-scroll")) && /Sessions unlocked 12 of 12/.test(text(".pd-scroll")));
     });
 
@@ -264,7 +264,7 @@ load(LEADS, function () {
       ok("owner set to converting user + history", p.ownerUserId === W().App.me().id && p.ownerHistory.length === 1);
       ok("external ID kept", p.externalId === "meta_1203948571");
       click(q('#sellMode [data-cv="done"]'));
-      ok("Key fob pending only (FF ID was required)", !/FF ID pending/.test(text(".next-step")) && /Key fob pending/.test(text(".next-step")));
+      ok("Key fob pending only (FF ID was required)", !/FF ID pending/.test(text("[data-work-list]")) && /Key fob pending/.test(text("[data-work-list]")));
     });
 
     step("Esc discards", function () {

@@ -11,6 +11,9 @@ Every question we have not decided yet. When one is decided, move it to
 | Q38 | **Which General settings are "rare" (Advanced)** | Spec: rare settings go under Advanced (closed). | CEO | Advanced: paid trial adjust buffer, warn before release, Premium PT incentive, PT slot length, No sale after trial, PT trials per person; on Assessment: daily cap. |
 | Q39 | **"Led to a PT sale" in the effort report** | How long after the assessment does a PT purchase still count? | CEO + PT head | Outcome Agreed to PT / PT renewal / PT trial, and the client's PT started no earlier than 30 days before the close. |
 | Q40 | **Today for the trainer** | Spec: a late Intro session shows in the trainer's Today. Trainers work in the trainer app. | Product owner | Trainer app › Assessments tab lists intro sessions (late = red) and assigned assessments. |
+| Q46 | **Corporate membership** | No package has sub-type Corporate in the dummy data, so the "Corporate entry" label never shows today. Should the Convert step "Corporate entry" also be renamed for non-corporate sales (decision #93 shows it for every sale)? | CEO | Profile: label only for corporate (#169). Convert step unchanged. |
+| Q47 | **"In review" status** | AssessSteps shows "In review" after Send for review. Built as a label only (status stays In progress). Should it be its own status / stage card / filter? | CEO | Label only. |
+| Q48 | **Work-mode width** | Work modes now = drawer setting one size wider. Or exactly the setting? | CEO | One size wider. |
 
 ## Parked (later phase)
 

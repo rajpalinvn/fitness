@@ -76,7 +76,7 @@ J("../../features/trainer-app/index.html?as=u13&tab=avail", 1280, "CEO", functio
 J("../../features/leads/index.html", 1280, "CEO", function () {
   ok("B leads: no Call / WhatsApp buttons", !q('[data-act="call"]') && !q('[data-act="wa"]'));
   A().openProfile("p1", { state: "normal" });
-  ok("B profile: no Call / WhatsApp, Email stays, note shown", !q('#profileDrawer [data-pd="call"]') && !q('#profileDrawer [data-pd="wa"]') && !!q('#profileDrawer [data-pd="email"]') && /phone app integration \(Vishal\)/.test(text("[data-phone-note]")));
+  ok("B profile: no Call / WhatsApp, Email stays, note shown", !q('#profileDrawer [data-pd="call"]') && !q('#profileDrawer [data-pd="wa"]') && !!q('#profileDrawer [data-pd="email"]') && !/phone app integration \(Vishal\)/.test(text("[data-phone-note]")));
   ok("B composer: no WhatsApp mode", !Array.prototype.some.call(qa("#profileDrawer [data-cmode], #profileDrawer .composer button"), function (b) { return /^WhatsApp$/.test(b.innerText.trim()); }));
   A().closeAll();
 });

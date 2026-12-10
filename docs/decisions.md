@@ -1245,3 +1245,15 @@ Not counted shift (count + reason). (e) Q45 decided as built: Close my shift = S
 desktop: Availability gets a page title and normal-size buttons; Assessments shows tables (phone keeps cards). Client app: "Ask for
 this session" stays disabled until a free time is picked, with a hint.
 
+169. Part 25 (designs saved in docs/designs/): (a) Client profile = ProfileClean: rounded-square photo with Active / Expired /
+Ex-client on its corner, mobile + email (copy), tags Client / PT / renewal due, FF ID · key fob, client no · branch · since, owner ·
+source · last activity on one line, Due / Lifetime / PT left boxes. The left cards (Next step, PT trial, Onboarding, Assessment) are
+one "Work for this client" list (one line per open item, status chip + chevron, click goes to the place the work is done); the full
+cards live in the Tasks tab. Leads use the same header; their NEXT STEP box stays in the left column. The phone-app note is a code
+comment only. (b) "Corporate entry: FF ID & key fob" shows only for a corporate membership (package sub-type Corporate);
+otherwise "FF ID & key fob". (c) Assessment = AssessSteps variant A: Open / In progress / Closed boxes with NOW / DONE / LATER, one
+message line per step, Open = trainer + date (same size), "Assign to trainer → In progress", Forms → Numbers → Goal and notes →
+"Send for review", Outcome → "Close assessment", Closed summary with the next due date (Create quote / Book PT trial from there).
+No single-screen variant B existed. (d) Drawer width: every drawer uses Settings › Display › Drawer width; work modes (Convert,
+Renew, Upgrade, Assessment, trials) were fixed at 80% minimum and now use the setting one size wider (60→70, 70→80, 80→92).
+(e) Transitions: drawers slide, modals fade + scale in and out, tabs and cards fade, hover 150 ms; prefers-reduced-motion = none.

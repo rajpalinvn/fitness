@@ -330,17 +330,17 @@
         var allowed = App.access.pendingActions(x.p, first.k), act = { addFf: "ff", goFob: "fob", issue: "issue", pay: "pay" }[first.k];
         return row({ open: x.p.id, tab: "membership", title: esc(x.p.name) + ' <span class="muted">· ' + esc(x.p.clientNo) + "</span>",
           sub: esc(x.p.membership.package) + " · " + esc(App.branchName(x.p.branchId)) + " · joined " + esc(App.fmtShortWhen(x.p.joinedAt)) +
-            '<div class="stack mt-1">' + pendBadges(x.items) + "</div>",
+            '<div class="stack mt-1">' + pendBadges(x.items, x.p) + "</div>",
           status: "",
           action: allowed ? btn(act, first.a, { p: x.p.id, item: first.itemId || "" }) : "" });
       } }
   ];
   SECTIONS = R2_SECTIONS.concat(PT_SECTIONS, SECTIONS);   // #140 C: an MXM's day starts with PT work
   // Same grouping as the profile: "Corporate entry: FF ID & key fob" first, then free items.
-  function pendBadges(items) {
+  function pendBadges(items, p) {
     function b(i) { return '<span class="badge badge-warning">' + esc(i.t) + "</span>"; }
     var corp = items.filter(function (i) { return i.k === "addFf" || i.k === "goFob"; }), rest = items.filter(function (i) { return i.k !== "addFf" && i.k !== "goFob"; });
-    return (corp.length ? '<span class="corp-label">' + esc(App.CORP_LABEL) + "</span>" + corp.map(b).join("") : "") + rest.map(b).join("");
+    return (corp.length ? (App.isCorporateMember && !App.isCorporateMember(p) ? "" : '<span class="corp-label">' + esc(App.CORP_LABEL) + "</span>") + corp.map(b).join("") : "") + rest.map(b).join("");
   }
   function ruleOn() { var u = me(), r = u && App.Perm.roleByName(u.role); return !!(r && (App.Notify.rules().dupRef || {})[r.short]); }
   function visible() { return SECTIONS.filter(function (s) { return (s.show ? s.show() : true) && (leadsRole() || s.k === "tasks" || s.k === "quotes" || s.k === "flagged" || s.k === "comp" || s.area === "m"); }); }

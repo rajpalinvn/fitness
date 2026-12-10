@@ -120,17 +120,38 @@
       else { var dm = App.DrawerMode.open(p.id, { key: "assessment", id: "asMode", title: "Assessment" }); box = dm; }
       box.title.textContent = "Assessment" + (opts.modal ? " · " + p.name : "");
       function forms() { return D.assessForms.filter(function (f) { return f.active && (f.when === "every" || first); }); }
-      function stepper() {
-        return '<ol class="stepper" aria-label="Steps">' + AS.STEPS.map(function (t, i) { var k = i + 1, st = k < step ? "done" : k === step ? "current" : "";
-          return '<li class="step ' + st + '"' + (st === "current" ? ' aria-current="step"' : "") + '><span class="step-no">' + (st === "done" ? icon("check", "ico-sm") : k) + "</span>" + t + (k >= 3 && k <= 4 ? ' <span class="muted">(optional)</span>' : "") + "</li>"; }).join("") + "</ol>";
+      // #169 Part 25 = docs/designs/AssessSteps.dc.html (variant A): three stage boxes Open / In progress / Closed with NOW / DONE / LATER.
+      var closed = false;
+      function stage(n, title, mo, inner, who) {
+        return '<div class="as-stage as-' + mo + '" data-as-stage-box="' + n + '"><div class="as-stage-top"><span class="as-stage-name">' + n + " · " + title + '</span><span class="as-tag as-tag-' + mo + '">' + { now: "NOW", done: "DONE", later: "LATER" }[mo] + "</span></div>" +
+          '<div class="as-stage-steps">' + inner + '</div><span class="as-stage-who">' + who + "</span></div>";
       }
+      function num(k, label, mo) { return '<span class="as-sub"><span class="as-num as-' + mo + '">' + (mo === "done" ? icon("check", "ico-sm") : k) + "</span>" + label + "</span>"; }
+      function stepper() {
+        var m1 = step === 1 && !closed ? "now" : "done", m2 = closed || step === 5 ? "done" : step === 1 ? "later" : "now", m3 = closed ? "done" : step === 5 ? "now" : "later";
+        var sub = function (k) { return closed || step > k ? "done" : step === k ? "now" : "later"; };
+        var arrow = '<span class="as-arrow" aria-hidden="true">' + icon("chevron-right", "ico-sm") + "</span>";
+        return '<div class="as-stages" aria-label="Stages">' +
+          stage(1, "OPEN", m1, num(1, "Trainer and date", m1), "MXM / CM assigns") + arrow +
+          stage(2, "IN PROGRESS", m2, num(2, "Forms", sub(2)) + num(3, "Numbers", sub(3)) + num(4, "Goal and notes", sub(4)), "Trainer fills during / after the session") + arrow +
+          stage(3, "CLOSED", m3, num(5, "Outcome", m3), "MXM / CM reviews and closes") + "</div>";
+      }
+      var MSG = { 1: ["Right now, only pick the trainer and date.", "When you assign, the assessment moves to In progress and the trainer is notified. Forms, numbers and notes come later."],
+        2: ["Step 2 of 5 · Forms (trainer).", "Upload the forms the gym uses. Only the pre-assessment is required, and only the first time."],
+        3: ["Step 3 of 5 · Numbers (optional).", "Fill what you measured; leave the rest empty. BMI is worked out from height and weight."],
+        4: ["Step 4 of 5 · Goal and notes (optional).", "When done, send it for review. MXM / CM then picks the outcome."],
+        5: ["Step 5 of 5 · Outcome (MXM / CM only).", "Pick one outcome. Each opens its next action, already filled for this client."] };
+      function msg() { var x = closed ? ["Closed.", "The next assessment is scheduled automatically."] : MSG[step];
+        return '<div class="as-msg" data-as-msg>' + icon("info", "ico-sm") + "<div><strong>" + esc(x[0]) + "</strong><span>" + esc(x[1]) + "</span></div></div>"; }
+      function statusText() { return closed ? "Closed" : r.status === "Due" ? "Open" : step === 5 || r.step >= 4 ? "In review" : "In progress"; }
       function fld(label, req, inner, e, hint) { return '<div class="field"><label>' + label + (req ? ' <span class="req">*</span>' : "") + "</label>" + inner + (e ? '<span class="error">' + esc(e) + "</span>" : "") + (hint ? '<span class="hint">' + hint + "</span>" : "") + "</div>"; }
       function body() {
-        var h = stepper() + '<p class="muted" data-as-detail>' + esc(AS.detail(r)) + "</p>";
+        if (closed) return stepper() + msg() + summary();
+        var h = stepper() + msg() + '<p class="muted" data-as-detail>' + esc(AS.detail(r)) + "</p>";
         if (step === 1) {
           if (!mgr) return h + '<p class="hint">MXM / CM picks the trainer and the date.</p>';
-          h += fld("Trainer", true, '<select class="input" id="asWzTrainer"><option value="">Choose a trainer</option>' + trainersAt(p.branchId).map(function (u) { return '<option value="' + u.id + '"' + (u.id === C.trainer ? " selected" : "") + ">" + esc(u.name) + "</option>"; }).join("") + "</select>", err.trainer) +
-            fld("Date", true, '<input class="input" type="date" id="asDate" value="' + esc(C.date) + '">', err.date, "Must finish within " + (setNum("assessWindowDays") || 7) + " days of this date.");
+          h += fld("Trainer", true, '<select class="input as-w320" id="asWzTrainer"><option value="">Choose a trainer</option>' + trainersAt(p.branchId).map(function (u) { return '<option value="' + u.id + '"' + (u.id === C.trainer ? " selected" : "") + ">" + esc(u.name) + "</option>"; }).join("") + "</select>", err.trainer, "The trainer gets notified") +
+            fld("Assessment date", true, '<input class="input as-w320" type="date" id="asDate" value="' + esc(C.date) + '">', err.date, "Trainer must complete it within " + (setNum("assessWindowDays") || 7) + " days");
           if (r.status === "InProgress") h += '<button class="btn btn-sm" data-asw="resched">' + icon("calendar", "ico-sm") + "Reschedule</button>" + (r.resched.length ? ' <span class="muted">Rescheduled ' + r.resched.length + "×</span>" : "");
           return h;
         }
@@ -165,12 +186,24 @@
         return h;
       }
       function foot() {
+        if (closed) { var o = AS.outcome(r.outcome), nx = o && !opts.modal && (o.next === "quote" ? ["quote", "Create quote"] : o.next === "trial" ? ["trial", "Book PT trial"] : null);
+          box.foot.innerHTML = '<span></span><span class="stack"><button class="btn' + (nx ? "" : " btn-primary") + '" data-asw="done">Back to profile</button>' + (nx ? '<button class="btn btn-primary" data-asw="go-' + nx[0] + '">' + nx[1] + "</button>" : "") + "</span>"; return; }
         var last = step === 5 && mgr, canPrev = step > (mgr ? 1 : 2);
+        var label = step === 1 ? (r.status === "Due" ? "Assign to trainer → In progress" : "Next") : step === 4 ? "Send for review" : "Next";
+        var later = (step >= 2 && step <= 4) || (step === 5 && !mgr) || (step === 1 && r.status !== "Due");
         box.foot.innerHTML = '<button class="btn" data-asw="prev"' + (canPrev ? "" : " disabled") + ">Previous</button>" +
-          '<span class="stack">' + (step <= 4 || !mgr ? '<button class="btn" data-asw="save">Save and continue later</button>' : "") +
-          (last ? '<button class="btn btn-primary" data-asw="close">Close assessment</button>' : step < 5 ? '<button class="btn btn-primary" data-asw="next">Next</button>' : "") + "</span>";
+          '<span class="stack">' + (later ? '<button class="btn" data-asw="save">Save and continue later</button>' : "") +
+          (last ? '<button class="btn btn-primary" data-asw="close">Close assessment</button>' : step < 5 ? '<button class="btn btn-primary" data-asw="' + (step === 4 && !mgr ? "review" : "next") + '">' + label + "</button>" : "") + "</span>";
       }
-      function draw() { box.body.innerHTML = '<div class="as-wiz" data-as-wizard="' + r.id + '" data-step="' + step + '">' + body() + "</div>"; foot(); var s = box.body.querySelector("#asWzTrainer"); if (s) App.enhanceSelect(s); }
+      // Closed summary: outcome, trainer, forms, numbers, who closed, next due date.
+      function summary() {
+        var o = AS.outcome(r.outcome), fl = forms(), up = fl.filter(function (f) { return r.forms[f.id]; }).length, nn = Object.keys(r.numbers || {}).filter(function (k) { return r.numbers[k] != null; }).length, nd = AS.nextDue(p);
+        return '<div class="as-done" data-as-done><strong>Assessment closed · ' + esc(o ? o.name : "—") + "</strong>" +
+          "<span>Trainer " + esc(r.trainerUserId ? App.userName(r.trainerUserId) : "—") + " · forms " + up + " of " + fl.length + " uploaded · " + nn + (nn === 1 ? " number" : " numbers") + " saved · closed by " + esc(App.userTag(r.closedBy)) + " on " + esc(App.fmtIsoDate(isoOf(r.closedAt))) + "</span>" +
+          (o ? "<span>Next: " + esc(AS.NEXT[o.next]) + (r.outcomeNote ? " · " + esc(r.outcomeNote) : "") + "</span>" : "") +
+          '<strong data-as-nextdue>Next assessment due: ' + esc(nd ? App.fmtIsoDate(nd) : "—") + " (close + " + (setNum("assessEveryDays") || 45) + " days)</strong></div>";
+      }
+      function draw() { box.title.textContent = "Assessment" + (opts.modal ? " · " + p.name : "") + " · " + statusText(); box.body.innerHTML = '<div class="as-wiz" data-as-wizard="' + r.id + '" data-step="' + (closed ? "done" : step) + '">' + body() + "</div>"; foot(); var s = box.body.querySelector("#asWzTrainer"); if (s) App.enhanceSelect(s); var dt = box.body.querySelector("#asDate"); if (dt && App.enhanceDate) App.enhanceDate(dt); }
       function read() {
         var g = function (q) { var e = box.body.querySelector(q); return e ? e.value : null; };
         if (step === 1 && mgr) { C.trainer = g("#asWzTrainer") || ""; C.date = g("#asDate") || ""; }
@@ -201,6 +234,10 @@
         else if (a === "resched") { commit(); AS.reschedule(r.id); }
         else if (a === "prev") { step = Math.max(mgr ? 1 : 2, step - 1); err = {}; draw(); }
         else if (a === "next") { if (!check()) { draw(); return; } commit(); step = Math.min(5, step + 1); draw(); }
+        else if (a === "review") { commit(); r.step = 4; App.addTimeline(p.id, "milestone", "Assessment sent for review by " + App.firstName(me())); App.toast("Sent for review · MXM / CM picks the outcome", "success"); box.exit(); App.dataChanged(); }
+        else if (a === "done") { box.exit(); App.dataChanged(); }
+        else if (a === "go-quote") { box.exit(); App.dataChanged(); if (App.QuoteUI) App.QuoteUI.create(p.id); }
+        else if (a === "go-trial") { box.exit(); App.dataChanged(); if (App.PTUI) App.PTUI.bookTrial(p.id); }
         else if (a === "save") { if (step === 1 && mgr && !check()) { draw(); return; } commit(); App.toast("Assessment saved · continue any time", "success"); box.exit(); App.dataChanged(); }
         else if (a === "close") {
           if (!check()) { draw(); return; }
@@ -213,9 +250,7 @@
             var ty = (D.fuTypes || []).filter(function (x) { return x.name === "Call"; })[0];
             D.followUps.push({ id: "f" + Date.now(), personId: p.id, type: "Call", typeId: ty ? ty.id : undefined, dueDate: C.followUpDate, dueTime: null, ownerUserId: me().id, assignedToUserId: me().id, status: "Open", outcome: null, note: "After assessment · Will think", createdAt: new Date().toISOString(), createdByUserId: me().id });
           }
-          box.exit(); App.toast("Assessment closed · " + o.name, "success"); App.dataChanged();
-          if (o.next === "quote" && App.QuoteUI && !opts.modal) setTimeout(function () { App.QuoteUI.create(p.id); }, 60);
-          if (o.next === "trial" && App.PTUI && !opts.modal) setTimeout(function () { App.PTUI.bookTrial(p.id); }, 60);
+          App.toast("Assessment closed · " + o.name, "success"); closed = true; App.dataChanged(); draw();   // #169: closed summary with the next due date (+ its next action)
         }
       };
       box.body.onchange = function (e) {

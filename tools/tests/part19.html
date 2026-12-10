@@ -32,7 +32,7 @@ load(function () {
       if (!p) return;
       A().openProfile(p.id, { state: "normal" });
       ok("Due ₹0 green", !!q('#profileDrawer [data-strip="due"].pd-chip-green') && /₹0/.test(text('#profileDrawer [data-strip="due"]')));
-      ok("PT sessions left N", /PT sessions left\s*\d+/i.test(text('#profileDrawer [data-strip="pt"]')), p.id + " / " + text("#profileDrawer [data-money-strip]"));
+      ok("PT sessions left N", /PT left\s*\d+ \/ \d+/i.test(text('#profileDrawer [data-strip="pt"]')), p.id + " / " + text("#profileDrawer [data-money-strip]"));
       A().closeAll();
     });
     step("client without PT: no PT chip", function () {

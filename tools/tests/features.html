@@ -43,7 +43,7 @@ load(LEADS, function () {
         W().App.openProfile("p6", { state: "normal" });
         ok("Ananya (paid trial) is a Lead: Lead + Trial badges, hash #lead-ananya", /Lead/.test(txt(".pd-badges")) && /Trial/.test(txt(".pd-badges")) && W().location.hash === "#lead-ananya", W().location.hash);
         W().App.openProfile("p7", { state: "normal" });
-        ok("Vivaan: Active badge", /Active/.test(txt(".pd-badges")) && !/Converted|Hot/.test(txt(".pd-badges")), txt(".pd-badges"));
+        ok("Vivaan: Active badge (#169 on the photo)", /Active/.test(txt("[data-photo-status]")) && !/Converted|Hot/.test(txt(".pd-badges")), txt(".pd-badges"));
         W().App.openProfile("p1", { state: "normal" });
         ok("lead still shows stage + temperature", /Negotiation/.test(txt(".pd-badges")) && /Hot/.test(txt(".pd-badges")));
         ok("timeline heading 'Open follow-ups'", /Open follow-ups/i.test(txt(".pd-scroll")) && !/Upcoming/i.test(txt(".pd-scroll")));

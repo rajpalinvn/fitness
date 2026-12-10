@@ -196,48 +196,127 @@
     var m = App.moneyOf(p); if (!client && !m.hasPayments) return "";
     var ptRun = client && p.pt && App.packageStatus(p.pt) && App.packageStatus(p.pt).key !== "expired" && new Date(p.pt.start) <= new Date();
     var left = ptRun ? p.pt.sessions - Math.min(App.ptUnlockedOf(p), App.PT ? App.PT.used(p) : 0) : null;
+    // #169: three boxes Due (Collect) · Lifetime · PT left, as in ProfileClean.
     return '<div class="pd-strip" data-money-strip>' +
-      (m.due > 0 ? '<button type="button" class="pd-chip pd-chip-red" data-pd="pay" data-item="' + m.dueWhat + '" data-strip="due" title="Collect payment">Due <strong>' + App.fmtMoney(m.due) + "</strong></button>"
-        : '<span class="pd-chip pd-chip-green" data-strip="due">Due <strong>' + App.fmtMoney(0) + "</strong></span>") +
-      '<span class="pd-chip" data-strip="lifetime" title="Total paid minus refunds">Lifetime <strong>' + App.fmtMoney(m.lifetime) + "</strong></span>" +
-      (ptRun ? '<span class="pd-chip" data-strip="pt">PT sessions left <strong>' + left + "</strong></span>" : "") + "</div>";
+      (m.due > 0 ? '<button type="button" class="pd-chip pd-chip-red" data-pd="pay" data-item="' + m.dueWhat + '" data-strip="due" title="Collect payment"><span class="ps-l">Due</span><strong>' + App.fmtMoney(m.due) + '</strong><span class="ps-a">Collect</span></button>'
+        : '<span class="pd-chip pd-chip-green" data-strip="due"><span class="ps-l">Due</span><strong>' + App.fmtMoney(0) + "</strong></span>") +
+      '<span class="pd-chip" data-strip="lifetime" title="Total paid minus refunds"><span class="ps-l">Lifetime</span><strong>' + App.fmtMoney(m.lifetime) + "</strong></span>" +
+      (ptRun ? '<span class="pd-chip" data-strip="pt"><span class="ps-l">PT left</span><strong>' + left + " / " + p.pt.sessions + "</strong></span>" : "") + "</div>";
   }
 
-  // ---------- LEFT column ----------
+  // ---------- LEFT column (#169 Part 25 = docs/designs/ProfileClean.dc.html) ----------
+  // Rounded-square photo with the status on its corner · mobile + email (copy) · tags · FF ID / key fob · client no · branch · since ·
+  // owner · source · last activity on ONE line · Due / Lifetime / PT left · Email + Follow-up · "Work for this client" (one line per open item).
+  // The full cards (Next step, PT trial, Onboarding, Assessment) live in the Tasks tab. #158: Call / WhatsApp / SMS hidden until the phone app integration.
+  function photoStatus(p) {
+    if (!isClient(p)) { var lost = isLost(p); return { t: lost ? "Lost" : p.stage, cls: lost ? "red" : p.stage === "Trial" ? "blue" : "grey" }; }
+    var ms = App.clientStatus(p); if (!ms) return { t: "Client", cls: "green" };
+    return ms.key === "ex" ? { t: "Ex-client", cls: "grey" } : ms.key === "expired" ? { t: "Expired", cls: "red" } : { t: "Active", cls: "green" };
+  }
+  function idHead(p) {
+    var ps = photoStatus(p);
+    return '<div class="pc-head pd-id"><div class="pc-photo pc-' + ps.cls + '"><span class="pc-initials" aria-hidden="true">' + esc(App.initials(p.name)) + "</span>" +
+        '<span class="pc-status pc-' + ps.cls + '" data-photo-status>' + esc(ps.t) + "</span></div>" +
+      '<div class="pc-contact"><h2 class="pd-name">' + esc(p.name) + "</h2>" +
+        '<div class="pd-mobile">' + esc(p.cc + " " + p.mobile) + '<button class="btn btn-ghost icon-btn btn-xs" data-pd="copy" aria-label="Copy mobile number" title="Copy">' + icon("copy", "ico-sm") + "</button></div>" +
+        '<div class="pd-mobile pc-email" data-pc-email>' + (p.email ? '<span class="pc-ell">' + esc(p.email) + '</span><button class="btn btn-ghost icon-btn btn-xs" data-pd="copyEmail" aria-label="Copy email" title="Copy">' + icon("copy", "ico-sm") + "</button>" : '<span class="muted">No email yet</span>') + "</div>" +
+      "</div></div>";
+  }
+  // One line: owner (Change) · source · last activity. Keeps .pd-kv so the owner actions stay where they were found.
+  function metaLine(p) {
+    var owner = p.ownerUserId ? App.userName(p.ownerUserId) : null;
+    return '<div class="pd-kv pc-meta" data-pc-meta><span class="pc-own" title="Owner">' + ownerRow(p, owner) + '</span><span class="pc-dot" aria-hidden="true">·</span>' +
+      '<span title="Source">' + esc(p.source) + (p.synced ? " · Meta" : "") + '</span><span class="pc-dot" aria-hidden="true">·</span><span title="Last activity">Active ' + esc(App.fmtShortWhen(p.lastActivityAt)) + "</span></div>";
+  }
   function left(p) {
-    var lost = isLost(p), client = isClient(p), owner = p.ownerUserId ? App.userName(p.ownerUserId) : null;
-    var stageCls = lost ? "badge-danger" : p.stage === "Trial" ? "badge-info" : client ? "badge-success" : "";
+    var lost = isLost(p), client = isClient(p);
+    var stageCls = lost ? "badge-danger" : p.stage === "Trial" ? "badge-info" : "";
+    var tags = client
+      ? '<span class="badge badge-success">Client</span>' + (App.hasRunningPt && App.hasRunningPt(p) ? '<span class="badge badge-info" data-tag-pt>PT</span>' : "") + clientTag(p)
+      : '<span class="badge badge-info">Lead</span>' + (App.Trial.running(p).length ? '<span class="badge badge-info" data-trial-badge>Trial · ' + esc(App.Trial.running(p).map(function (t) { return t.type; }).join(" + ")) + "</span>" : '<span class="badge ' + stageCls + '">' + esc(p.stage) + "</span>") +
+        (leadFlag(p) || '<span class="badge badge-' + p.temperature.toLowerCase() + '">' + esc(p.temperature) + "</span>");
     return (
-      '<div class="pd-id"><span class="avatar avatar-xl">' + esc(App.initials(p.name)) + "</span>" +
-        '<h2 class="pd-name">' + esc(p.name) + "</h2>" +
-        '<div class="pd-mobile">' + esc(p.cc + " " + p.mobile) +
-          '<button class="btn btn-ghost icon-btn btn-xs" data-pd="copy" aria-label="Copy mobile number" title="Copy">' + icon("copy", "ico-sm") + "</button></div>" +
-        (client ? corpLine(p) : "") + moneyStrip(p, client) +
-        '<div class="cell-sub">' + esc(App.branchName(p.branchId)) + " · " + (client ? "Client since " + esc(App.fmtDate(p.joinedAt)) : "Created " + esc(App.fmtDay(p.createdAt))) + "</div></div>" +
-      // #137 I: at most 3 badges. Client = Client + ONE status + source. Lead = Lead + stage (or the running trial) + one more
-      // (a flag such as Re-opened / Transferred in / Trial ended, else the temperature). Source and temperature also sit in the facts below.
-      '<div class="stack pd-badges">' + (client
-          ? '<span class="badge badge-success">Client</span>' + clientBadge(p) + (p.synced ? '<span class="badge badge-info" title="Synced from Meta">Meta</span>' : '<span class="badge">' + esc(p.source) + "</span>")
-          : '<span class="badge badge-info">Lead</span>' + (App.Trial.running(p).length ? '<span class="badge badge-info" data-trial-badge>Trial · ' + esc(App.Trial.running(p).map(function (t) { return t.type; }).join(" + ")) + "</span>" : '<span class="badge ' + stageCls + '">' + esc(p.stage) + "</span>") +
-            (leadFlag(p) || '<span class="badge badge-' + p.temperature.toLowerCase() + '">' + esc(p.temperature) + "</span>")) +
-      "</div>" +
+      idHead(p) +
+      '<div class="stack pd-badges">' + tags + "</div>" +
+      '<div class="pc-facts">' + (client ? corpLine(p) : "") +
+        '<div class="cell-sub" data-pc-ids>' + (client ? esc(App.empty(p.clientNo)) + " · " + esc(App.branchName(p.branchId)) + " · Client since " + esc(App.fmtDate(p.joinedAt)) : esc(App.branchName(p.branchId)) + " · Created " + esc(App.fmtDay(p.createdAt))) +
+          (p.campaign ? " · " + esc(p.campaign) : "") + "</div>" +
+        metaLine(p) + "</div>" +
+      moneyStrip(p, client) +
       '<div class="pd-actions">' +
-        (App.PHONE_ACTIONS ? qa("call", "phone", "Call", false) + qa("wa", "message", "WhatsApp", false) : "") +   // #158
+        (App.PHONE_ACTIONS ? qa("call", "phone", "Call", false) + qa("wa", "message", "WhatsApp", false) : "") +   // #158: hidden until the phone app integration
         qa("email", "mail", "Email", !p.email, "No email yet") +
         qa("follow", "plus", "Follow-up", !!App.Followup.blockReason(p), App.Followup.blockReason(p)) +
-      "</div>" + (App.PHONE_ACTIONS ? "" : '<p class="hint pd-phone-note" data-phone-note>' + esc(App.PHONE_NOTE) + "</p>") +
-      (noOwner(p) ? noOwnerBox(p) : nextStep(p)) + transferBox(p) + App.QuoteUI.box(p) + (App.R2 ? App.R2.profileCards(p) : "") +
-      '<dl class="kv pd-kv">' +
-        "<dt>Owner</dt><dd>" + ownerRow(p, owner) + "</dd>" +
-        "<dt>Source</dt><dd>" + esc(p.source) + (p.synced ? " · synced from Meta" : "") + "</dd>" +
-        (client ? "" : "<dt>Temperature</dt><dd>" + esc(p.temperature) + "</dd>") +
-        (p.campaign ? "<dt>Campaign</dt><dd>" + esc(p.campaign) + "</dd>" : "") +
-        (p.externalId ? "<dt>External ID</dt><dd>" + esc(p.externalId) + "</dd>" : "") +
-        "<dt>Last activity</dt><dd>" + esc(App.fmtShortWhen(p.lastActivityAt)) + "</dd>" +
-      "</dl>" +
+      "</div>" +
+      (client ? workList(p) : (noOwner(p) ? noOwnerBox(p) : nextStep(p)) + transferBox(p) + App.QuoteUI.box(p)) +
       '<div class="pd-bottom">' + bottomActions(p) + "</div>"
     );
   }
+  // Tag next to Client / PT: renewal due or PT on hold (Active / Expired / Ex-client sit on the photo corner).
+  function clientTag(p) {
+    var ms = App.clientStatus(p); if (!ms || ms.key === "ex" || ms.key === "expired") return "";
+    if (App.ptOnHold(p)) return '<span class="badge badge-warning" data-client-status data-pkg-status="PT">PT on hold</span>';
+    var due = App.renewalsDue(p).sort(function (a, b) { return a.st.left - b.st.left; })[0];
+    return due ? '<span class="badge badge-warning" data-client-status data-pkg-status="' + due.what + '">' + due.what + " · renewal due</span>" : "";
+  }
+  // "Work for this client": one line per open item, status chip + chevron; a click goes to where the work is done.
+  function workRow(k, title, sub, chip, chipCls, attrs, cls) {
+    return '<button type="button" class="wl-row' + (cls ? " " + cls : "") + '" data-work="' + k + '" ' + attrs + '><span class="wl-main"><span class="wl-title">' + esc(title) + "</span>" +
+      (sub ? '<span class="wl-sub">' + sub + "</span>" : "") + '</span><span class="badge ' + chipCls + '">' + esc(chip) + "</span>" + icon("chevron-right", "ico-sm wl-chev") + "</button>";
+  }
+  function workItems(p) {
+    var rows = [], ms = App.clientStatus(p), f = App.nextFollowUp(p.id), tasks = 'data-tab-k="tasks"';
+    if (ms) {
+      var urgent = App.renewalsDue(p).sort(function (a, b) { return a.st.left - b.st.left; })[0], m = p.membership, mline = m ? esc(m.package) + " · ends " + esc(App.fmtDate(m.end)) : "";
+      var renew = App.Renew.can(p) ? 'data-pd="renew"' : tasks;
+      if (ms.key === "ex" || ms.key === "expired") rows.push(workRow("next", (ms.key === "ex" ? "Ex-client" : "Expired") + " · last package ended " + App.fmtDate(ms.end), mline, ms.key === "ex" ? "Ex-client" : "Expired", ms.key === "ex" ? "" : "badge-danger", renew, "next-step red"));
+      else if (App.ptOnHold(p)) rows.push(workRow("next", "Renew membership to continue PT", esc(App.ptHoldText(p)), "PT on hold", "badge-danger", renew, "next-step red"));
+      else if (urgent) rows.push(workRow("next", urgent.what + " renews in " + urgent.st.left + (urgent.st.left === 1 ? " day" : " days"), mline, "Renew", "badge-info", renew, "next-step amber"));
+      else rows.push(workRow("next", "Active · " + ms.left + " days left", mline, "Active", "badge-success", tasks, "next-step green"));
+    }
+    if (f) { var st = App.followUpStatus(App.dueIso(f));
+      rows.push(workRow("followup", "Follow-up · " + f.type, esc(App.fmtDue(f)) + " · " + esc(App.userTag(App.fuAssignee(f))), st.cls === "red" ? "Overdue" : st.cls === "amber" ? "Due today" : "Scheduled", st.cls === "red" ? "badge-danger" : st.cls === "amber" ? "badge-warning" : "badge-success",
+        App.Followup.isAssignee(f) ? 'data-pd="outcome" data-f="' + f.id + '"' : tasks)); }
+    App.Trial.running(p).forEach(function (t) { var left = App.daysFromToday(t.to);
+      rows.push(workRow("trial", t.type + " trial", (left === 0 ? "Ends today" : "Ends " + esc(App.fmtShortWhen(t.to))) + (trialTag(p, t) ? " · " + esc(trialTag(p, t)) : ""), "Running", "badge-info", tasks)); });
+    var pend = pendingList(p), corp = isCorporate(p);
+    pend.forEach(function (x) {
+      var can = App.access.pendingActions(p, x.k), at = can ? 'data-pd="' + x.k + '"' + (x.itemId ? ' data-item="' + x.itemId + '"' : "") : tasks;
+      var corpItem = x.k === "addFf" || x.k === "goFob";
+      rows.push(workRow("pending-" + x.k, x.t, corpItem && corp ? esc(App.CORP_LABEL) : can ? esc(x.a) : "", x.k === "pay" ? "Due" : "Pending", "badge-warning", at));
+    });
+    if (App.Onboarding && App.Onboarding.pending(p)) {
+      var oc = App.Onboarding.count(p), oi = App.Onboarding.items(p), late = oi.some(function (x) { return x.late; });
+      rows.push(workRow("onboarding", "Onboarding " + oc.done + "/" + oc.of, esc(oi.filter(function (x) { return !x.done; }).map(function (x) { return x.i.name; }).join(", ")) + " left", late ? "Late" : "To do", late ? "badge-danger" : "badge-warning", tasks));
+    }
+    var AS = App.Assessment, r = AS && AS.open(p);
+    if (r) rows.push(workRow("assessment", "Assessment", esc(AS.detail(r)), AS.overdue(r) ? "Overdue" : r.status === "Due" ? "Due" : r.step >= 4 ? "In review" : "In progress",
+      AS.overdue(r) ? "badge-danger" : r.status === "Due" ? "badge-warning" : "badge-info", AS.canWork(r) ? 'data-r2="asWork" data-id="' + r.id + '"' : tasks));
+    if (App.QuoteUI.box(p)) {
+      var as = App.Assess.list(p), last = as[as.length - 1] || null, act = (App.QuoteUI.actions(p, last) || [])[0];
+      rows.push(workRow("pttrial", "PT trial", last ? esc(last.label) + " · " + esc(App.Assess.STATUS[last.status][1]) : "No PT trial yet" + (act ? " · " + esc(act.t.toLowerCase()) : ""), last ? App.Assess.STATUS[last.status][1] : "—", "",
+        act ? 'data-pd="' + act.k + '"' + (act.id ? ' data-id="' + act.id + '"' : "") : tasks));
+    }
+    return rows;
+  }
+  function workList(p) {
+    var rows = workItems(p), open = rows.filter(function (r) { return !/data-work="next"/.test(r) || !/next-step green/.test(r); }).length;
+    return '<section class="pd-card wl" data-work-list aria-label="Work for this client"><div class="pd-card-head"><strong>Work for this client</strong><span class="badge" data-work-count>' + (open ? open + " open" : "Nothing open") + "</span></div>" +
+      (rows.length ? rows.join("") : '<p class="muted wl-empty">Nothing open for this client.</p>') + "</section>";
+  }
+  // Tasks tab (#169): the full cards that used to sit in the left column.
+  function workCards(p) {
+    if (!isClient(p)) return "";
+    return '<div class="work-cards" data-work-cards>' + nextStep(p) + App.QuoteUI.box(p) + (App.Assessment ? App.Assessment.card(p) : "") + "</div>";
+  }
+  // #169: "Corporate entry: FF ID & key fob" shows only for a corporate membership (package sub-type Corporate).
+  function isCorporate(p) {
+    var m = p && p.membership, k = m && D.packages.filter(function (x) { return x.name === m.package || x.id === m.packageId; })[0];
+    return !!(m && (m.corporate || (k && k.subType === "Corporate")));
+  }
+  App.isCorporateMember = isCorporate;
+  function corpTitle(p) { return isCorporate(p) ? App.CORP_LABEL : "FF ID & key fob"; }
+  App.corpTitle = corpTitle;
   // #137 F: a lead with no owner (Released / Unassigned) shows ONE amber box with Take this lead / Assign and one hint line.
   // Every other button stays full size, disabled, with the reason only in its tooltip.
   function noOwner(p) { return p.kind === "Lead" && !isLost(p) && !p.ownerUserId; }
@@ -406,7 +485,7 @@
         (can ? '<button class="link-btn" data-pd="' + x.k + '"' + (x.itemId ? ' data-item="' + x.itemId + '"' : "") + ">" + esc(x.a) + "</button>" : "") + "</div>";
     }
     var corp = list.filter(function (x) { return x.k === "addFf" || x.k === "goFob"; }), rest = list.filter(function (x) { return x.k !== "addFf" && x.k !== "goFob"; });
-    return (corp.length ? '<div class="corp-label">' + esc(App.CORP_LABEL) + "</div>" + corp.map(one).join("") : "") + rest.map(one).join("");
+    return (corp.length ? (isCorporate(p) ? '<div class="corp-label">' + esc(App.CORP_LABEL) + "</div>" : "") + corp.map(one).join("") : "") + rest.map(one).join("");
   }
   App.CORP_LABEL = "Corporate entry: FF ID & key fob";
   App.profilePending = pendingList;
@@ -749,6 +828,7 @@
     // #165: every task linked to this person: the Onboarding master task (5 sub-tasks), manual tasks and system tasks. Follow-ups stay in Timeline.
     var html = '<div class="panel-head"><span class="muted">All tasks linked to ' + esc(p.name.split(" ")[0]) + " · follow-ups are in the Timeline</span>" +
       '<button class="btn btn-sm" data-pd="task">' + icon("plus") + "Task</button></div>";
+    html += workCards(p);   // #169: Next step, PT trial and Assessment cards moved here from the left column
     html += App.Onboarding ? App.Onboarding.taskRow(p) : "";   // #162: one Onboarding row, expand for the sub-tasks
     if (!list.length) return html + (App.Onboarding && App.Onboarding.has(p) ? "" : '<div class="state">No tasks yet.</div>');
     var pri = { Critical: "badge-danger", High: "badge-warning", Medium: "badge-info", Low: "" };
@@ -916,7 +996,7 @@
       return '<button class="pkg-tab' + (t[0] === k ? " active" : "") + '" role="tab" aria-selected="' + (t[0] === k) + '" data-pkg-k="' + t[0] + '">' + esc(t[1]) +
         (t[0] !== "corp" ? ' <span class="tab-count">' + n + "</span>" : "") + "</button>";
     }).join("") + "</div>";
-    var title = k === "corp" ? esc(App.CORP_LABEL) + ' <span class="muted">' + esc(corpCount(p)) + "</span>"
+    var title = k === "corp" ? esc(corpTitle(p)) + ' <span class="muted">' + esc(corpCount(p)) + "</span>"
       : esc(k === "all" ? "All packages" : PKG_TABS.filter(function (t) { return t[0] === k; })[0][1]) + ' <span class="muted">' + esc(pkgCount(list, k)) + "</span>";
     var head = '<h4 class="pkg-head" data-pkg-head>' + title + "</h4>";
     var body = k === "all" ? pkgAll(p, list) : k === "membership" ? pkgMembership(p, list) : k === "pt" ? pkgPt(p, list) : k === "premium" ? pkgPremium(p, list) : corpSection(p);
@@ -975,7 +1055,7 @@
     var free = [], given = [];
     lines.forEach(function (l) { (l.freeItems || []).forEach(function (f) { free.push({ f: f, l: l }); }); (l.items || []).forEach(function (i) { given.push({ i: i, l: l }); }); });
     var acc = (D.collections || []).filter(function (c) { return c.personId === p.id && c.type === "Accessories"; });
-    return '<h4 class="sec-title">' + esc(App.CORP_LABEL) + ' <span class="muted">' + esc(corpCount(p)) + "</span></h4>" + corpSection(p) +
+    return '<h4 class="sec-title">' + esc(corpTitle(p)) + ' <span class="muted">' + esc(corpCount(p)) + "</span></h4>" + corpSection(p) +
       (fob && fob.deposit ? '<p class="cell-sub" data-fob-deposit>Deposit ' + App.fmtMoney(fob.deposit.amount) + (fob.deposit.refunded ? " · refunded " + App.fmtMoney(fob.deposit.refunded) : " · held") + "</p>" : "") +
       '<h4 class="sec-title mt-3">Free items</h4>' + (free.length ? '<ul class="item-list" data-free-items>' + free.map(function (x) {
           var b = x.f.status === "Issued" ? "badge-success" : x.f.status === "Pending issue" ? "badge-warning" : "";
@@ -1181,7 +1261,7 @@
     var t = e.target.closest("[data-pd],[data-tab-k],[data-pkg-k],[data-tl-filter],[data-tl-role],[data-mode]"); if (!t || t.disabled) return;
     var p = P();
     if (t.dataset.pkgK) { S.pkg = t.dataset.pkgK; render(); var np = drawer.querySelector('[data-pkg-k="' + S.pkg + '"]'); if (np) np.focus(); return; }
-    if (t.dataset.tabK) { S.tab = t.dataset.tabK; S.editing = false; render(); var nt = drawer.querySelector('[data-tab-k="' + S.tab + '"]'); if (nt) nt.focus(); return; }
+    if (t.dataset.tabK) { S.tab = t.dataset.tabK; S.editing = false; render(); var ps = drawer.querySelector(".pd-scroll"); if (ps) ps.classList.add("fx-fade"); var nt = drawer.querySelector('[data-tab-k="' + S.tab + '"]'); if (nt) nt.focus(); return; }
     if (t.dataset.tlFilter) { S.filter = t.dataset.tlFilter; render(); return; }
     if (t.dataset.tlRole !== undefined) { S.role = t.dataset.tlRole; render(); return; }
     if (t.dataset.mode) { S.mode = t.dataset.mode; mountComposer(p); App.fillIcons(drawer); var c = drawer.querySelector("[data-composer] textarea, [data-composer] .chip"); if (c) c.focus(); return; }
@@ -1191,6 +1271,7 @@
         var i = S.list.indexOf(S.id) + (a === "next" ? 1 : -1); if (S.list[i]) App.openProfile(S.list[i], { state: "normal" }); break;
       case "retry": App.openProfile(S.id); break;
       case "copy": try { navigator.clipboard.writeText(p.cc + " " + p.mobile); } catch (x) {} App.toast("Mobile copied", ""); break;
+      case "copyEmail": try { navigator.clipboard.writeText(p.email); } catch (x) {} App.toast("Email copied", ""); break;
       case "call": App.toast("Calling " + p.name + " · " + p.cc + " " + p.mobile, ""); App.addTimeline(p.id, "call", me + " called (no outcome logged)"); App.dataChanged(); break;
       case "wa": S.tab = "timeline"; S.mode = "wa"; render(); var ta = drawer.querySelector("[data-ctext]"); if (ta) ta.focus(); break;
       case "email": App.toast("Opening email to " + p.email, ""); break;

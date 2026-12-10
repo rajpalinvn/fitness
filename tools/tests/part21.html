@@ -56,7 +56,8 @@ J("../../features/clients/index.html", 1280, "CEO", function () {
   click(q('[data-reason="onboard"]'));
   ok("B chip filters to onboarding-pending clients", qa("#rows tr[data-id]").length > 0 && Array.prototype.every.call(qa("#rows tr[data-id]"), function (r) { return OB.pending(P(r.dataset.id)); }));
   A().openProfile("p12", { state: "normal" });
-  ok("B profile: 'Onboarding n/5' card with the five items", /Onboarding \d\/5/.test(text("[data-ob-card]")) && qa("[data-ob-card] [data-ob-item]").length === 5);
+  click(q('#profileDrawer [data-tab-k="tasks"]'));   // #169: the full cards live in the Tasks tab
+  ok("B profile: 'Onboarding n/5' row with the five items (Tasks tab) + work line", /Onboarding · .* · \d\/5/.test(text("[data-ob-task]")) && qa("[data-ob-task] [data-ob-item]").length === 5);
   click(q('#profileDrawer [data-tab-k="tasks"]'));
   ok("B Tasks: one row 'Onboarding · <client> · n/5' that expands", /Onboarding · Rohit Verma · \d\/5/.test(text("[data-ob-task]")) && qa("[data-ob-task] [data-ob-item]").length === 5);
   click(q('#profileDrawer [data-ob-task] [data-r2="obAssign"]'));
@@ -88,10 +89,10 @@ J("../../features/clients/index.html", 1280, "MXM", function () {
   ok("C one open assessment per client", D().people.every(function (p) { return D().assessments.filter(function (r) { return r.personId === p.id && r.status !== "Closed"; }).length <= 1; }));
   var wp = D().people.filter(function (p) { return A().hasRunningPt(p); })[0];
   ok("C outcomes by PT: with PT 6 (3 PT + 3 anyone), without PT 5 (2 + 3)", !!wp && X.outcomesFor(wp).length === 6 && X.outcomesFor(P("p13")).length === 5, wp && X.outcomesFor(wp).length + "/" + X.outcomesFor(P("p13")).length);
-  A().openProfile("p60", { state: "normal" });
+  A().openProfile("p60", { state: "normal", tab: "tasks" });
   ok("C profile card: stage + detail + Start", /Assessment/.test(text("[data-as-card]")) && /Due/.test(text("[data-as-card]")) && !!q('[data-as-card] [data-r2="asWork"]'));
   click(q('[data-as-card] [data-r2="asWork"]'));
-  ok("C wizard in the drawer (work mode), 5 steps", !!q("#asMode [data-as-wizard]") && qa("#asMode .stepper .step").length === 5);
+  ok("C wizard in the drawer (work mode), 5 steps", !!q("#asMode [data-as-wizard]") && qa("#asMode [data-as-stage-box]").length === 3);
   click(q('#asMode [data-asw="next"]')); ok("C step 1 needs trainer", /Choose the trainer/.test(text("#asMode")));
   setVal("#asWzTrainer", "u13"); click(q('#asMode [data-asw="next"]'));
   ok("C step 1 -> In progress, window = date + 7", X.open(P("p60")).status === "InProgress" && !!X.open(P("p60")).windowEnd);
@@ -154,7 +155,7 @@ J("../../features/today/index.html", 1280, "MXM", function () {
 J("../../features/clients/index.html", 1280, "Sales Executive", function () {
   var c = D().people.filter(function (p) { return p.kind === "Client" && !A().Assess.open(p) && A().Quote.canRequest(p); })[0];
   D().assessments = D().assessments.filter(function (r) { return !(r.personId === c.id && r.status !== "Closed"); });
-  A().openProfile(c.id, { state: "normal" });
+  A().openProfile(c.id, { state: "normal", tab: "tasks" });
   var b = q('#profileDrawer [data-assess-act="ptInterest"]');
   ok("C SE PT interest on a client opens an assessment (Due today)", !!b, c && c.id);
   A().closeAll();

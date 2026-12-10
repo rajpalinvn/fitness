@@ -248,3 +248,18 @@ States: card hidden when nothing applies; Buy PT errors as Convert payment (mini
 | Method + reference | select + text | Yes (amount > 0) | — | first active method | Shared payment part (duplicate reference warning) |
 
 States: transactions empty ("No money entries yet"), no entries of a type, Upgrade done state, field errors; button disabled with reason (PT for SE, no bigger package).
+
+## Part 25 (#169): ProfileClean + AssessSteps
+Screens: client profile left column (docs/designs/ProfileClean.dc.html); Assessment work mode (docs/designs/AssessSteps.dc.html).
+Flow: Work line → Tasks tab (Next step, Onboarding, PT trial cards) · Assessment line → Assessment work mode · Payment due → Collect payment · Renew → Renew · PT trial → Create quote / Book PT trial · FF ID / key fob → Add FF ID / Assign fob.
+
+| Field | Type | Required | Unique | Default | Notes |
+|---|---|---|---|---|---|
+| Photo status | derived | — | — | — | Active / Expired / Ex-client (lead: stage) on the photo corner, colour + words |
+| Email | text + copy | No | — | "No email yet" | Copy button beside it |
+| Work line | derived row | — | — | — | Title, one sub-line, status chip, chevron; count "N open" |
+| Assessment trainer | select | Yes | — | — | 320 px, same size as the date; "The trainer gets notified" |
+| Assessment date | date | Yes | — | today | "Trainer must complete it within 7 days" |
+
+States: empty work list "Nothing open for this client"; loading skeleton; error Retry; Closed summary after Close assessment.
+Status: Ready for review.

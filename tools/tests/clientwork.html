@@ -141,7 +141,7 @@ load(CL, function () {
       openP("p19", "membership");
       ok("profile: 'Renew in advance' + start = end + 1", !!q('#profileDrawer [data-pd="renew"]') && /Renew in advance/.test(text("#profileDrawer")) && A().Renew.startIso(person("p19")) === (function () { var d = new Date(person("p19").membership.end); d.setDate(d.getDate() + 1); return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); })());
       openP("p21", "membership");
-      ok("expired client (Pallavi p21): 'Renew', start today", /Renew/.test(text('#profileDrawer [data-pd="renew"]')) && !/advance/.test(text('#profileDrawer [data-pd="renew"]')) && A().Renew.startIso(person("p21")) === new Date().toISOString().slice(0, 10).replace(/^(\d+)-(\d+)-(\d+)$/, function () { var d = new Date(); return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }));
+      ok("expired client (Pallavi p21): 'Renew', start today", /Renew/.test(text('#profileDrawer .pd-bottom [data-pd="renew"]')) && !/advance/.test(text('#profileDrawer .pd-bottom [data-pd="renew"]')) && A().Renew.startIso(person("p21")) === new Date().toISOString().slice(0, 10).replace(/^(\d+)-(\d+)-(\d+)$/, function () { var d = new Date(); return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }));
       A().closeAll();
     });
     step("Part 4: renew in advance (Divya p19, owner Priya -> CEO)", function () {

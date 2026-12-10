@@ -64,10 +64,10 @@ load(SALES, function () {
         W().App.openProfile("p12", { state: "normal", tab: "membership", pkg: "membership" });
         ok("full payment cash", /S31-000121/.test(text("[data-pay-sec]")) && /Paid in full/.test(text("[data-pay-sec]")));
         W().App.openProfile("p7", { state: "normal", tab: "membership", pkg: "membership" });
-        ok("partial membership: Payment due in NEXT STEP + section", /Payment due · ₹6,600/.test(text(".next-step")) && /₹6,600/.test(text("[data-pay-sec]")));
+        ok("partial membership: Payment due in NEXT STEP + section", /Payment due · ₹6,600/.test(text("[data-work-list]")) && /₹6,600/.test(text("[data-pay-sec]")));
         W().App.openProfile("p18", { state: "normal", tab: "membership", pkg: "pt" });
         ok("PT: Sessions unlocked 5 of 12 (₹5,500 of ₹12,000)", /Sessions unlocked 5 of 12/.test(text("[data-pt-unlocked]")) && /Per session\s*₹1,000/.test(text(".pd-scroll")));
-        ok("PT balance is a pending item", /Payment due · PT ₹6,500/.test(text(".next-step")));
+        ok("PT balance is a pending item", /Payment due · PT ₹6,500/.test(text("[data-work-list]")));
         click(Array.prototype.filter.call(qa('[data-pd="pay"][data-item="pt"]'), function (b) { return b.closest("[data-pay-sec]"); })[0]);
         ok("Collect payment modal: receipt no. + balance", q("#payModal").classList.contains("open") && /S31-000124/.test(text("#payModal")) && q("#cpAmt").value === "6500");
         ok("Collect payment: no minimum rule (any amount up to the balance)", !/Minimum/.test(text("#payModal")));
@@ -91,7 +91,7 @@ load(SALES, function () {
         ok("Collect payment: Cash reference = receipt no., read-only", q("#cpR0").readOnly && /^S31-/.test(q("#cpR0").value));
         pickSel("cpMethod", "UPI");
         type("#cpR0", "UPI-1111"); click(q("#payModal [data-save]"));
-        ok("paid: 6 of 12 unlocked, balance ₹5,500", /Sessions unlocked 6 of 12/.test(text("[data-pt-unlocked]")) && /₹5,500/.test(text(".next-step")) && /^S31-0001\d\d$/.test(W().App.nextReceiptNo("b1")));
+        ok("paid: 6 of 12 unlocked, balance ₹5,500", /Sessions unlocked 6 of 12/.test(text("[data-pt-unlocked]")) && /₹5,500/.test(text("[data-work-list]")) && /^S31-0001\d\d$/.test(W().App.nextReceiptNo("b1")));
         ok("helper example: 12 sessions, ₹12,000, paid ₹5,500 -> 5", W().App.ptUnlocked(12000, 0, 12, 5500) === 5 && W().App.ptUnlocked(12000, 1200, 12, 5500) === 6);
         ok("2-decimal money", W().App.fmtMoney2(1196.1) === "₹1,196.10");
         key("Escape");

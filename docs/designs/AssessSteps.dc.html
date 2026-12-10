@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Assessment A steps (clickable)</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#2563eb;text-decoration:none}a:hover{color:#1d4ed8}
+</style>
+</helmet>
+<div style="width:1120px;height:720px;box-sizing:border-box;background:#fff;font-family:Inter,system-ui,sans-serif;color:#0f172a;display:flex;flex-direction:column">
+<div style="height:56px;flex:none;border-bottom:1px solid #e2e8f0;display:flex;align-items:center;gap:12px;padding:0 24px"><span style="color:#64748b">‹ Back</span><span style="color:#64748b">Vivaan Joshi ›</span><span style="font-weight:700">Assessment</span><span style="margin-left:auto;display:flex;gap:6px"><span style="font-size:11px;font-weight:600;color:#334155;background:#f1f5f9;border:1px solid #e2e8f0;border-radius:6px;padding:2px 8px;white-space:nowrap">Status: {{statusText}}</span><span style="font-size:11px;font-weight:600;color:#b91c1c;background:#fef2f2;border:1px solid #fecaca;border-radius:6px;padding:2px 8px;white-space:nowrap">Overdue 23 days</span></span></div>
+
+<div style="padding:16px 24px;display:flex;align-items:stretch;gap:8px;border-bottom:1px solid #f1f5f9">
+ <div style="{{s1Box}}">
+  <div style="display:flex;justify-content:space-between;align-items:center"><span style="font-size:11px;font-weight:700;letter-spacing:.04em;color:#0f172a">1 · OPEN</span><span style="{{s1TagStyle}}">{{s1Tag}}</span></div>
+  <div style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:#0f172a"><span style="{{s1NumStyle}}">1</span>Trainer and date</div>
+  <span style="font-size:11px;color:#64748b">MXM / CM assigns</span>
+ </div>
+ <div style="display:flex;align-items:center;color:#cbd5e1"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg></div>
+ <div style="{{s2Box}}">
+  <div style="display:flex;justify-content:space-between;align-items:center"><span style="font-size:11px;font-weight:700;letter-spacing:.04em;color:#0f172a">2 · IN PROGRESS</span><span style="{{s2TagStyle}}">{{s2Tag}}</span></div>
+  <div style="display:flex;gap:12px;font-size:12px;font-weight:600;color:#0f172a">
+   <sc-for list="{{subs}}" as="s" hint-placeholder-count="3">
+    <span style="display:flex;align-items:center;gap:6px"><span style="{{s.numStyle}}">{{s.mark}}</span>{{s.label}}</span>
+   </sc-for>
+  </div>
+  <span style="font-size:11px;color:#64748b">Trainer fills during / after the session</span>
+ </div>
+ <div style="display:flex;align-items:center;color:#cbd5e1"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg></div>
+ <div style="{{s3Box}}">
+  <div style="display:flex;justify-content:space-between;align-items:center"><span style="font-size:11px;font-weight:700;letter-spacing:.04em;color:#0f172a">3 · CLOSED</span><span style="{{s3TagStyle}}">{{s3Tag}}</span></div>
+  <div style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:#0f172a"><span style="{{s3NumStyle}}">5</span>Outcome</div>
+  <span style="font-size:11px;color:#64748b">MXM / CM reviews and closes</span>
+ </div>
+</div>
+
+<div style="flex:1;padding:20px 24px;display:flex;flex-direction:column;gap:16px;overflow:hidden">
+ <div style="display:flex;gap:10px;align-items:flex-start;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:10px 12px;font-size:13px;color:#334155;max-width:720px">
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0f172a" stroke-width="2" style="flex:none;margin-top:2px" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v6"></path><path d="M12 7.5v.5"></path></svg>
+  <div style="display:flex;flex-direction:column;gap:2px"><span style="font-weight:600;color:#0f172a">{{msgTitle}}</span><span>{{msgBody}}</span></div>
+ </div>
+
+ <sc-if value="{{isOpen}}" hint-placeholder-val="{{ true }}">
+  <div style="display:flex;flex-direction:column;gap:16px">
+   <span style="font-size:12px;color:#64748b">Due 9 Nov 2026 · opened by System</span>
+   <div style="display:flex;flex-direction:column;gap:6px"><span style="font-size:12px;font-weight:600;color:#334155">Trainer *</span><div style="box-sizing:border-box;width:320px;height:40px;border:1px solid #cbd5e1;border-radius:6px;padding:0 12px;font-size:13px;background:#fff;display:flex;align-items:center;justify-content:space-between"><span>Sanjay Pillai (TR) · Sec 31</span><span style="color:#94a3b8">▾</span></div><span style="font-size:12px;color:#64748b">The trainer gets notified</span></div>
+   <div style="display:flex;flex-direction:column;gap:6px"><span style="font-size:12px;font-weight:600;color:#334155">Assessment date *</span><div style="box-sizing:border-box;width:320px;height:40px;border:1px solid #cbd5e1;border-radius:6px;padding:0 12px;font-size:13px;background:#fff;display:flex;align-items:center;justify-content:space-between"><span>9 Dec 2026</span><span style="color:#94a3b8">▦</span></div><span style="font-size:12px;color:#64748b">Trainer must complete it within 7 days · by 16 Dec</span></div>
+  </div>
+ </sc-if>
+
+ <sc-if value="{{isForms}}" hint-placeholder-val="{{ false }}">
+  <div style="display:flex;flex-direction:column;max-width:720px;border:1px solid #e2e8f0;border-radius:8px;padding:4px 16px">
+   <sc-for list="{{forms}}" as="f" hint-placeholder-count="5">
+    <div style="display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid #f1f5f9">
+     <div style="flex:1;display:flex;flex-direction:column;gap:2px"><span style="font-size:13px;font-weight:600">{{f.name}}</span><span style="font-size:11px;color:#64748b">{{f.rule}}</span></div>
+     <span style="{{f.chipStyle}}">{{f.state}}</span>
+     <button style="font-family:inherit;font-size:12px;font-weight:600;border-radius:6px;padding:6px 12px;cursor:pointer;background:#fff;color:#0f172a;border:1px solid #cbd5e1;width:84px">{{f.action}}</button>
+    </div>
+   </sc-for>
+   <div style="display:flex;align-items:center;gap:12px;padding:10px 0"><span style="flex:1;font-size:13px;font-weight:600">Doctor clearance needed?</span><span style="font-size:12px;font-weight:600;padding:6px 14px;border-radius:6px;border:1px solid #cbd5e1">Yes</span><span style="font-size:12px;font-weight:600;padding:6px 14px;border-radius:6px;border:1.5px solid #0f172a;background:#f1f5f9">No</span></div>
+  </div>
+ </sc-if>
+
+ <sc-if value="{{isNumbers}}" hint-placeholder-val="{{ false }}">
+  <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;max-width:720px">
+   <sc-for list="{{nums}}" as="n" hint-placeholder-count="6">
+    <div style="display:flex;flex-direction:column;gap:6px"><span style="font-size:12px;font-weight:600;color:#334155">{{n.label}}</span><div style="box-sizing:border-box;height:40px;border:1px solid #cbd5e1;border-radius:6px;padding:0 12px;font-size:13px;background:{{n.bg}};display:flex;align-items:center">{{n.value}}</div></div>
+   </sc-for>
+  </div>
+ </sc-if>
+
+ <sc-if value="{{isGoal}}" hint-placeholder-val="{{ false }}">
+  <div style="display:flex;flex-direction:column;gap:14px;max-width:720px">
+   <div style="display:flex;flex-direction:column;gap:6px"><span style="font-size:12px;font-weight:600;color:#334155">Goal</span><div style="box-sizing:border-box;height:40px;border:1px solid #cbd5e1;border-radius:6px;padding:0 12px;font-size:13px;display:flex;align-items:center">Lose 6 kg in 3 months</div></div>
+   <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px">
+    <div style="display:flex;flex-direction:column;gap:6px"><span style="font-size:12px;font-weight:600;color:#334155">Strengths</span><div style="box-sizing:border-box;height:88px;border:1px solid #cbd5e1;border-radius:6px;padding:10px 12px;font-size:13px">Good cardio, trains regularly</div></div>
+    <div style="display:flex;flex-direction:column;gap:6px"><span style="font-size:12px;font-weight:600;color:#334155">Weak points</span><div style="box-sizing:border-box;height:88px;border:1px solid #cbd5e1;border-radius:6px;padding:10px 12px;font-size:13px">Core strength, flexibility</div></div>
+   </div>
+  </div>
+ </sc-if>
+
+ <sc-if value="{{isOutcome}}" hint-placeholder-val="{{ false }}">
+  <div style="display:flex;flex-direction:column;gap:8px;max-width:720px">
+   <sc-for list="{{outcomes}}" as="o" hint-placeholder-count="5">
+    <button onClick="{{o.pick}}" style="{{o.rowStyle}}"><span style="{{o.dotStyle}}"></span><span style="flex:1;display:flex;flex-direction:column;gap:2px;text-align:left"><span style="font-size:13px;font-weight:600;color:#0f172a">{{o.name}}</span><span style="font-size:12px;color:#64748b">{{o.next}}</span></span></button>
+   </sc-for>
+  </div>
+ </sc-if>
+
+ <sc-if value="{{isDone}}" hint-placeholder-val="{{ false }}">
+  <div style="display:flex;flex-direction:column;gap:10px;max-width:720px;border:1px solid #bbf7d0;background:#f0fdf4;border-radius:8px;padding:16px">
+   <span style="font-size:14px;font-weight:700;color:#15803d">Assessment closed · {{pickedName}}</span>
+   <span style="font-size:13px;color:#334155">Trainer Sanjay Pillai · forms 1 of 5 uploaded · 6 numbers saved · closed by Anita (CM) on 12 Dec</span>
+   <span style="font-size:13px;color:#334155">{{pickedNext}}</span>
+   <span style="font-size:13px;font-weight:600;color:#0f172a">Next assessment due: 26 Jan 2027 (close + 45 days)</span>
+  </div>
+ </sc-if>
+</div>
+
+<div style="height:64px;flex:none;border-top:1px solid #e2e8f0;display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:0 24px">
+ <sc-if value="{{showPrev}}" hint-placeholder-val="{{ false }}"><button onClick="{{prev}}" style="font-family:inherit;font-size:13px;font-weight:600;border-radius:6px;padding:8px 14px;cursor:pointer;background:#fff;color:#0f172a;border:1px solid #cbd5e1">Previous</button></sc-if>
+ <sc-if value="{{showSaveLater}}" hint-placeholder-val="{{ false }}"><button style="font-family:inherit;font-size:13px;font-weight:600;border-radius:6px;padding:8px 14px;cursor:pointer;background:#fff;color:#0f172a;border:1px solid #cbd5e1">Save and continue later</button></sc-if>
+ <button onClick="{{primary}}" style="font-family:inherit;font-size:13px;font-weight:600;border-radius:6px;padding:8px 14px;cursor:pointer;background:#0f172a;color:#fff;border:1px solid #0f172a">{{primaryLabel}}</button>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1120,"height":720}}'>
+class Component extends DCLogic {
+renderVals() {
+const st = this.state || {};
+const step = st.step ?? 0;
+const picked = st.picked ?? 0;
+const go = (n) => () => this.setState({ step: n });
+const box = (mode) => mode === 'now'
+ ? 'flex:1;border:1.5px solid #0f172a;border-radius:8px;padding:10px 12px;background:#fff;display:flex;flex-direction:column;gap:8px'
+ : mode === 'done'
+ ? 'flex:1;border:1px solid #bbf7d0;border-radius:8px;padding:10px 12px;background:#f0fdf4;display:flex;flex-direction:column;gap:8px'
+ : 'flex:1;border:1px solid #e2e8f0;border-radius:8px;padding:10px 12px;background:#f8fafc;display:flex;flex-direction:column;gap:8px;opacity:.75';
+const tagStyle = (mode) => mode === 'now'
+ ? 'font-size:10px;font-weight:700;color:#fff;background:#0f172a;border-radius:4px;padding:1px 6px'
+ : mode === 'done'
+ ? 'font-size:10px;font-weight:700;color:#15803d;background:#dcfce7;border-radius:4px;padding:1px 6px'
+ : 'font-size:10px;font-weight:600;color:#64748b;border:1px solid #e2e8f0;border-radius:4px;padding:1px 6px';
+const tagText = (mode) => mode === 'now' ? 'NOW' : mode === 'done' ? 'DONE' : 'LATER';
+const num = (mode) => mode === 'now'
+ ? 'width:20px;height:20px;border-radius:4px;background:#0f172a;color:#fff;font-size:11px;display:flex;align-items:center;justify-content:center'
+ : mode === 'done'
+ ? 'width:20px;height:20px;border-radius:4px;background:#16a34a;color:#fff;font-size:11px;display:flex;align-items:center;justify-content:center'
+ : 'width:20px;height:20px;border-radius:4px;border:1px solid #cbd5e1;color:#64748b;font-size:11px;display:flex;align-items:center;justify-content:center';
+const m1 = step === 0 ? 'now' : 'done';
+const m2 = step === 0 ? 'later' : step <= 3 ? 'now' : 'done';
+const m3 = step < 4 ? 'later' : step === 4 ? 'now' : 'done';
+const subMode = (i) => step > i ? 'done' : step === i ? 'now' : 'later';
+const subs = [['Forms', 1], ['Numbers', 2], ['Goal and notes', 3]].map(([label, i]) => ({ label, mark: subMode(i) === 'done' ? '✓' : String(i + 1), numStyle: num(subMode(i)) }));
+const msgs = [
+ ['Right now, only pick the trainer and date.', 'When you assign, the assessment moves to In progress and the trainer is notified. Forms, numbers and notes come later.'],
+ ['Step 2 of 5 · Forms (trainer).', 'Upload the forms the gym uses. Only the pre-assessment is required, and only the first time.'],
+ ['Step 3 of 5 · Numbers (optional).', 'Fill what you measured; leave the rest empty. BMI is worked out from height and weight.'],
+ ['Step 4 of 5 · Goal and notes (optional).', 'When done, send it for review. MXM / CM then picks the outcome.'],
+ ['Step 5 of 5 · Outcome (MXM / CM only).', 'Pick one outcome. Each opens its next action, already filled for this client.'],
+ ['Closed.', 'The next assessment is scheduled automatically.']
+];
+const forms = [
+ ['Pre-assessment (client-signed)', 'Required · first time only', 'Uploaded', 'View', 'green'],
+ ['Fitness analysis', 'Optional · every time', 'Not yet', 'Upload', 'gray'],
+ ['Assessment chart', 'Optional · every time', 'Not yet', 'Upload', 'gray'],
+ ['Fitness consultation', 'Optional · first time only', 'Not yet', 'Upload', 'gray'],
+ ['Body scan (Evolt 360)', 'Optional · every time', 'Not yet', 'Upload', 'gray']
+].map(([name, rule, state, action, c]) => ({ name, rule, state, action, chipStyle: c === 'green' ? 'font-size:11px;font-weight:600;color:#15803d;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:999px;padding:2px 8px' : 'font-size:11px;font-weight:600;color:#475569;background:#f8fafc;border:1px solid #e2e8f0;border-radius:999px;padding:2px 8px' }));
+const nums = [['Weight (kg)', '78.5'], ['Body fat %', '25.6'], ['Muscle / lean mass (kg)', '32.3'], ['Visceral fat', '12'], ['Waist (cm)', '93'], ['BMI (auto)', '26.5']]
+ .map(([label, value], i) => ({ label, value, bg: i === 5 ? '#f1f5f9' : '#fff' }));
+const oc = [
+ ['Agreed to PT', 'Opens Create quote, already filled'],
+ ['Give a PT trial', 'Opens Book PT trial, linked to this assessment'],
+ ['Will think', 'Asks a follow-up date'],
+ ['Not interested', 'Asks a reason'],
+ ['Client did not come / refused', 'Asks a reason · counts as done']
+];
+const outcomes = oc.map(([name, next], i) => {
+ const on = picked === i;
+ return { name, next, pick: () => this.setState({ picked: i }),
+  rowStyle: 'font-family:inherit;display:flex;align-items:center;gap:12px;padding:10px 14px;border-radius:8px;cursor:pointer;background:' + (on ? '#f1f5f9' : '#fff') + ';border:' + (on ? '1.5px solid #0f172a' : '1px solid #e2e8f0'),
+  dotStyle: 'width:14px;height:14px;border-radius:99px;flex:none;border:2px solid ' + (on ? '#0f172a' : '#cbd5e1') + ';background:' + (on ? '#0f172a' : '#fff') };
+});
+const primaryLabels = ['Assign to trainer → In progress', 'Next', 'Next', 'Send for review', 'Close assessment', 'Start again (demo)'];
+const primaryActs = [go(1), go(2), go(3), go(4), go(5), () => this.setState({ step: 0, picked: 0 })];
+const status = ['Open', 'In progress', 'In progress', 'In progress', 'In review', 'Closed'];
+return {
+ statusText: status[step],
+ s1Box: box(m1), s1TagStyle: tagStyle(m1), s1Tag: tagText(m1), s1NumStyle: num(m1),
+ s2Box: box(m2).replace('flex:1', 'flex:2'), s2TagStyle: tagStyle(m2), s2Tag: tagText(m2),
+ s3Box: box(m3), s3TagStyle: tagStyle(m3), s3Tag: tagText(m3), s3NumStyle: num(m3),
+ subs, forms, nums, outcomes,
+ msgTitle: msgs[step][0], msgBody: msgs[step][1],
+ isOpen: step === 0, isForms: step === 1, isNumbers: step === 2, isGoal: step === 3, isOutcome: step === 4, isDone: step === 5,
+ pickedName: oc[picked][0], pickedNext: oc[picked][1],
+ showPrev: step >= 1 && step <= 4, showSaveLater: step >= 1 && step <= 3,
+ prev: go(Math.max(0, step - 1)),
+ primary: primaryActs[step], primaryLabel: primaryLabels[step]
+};
+}
+}
+</script>
+</body>
+</html>

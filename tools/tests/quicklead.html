@@ -171,15 +171,15 @@ load(LEADS, function () {
       W().App.openProfile("p1", { state: "normal" });
       ok("profile 60%", Math.abs(width("profileDrawer") - W().innerWidth * 0.6) < 3);
       click(q('#profileDrawer [data-pd="convert"]'));
-      ok("sell mode at least 80%", width("profileDrawer") >= W().innerWidth * 0.79, width("profileDrawer"));
+      ok("sell mode one size wider than the setting (#169: 60% -> 70%)", width("profileDrawer") >= W().innerWidth * 0.69, width("profileDrawer"));
       key("Escape"); key("Escape");
       Dc().documentElement.setAttribute("data-drawer", "70");
     });
     step("Profile: Corporate entry section on Membership", function () {
       W().App.setRole("CEO"); W().App.setBranch("all");
       W().App.openProfile("p12", { state: "normal", tab: "membership", pkg: "corp" });
-      ok("one section: Corporate entry: FF ID & key fob", /Corporate entry: FF ID & key fob/i.test(text("#profileDrawer")) && !!q('[data-tab-k="items"].active') && /FF ID pending/.test(text("[data-corp]")) && /Key fob pending/.test(text("[data-corp]")), text("[data-corp]") + " / " + text(".pd-tabs .tab.active"));
-      ok("NEXT STEP groups the two", /Corporate entry: FF ID & key fob/.test(text(".next-step")));
+      ok("one section: FF ID & key fob (#169: Corporate entry label only for a corporate membership)", /FF ID & key fob/i.test(text("#profileDrawer")) && !/Corporate entry/.test(text("#profileDrawer")) && !!q('[data-tab-k="items"].active') && /FF ID pending/.test(text("[data-corp]")) && /Key fob pending/.test(text("[data-corp]")), text("[data-corp]") + " / " + text(".pd-tabs .tab.active"));
+      ok("Work list shows the two (no Corporate label, not corporate)", /FF ID pending/.test(text("[data-work-list]")) && /Key fob pending/.test(text("[data-work-list]")) && !/Corporate entry/.test(text("[data-work-list]")));
       key("Escape");
     });
     load(PKGS, function () {
