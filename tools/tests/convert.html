@@ -159,14 +159,14 @@ load(LEADS, function () {
       var f1 = W().App.byId(D().followUps, "f1");
       ok("open follow-up Closed by system · Client converted", openBefore > 0 && f1.status === "Closed by system" && f1.closeReason === "Client converted");
       ok("owner notified", D().notifications.some(function (n) { return /Aarav Patel was closed by system/.test(n.text); }));
-      ok("done screen + payment note", /now a client \(CL-1003\)/.test(mtext()) && /Receipt S31-000124/.test(mtext()));
+      ok("done screen + payment note", /is now a client/.test(mtext()) && /CL-1003/.test(mtext()) && /S31-000124/.test(mtext()) && !!q("[data-success-card]"));
       ok("no FF ID pending (required at conversion), no Key fob pending", !/FF ID pending/.test(mtext()) && !/Key fob pending/.test(mtext()) && p.ffId === "FF-90001");
       ok("timeline milestone human text", D().timeline.some(function (t) { return t.personId === "p1" && /Converted to Client · Annual Membership · ₹21,600 \(₹2,400 off: Festive offer\) · key fob KF-S31-0013/.test(t.text); }));
       ok("Cash row saved with the receipt no. as reference", p.membership.payment.receipts[0].rows[0].ref === "S31-000124");
       ok("payment saved: receipt, split rows, balance + due", p.membership.payment.receipts[0].no === "S31-000124" && p.membership.payment.receipts[0].rows.length === 2 &&
         p.membership.payment.paid === 16200 && W().App.payBalance(p.membership.payment) === 6600 && p.membership.payment.dueDate === isoPlus(5));
       ok("balance creates a Payment expected follow-up on the due date", D().followUps.some(function (f) { return f.personId === "p1" && f.type === "Payment expected" && f.status === "Open" && f.dueDate === isoPlus(5); }));
-      ok("done screen shows receipt + balance", /S31-000124/.test(mtext()) && /balance ₹6,600/.test(mtext()) && /Payment due/.test(mtext()));
+      ok("done screen shows receipt + balance", /S31-000124/.test(mtext()) && /Balance due[^₹]*₹6,600/.test(mtext()) && /Payment due/.test(mtext()));
       ok("hash becomes #client-aarav", W().location.hash === "#client-aarav", W().location.hash);
       ok("row left the leads list", !q('#rows tr[data-id="p1"]'));
       click(q('#sellMode [data-cv="done"]'));

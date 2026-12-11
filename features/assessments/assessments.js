@@ -56,7 +56,7 @@
       "<td>" + AS.badge(r) + " " + AS.reviewChip(r) + '<div class="cell-sub' + (AS.overdue(r) ? " text-danger" : "") + '">' + esc(AS.detail(r, null, true)) + "</div></td>" +
       "<td>" + (r.trainerUserId ? esc(App.userName(r.trainerUserId)) : '<span class="muted">Not set yet</span>') + "</td>" +
       "<td>" + esc(App.fmtIsoDate(r.dueDate)) + '<div class="cell-sub">' + (r.status === "Closed" ? "Closed " + esc(App.fmtIsoDate(isoOf(r.closedAt))) : "Finish by " + esc(App.fmtIsoDate(AS.windowEnd(r)))) + "</div></td>" +
-      "<td>" + (o ? esc(o.name) : '<span class="muted">—</span>') + (r.ptTrialId ? '<div class="cell-sub">PT trial linked</div>' : "") + "</td>" +
+      '<td class="col-low">' + (o ? esc(o.name) : '<span class="muted">—</span>') + (r.ptTrialId ? '<div class="cell-sub">PT trial linked</div>' : "") + "</td>" +
       '<td><div class="row-actions">' + (work ? '<button class="btn btn-sm btn-primary" data-act="work" data-id="' + r.id + '">' + (r.status === "Due" ? "Start" : "Continue") + "</button>" : "") +
         (r.status === "InProgress" && AS.manager(p) ? '<button class="btn btn-sm" data-act="resched" data-id="' + r.id + '">Reschedule</button>' : "") + "</div></td></tr>";
   }
@@ -67,7 +67,7 @@
       return '<button class="pipe-card' + (c[0] === "overdue" && n ? " attention" : "") + (sel ? " selected" : "") + '" data-card="' + c[0] + '" aria-pressed="' + sel + '"><span class="count">' + n + '</span><span class="label">' + c[1] + ' <span class="cell-sub">· ' + c[2] + "</span></span>" + (sel ? '<span class="pipe-on">' + App.icon("check", "ico-xs") + "Filter on · click to clear</span>" : "") + "</button>"; }).join("");
     var t = []; if (S.card) t.push(["card", CARDS.filter(function (c) { return c[0] === S.card; })[0][1]]); if (S.trainer) t.push(["trainer", "Trainer: " + App.userName(S.trainer)]); if (S.q) t.push(["q", 'Search: "' + S.q + '"']);
     $("asFilters").innerHTML = "<span>Showing <strong>" + l.length + "</strong> · open first, overdue on top" + (S.card ? "" : " (closed: this month)") + "</span>" + (t.length ? '<span class="muted"> · filters:</span>' + t.map(function (x) { return '<button class="filter-tag" data-clear="' + x[0] + '">' + esc(x[1]) + App.icon("x", "ico-sm") + "</button>"; }).join("") + '<button class="link-btn" data-clearall>Clear all</button>' : "");
-    return '<div class="table-wrap"><table class="table" id="asTable"><thead><tr><th>Client</th><th>Stage</th><th>Trainer</th><th>Due</th><th>Outcome</th><th>Actions</th></tr></thead><tbody>' +
+    return '<div class="table-wrap"><table class="table table-a3" id="asTable"><thead><tr><th>Client</th><th>Stage</th><th>Trainer</th><th>Due</th><th class="col-low">Outcome</th><th>Actions</th></tr></thead><tbody>' +
       (l.length ? l.map(row).join("") : '<tr><td colspan="6"><div class="state">' + (a.length ? '<h3>No assessments match these filters</h3><button class="btn" data-clearall>Clear filters</button>' : "<h3>No assessments yet</h3><p class=\"muted\">The system opens one for every active client (new clients on their join date, then every " + (App.setting("assessEveryDays") || 45) + " days).</p>") + "</div></td></tr>") + "</tbody></table></div>" +
       '<p class="hint">"Never had PT" clients are here and under Clients › More filters › No PT (not on PT clients).</p>';
   }

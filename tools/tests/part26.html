@@ -35,7 +35,7 @@ var CL = "../../features/clients/index.html", AL = "../../features/assessments/i
 // A. Breakpoints come from tokens.css; screen classes on <html>
 J(CL, 1280, "CEO", function () {
   var r = Dc().documentElement;
-  ok("A tokens: --bp-tablet 1024px, --bp-phone 768px, --form-max 760px, --input-sm 140px, --input-md 320px", cs(r, "--bp-tablet") === "1024px" && cs(r, "--bp-phone") === "768px" && cs(r, "--form-max") === "760px" && cs(r, "--input-sm") === "140px" && cs(r, "--input-md") === "320px");
+  ok("A tokens: --bp-tablet 1024px, --bp-phone 700px (#171), --form-max 760px, --input-sm 140px, --input-md 320px", cs(r, "--bp-tablet") === "1024px" && cs(r, "--bp-phone") === "700px" && cs(r, "--form-max") === "760px" && cs(r, "--input-sm") === "140px" && cs(r, "--input-md") === "320px");
   ok("A 1280 = desktop (no screen class)", A().screen() === "desktop" && !r.classList.contains("scr-tablet") && !r.classList.contains("scr-phone"));
 });
 J(CL, 1000, "CEO", function () {
@@ -45,8 +45,8 @@ J(CL, 1000, "CEO", function () {
   ok("A tablet profile drawer = 92%", Math.abs(width("profileDrawer") - W().innerWidth * 0.92) < 3, width("profileDrawer"));
   A().closeAll();
 });
-J(CL, 700, "CEO", function () {
-  ok("A 700 = phone class too (review size only)", A().screen() === "phone" && Dc().documentElement.classList.contains("scr-phone") && Dc().documentElement.classList.contains("scr-tablet"));
+J(CL, 690, "CEO", function () {
+  ok("A 690 = phone class too (review size only)", A().screen() === "phone" && Dc().documentElement.classList.contains("scr-phone") && Dc().documentElement.classList.contains("scr-tablet"));
 });
 // A3 grid + form sizes exist in the theme
 J(ST, 1280, "CEO", function () {
@@ -78,7 +78,7 @@ J(AL, 1280, "MXM", function () {
     }
     if (st === 4) {
       var ta = q("#asStr"), msg = q("#asMode [data-as-msg]");
-      ok("B1 notes box inside the form width (not full screen)", rect(ta).width <= 762 && rect(ta).width > 600, rect(ta).width);
+      ok("B1 notes box = the form card width, never wider than 760 (not full screen)", rect(ta).width <= 762 && rect(ta).width >= rect(ta.closest(".wm-card")).width - 40, rect(ta).width);
       ok("B1 info box and form share one width", Math.abs(rect(msg).width - rect(ta).width) < 2, rect(msg).width + " / " + rect(ta).width);
     }
     var nx = q('#asMode [data-asw="next"]'); if (!nx) break; click(nx);
@@ -91,7 +91,7 @@ J(AL, 1280, "MXM", function () {
   ok("B1 NOW tag = primary background", !!tag && W().getComputedStyle(tag).backgroundColor === W().getComputedStyle(Dc().querySelector(".btn-primary")).backgroundColor);
   var done = q("#asMode .as-stage.as-done");
   ok("B1 done stage = calm surface (green only on the small tick)", !!done && W().getComputedStyle(done).backgroundColor === W().getComputedStyle(Dc().querySelector(".pd-right") || Dc().body).backgroundColor || (done && W().getComputedStyle(done).backgroundColor === "rgb(255, 255, 255)"));
-  ok("B1 wizard content max 760 px", rect(q("#asMode .as-wiz")).width <= 761, rect(q("#asMode .as-wiz")).width);
+  ok("B1 wizard form column max 760 px (+ context panel, #171)", rect(q("#asMode .wm-main")).width <= 761, rect(q("#asMode .wm-main")).width);
   ok("B1 detail line names the finish-by date", /finish by \d{1,2} \w{3}/.test(text("[data-as-detail]")), text("[data-as-detail]"));
   ok("B1 no bad text", !badText(), badText());
   // B4 Back from a work mode opened on the Assessments list = the Assessments list

@@ -3,11 +3,11 @@ var a = location.hash.slice(1).split(","), id = a[0], w = +a[1], tab = a[2];
 // "#page,<path from root>,<width>,<role>" = plain page screenshot as a role (sessionStorage is shared with the iframe).
 if (id === "page") {
   try { sessionStorage.setItem("mock.role", decodeURIComponent(a[3] || "CEO")); sessionStorage.setItem("mock.branch", "all"); } catch (e) {}
-  var pf = document.getElementById("f"); pf.style.width = a[2] + "px"; pf.style.height = "800px"; pf.src = "../../" + decodeURIComponent(a[1]);
+  var pf = document.getElementById("f"); pf.style.width = a[2] + "px"; pf.style.height = (window.innerHeight || 800) + "px"; pf.src = "../../" + decodeURIComponent(a[1]);
   if (a[4] === "shift") pf.onload = function () { setTimeout(function () { pf.contentWindow.App.Cash.closeMine(); }, 700); };   // #167 Close my shift screen
   throw "page mode";
 }
-var f = document.getElementById("f"); f.style.width = w + "px"; f.style.height = "800px";
+var f = document.getElementById("f"); f.style.width = w + "px"; f.style.height = (window.innerHeight || 800) + "px";
 f.onload = function () { setTimeout(function () {
   var W = f.contentWindow; W.App.openProfile(id, { state: "normal" });
   var d = W.document;
@@ -37,6 +37,13 @@ f.onload = function () { setTimeout(function () {
     if (n > 3) c('#asMode [data-asw="next"]');
     if (n > 4) c('#asMode [data-asw="next"]');
     if (n > 5) { var o = Array.prototype.filter.call(d.querySelectorAll('#asMode [data-asw="outcome"]'), function (b) { return /Agreed to PT/.test(b.innerText); })[0]; if (o) o.click(); c('#asMode [data-asw="close"]'); } }, 100);
+  // #171: Renew sale (rn1) / payment (rn2) / success (rn3) · Assign key fob · Collect payment
+  else if (/^rn[123]$/.test(tab)) setTimeout(function () { var c = function (q) { var e = d.querySelector(q); if (e) e.click(); }, n = +tab.slice(2); W.App.Renew.open(id); c('#sellMode [data-pkg="pk4"]'); c('#sellMode [data-cv="next"]');
+    if (n > 1) { c('#sellMode [data-cv="next"]'); c('#sellMode [data-cv="next"]'); var a = d.querySelector("#payA0"); if (a) { a.value = "2500"; a.dispatchEvent(new Event("input", { bubbles: true })); var du = d.querySelector("#payDue"); if (du) { du.value = new Date(Date.now() + 864e5).toISOString().slice(0, 10); du.dispatchEvent(new Event("change", { bubbles: true })); } } }
+    if (n > 2) c('#sellMode [data-cv="finish"]'); }, 100);
+  else if (tab === "fob") setTimeout(function () { W.App.assignFob(id); }, 100);
+  else if (tab === "collect") setTimeout(function () { W.App.collectPayment(id, ""); }, 100);
+  else if (tab === "tasksob") setTimeout(function () { d.querySelector('[data-tab-k="tasks"]').click(); var o = d.querySelector("[data-ob-task]"); if (o) o.open = true; }, 100);
   else if (tab) setTimeout(function () { d.querySelector('[data-tab-k="' + tab + '"]').click(); }, 100);
 }, 600); };
 try { if (a[3]) { sessionStorage.setItem("mock.role", decodeURIComponent(a[3])); sessionStorage.setItem("mock.branch", "all"); } } catch (e) {}

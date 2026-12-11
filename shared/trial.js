@@ -48,8 +48,7 @@
     var p = person();
     if (C.done) {
       m.title.textContent = "Trial booked";
-      m.body.innerHTML = C.doneHtml; m.foot.innerHTML = '<button class="btn btn-primary" data-tr="done">Done · back to profile</button>';
-      m.foot.querySelector("[data-tr=done]").onclick = function () { m.exit(); };
+      m.success(Object.assign({ backAttr: 'data-tr="done"' }, C.doneCard));
       return;
     }
     m.body.innerHTML = '<div class="cv-wrap">' + header() + '<div class="cv-layout"><div class="cv-main"><div class="cv-body">' + [null, s1, s2, s3, s4][C.step](p) + "</div></div>" +
@@ -219,10 +218,11 @@
     else if (t.approverUserId) D.notifications.unshift({ id: "n" + Date.now(), text: "Trial approval asked from you: " + p.name + " · " + k.name + " (" + App.firstName(me) + ")", at: now, unread: true, forUserId: t.approverUserId, trialId: t.id });
     else D.notifications.unshift({ id: "n" + Date.now(), text: "Trial booked with no approver available: " + p.name + " · " + k.name + " · " + App.branchName(p.branchId), at: now, unread: true, forUserId: null, trialId: t.id });
     C.done = true;
-    C.doneHtml = '<div class="state">' + icon("check") + "<h3>" + esc(type) + " trial booked for " + esc(p.name) + "</h3><p class=\"muted\">" + esc(k.name) + " · " + esc(App.fmtDate(startIso)) + (k.days > 1 ? " – " + esc(App.fmtDate(endIso)) : "") +
-      (paid ? " · " + App.fmtMoney(k.price) + " paid in full · receipt " + esc(t.receiptNo) : " · free") + "</p>" +
-      '<div class="stack center">' + T.approvalBadge(t) + (t.approverUserId ? '<span class="cell-sub">asked from ' + esc(App.userName(t.approverUserId)) + "</span>" : "") + "</div>" +
-      (p.kind === "Lead" ? '<p class="hint">Stage is now Trial (automatic). Set the next follow-up when you go back.</p>' : "") + "</div>";
+    // #171: shared success card
+    C.doneCard = { attr: "data-tr-done", title: type + " trial booked for " + p.name,
+      facts: [["Package", k.name], ["From", App.fmtDate(startIso)], k.days > 1 ? ["Till", App.fmtDate(endIso)] : null, ["Paid", paid ? App.fmtMoney(k.price) : "Free"], paid ? ["Receipt", t.receiptNo] : null],
+      html: '<div class="stack center">' + T.approvalBadge(t) + (t.approverUserId ? '<span class="cell-sub">asked from ' + esc(App.userName(t.approverUserId)) + "</span>" : "") + "</div>",
+      lines: p.kind === "Lead" ? ["Stage is now Trial (automatic). Set the next follow-up when you go back."] : [] };
     render();
     App.toast(type + " trial booked for " + p.name, "success");
     App.dataChanged();

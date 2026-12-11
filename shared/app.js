@@ -17,8 +17,22 @@
 
   // ---------- Drawer / modal ----------
   var returnFocus = [];
+  // #171 rule a: a modal's form sits in one section card on a light neutral body. Re-wraps when the modal redraws its body.
+  function cardBody(el) {
+    var b = el.classList.contains("modal") && el.querySelector(":scope > .modal-body, :scope .modal-body"); if (!b) return;
+    var wrap = function () {
+      var kids = Array.prototype.slice.call(b.childNodes).filter(function (n) { return n.nodeType === 1 || (n.nodeType === 3 && n.textContent.trim()); });
+      if (!kids.length || (kids.length === 1 && kids[0].classList && kids[0].classList.contains("modal-card"))) return;
+      var c = kids.filter(function (k) { return k.classList && k.classList.contains("modal-card"); })[0];
+      if (!c) { c = document.createElement("div"); c.className = "modal-card"; b.appendChild(c); }
+      kids.forEach(function (k) { if (k !== c) c.appendChild(k); });   // anything added later joins the same card
+    };
+    wrap();
+    if (!b._cardObs && window.MutationObserver) { b._cardObs = new MutationObserver(wrap); b._cardObs.observe(b, { childList: true }); }
+  }
   function open(id) {
     var el = document.getElementById(id); if (!el) return;
+    cardBody(el);
     returnFocus.push(document.activeElement);
     el.classList.remove("closing"); el.classList.add("open"); syncOverlay();
     var f = el.querySelector("input, select, textarea, button:not([data-close])"); if (f) setTimeout(function () { f.focus(); }, 50);

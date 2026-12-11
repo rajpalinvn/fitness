@@ -6,14 +6,17 @@
   var $ = App.$, $all = App.$all, esc = App.esc;
 
   // ---------- #170 screen size: breakpoints come ONLY from tokens.css (--bp-tablet, --bp-phone) ----------
-  // <html> gets .scr-tablet (width <= --bp-tablet, phone included), .scr-phone (width < --bp-phone) and .scr-wide (width >= --bp-tablet);
+  // <html> gets .scr-tablet (width < --bp-tablet, phone included), .scr-phone (width < --bp-phone), .scr-wide (desktop) and .lt-<name> per token;
   // styles.css uses these classes instead of repeating the numbers in @media queries.
   App.bp = function (k) { return parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--bp-" + k)) || 0; };
-  App.screen = function () { var w = window.innerWidth; return w < App.bp("phone") ? "phone" : w <= App.bp("tablet") ? "tablet" : "desktop"; };
+  // #171: phone < --bp-phone · tablet < --bp-tablet · desktop >= --bp-tablet
+  App.screen = function () { var w = window.innerWidth; return w < App.bp("phone") ? "phone" : w < App.bp("tablet") ? "tablet" : "desktop"; };
+  App.BP_NAMES = ["phone", "tablet", "desktop", "compact", "small", "tiny"];
   function applyScreen() {
-    var r = document.documentElement, sc = App.screen();
+    var r = document.documentElement, sc = App.screen(), w = window.innerWidth;
     r.classList.toggle("scr-tablet", sc !== "desktop"); r.classList.toggle("scr-phone", sc === "phone");
-    r.classList.toggle("scr-wide", window.innerWidth >= App.bp("tablet"));   // >= --bp-tablet (the old min-width rules; 1024 itself counts as wide too)
+    r.classList.toggle("scr-wide", sc === "desktop");
+    App.BP_NAMES.forEach(function (k) { r.classList.toggle("lt-" + k, w < App.bp(k)); });
     return sc;
   }
   var lastScreen = applyScreen();
@@ -211,7 +214,7 @@
 
   function navItem(n, counts) {
     var built = App.built.indexOf(n.key) > -1 && n.path;
-    var attrs = built ? 'href="' + root + n.path + '"' : 'href="#" data-toast="' + n.label + ' screen is not built yet" data-toast-kind=""';
+    var attrs = built ? 'href="' + root + n.path + '"' : 'href="#" data-toast="' + (n.key === "tasks" ? "Tasks page comes in Release 2" : n.label + " screen is not built yet") + '" data-toast-kind=""';   // #171 B9
     var badge = "";
     if (n.badge && counts[n.badge] > 0) {
       var c = counts[n.badge], b = BADGE[n.badge];
@@ -572,6 +575,7 @@
     setPh();
     if (main) content.appendChild(main);
     app.classList.toggle("sb-collapsed", initialCollapsed());
+    app.classList.add("shell-ready");   // #171 A4: the placeholder sidebar / top bar give way to the real ones
     render();
     if (active === "settings" && App.Settings) App.Settings.mount(root);   // #157: sub-nav + breadcrumb + title
     App.fillIcons(document);
@@ -641,6 +645,7 @@ App.Settings = {
     // #163 Release 2: new Club pages (nothing existing removed or renamed).
     { k: "assessment", g: "Club", t: "Assessment", f: "assessment.html", ic: "assessments", d: "Re-assessment days, finish window, daily cap, outcomes and forms. CEO edits.", can: function () { var v = App.can("assessment.work"); return App.isTopRole() || v === "Branch" || v === "All"; } },
     { k: "onboarding", g: "Club", t: "Onboarding", f: "onboarding.html", ic: "onboarding", d: "Checklist items for new clients: who does each, days to do, what ticks it.", can: function () { return App.isTopRole(); } },
+    { k: "doc-types", g: "Club", t: "Document types", f: "doc-types.html", ic: "note", d: "Types staff pick when uploading a document (ID proof, Photo, Medical form …). CEO adds or switches off.", can: function () { return App.isTopRole(); } },   // #171
     { k: "values", g: "System", t: "General settings", f: "values.html", ic: "settings", d: "Settings values: trial limits, inactivity release, quote validity and more.", can: function () { return App.canEditSettingsValues(); } },
     { k: "roles", g: "System", t: "Roles & permissions", f: "roles.html", ic: "shield", d: "Roles × actions grid, trainer types, audit log. CEO only.", can: function () { return App.can("settings.rolesPermissions") === true; } },
     { k: "display", g: "You", t: "Display", f: "index.html", ic: "eye", d: "Drawer width, density, text size, sidebar.", can: function () { return true; } }

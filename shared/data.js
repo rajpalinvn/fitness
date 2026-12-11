@@ -1025,7 +1025,9 @@
     receiptSeq: { b1: 123, b2: 57, b3: 31 },
     nextClientNo: 1003, duplicateMobileAttempts: duplicateMobileAttempts,
     docs: [{ personId: "p7", type: "ID proof", name: "Aadhaar copy (placeholder).pdf", at: day(-100), by: "u6" }],
-    docTypes: ["ID proof", "Waiver/consent form", "Medical form", "Photo", "Other"],
+    // #171: document types are a Settings list (CEO adds / switches off; never deleted). health = private health data (healthForms.view).
+    docTypes: [{ id: "dt1", name: "ID proof", active: true }, { id: "dt2", name: "Waiver/consent form", active: true }, { id: "dt3", name: "Medical form", active: true, health: true },
+      { id: "dt4", name: "Photo", active: true }, { id: "dt5", name: "Other", active: true }],
     currentUserId: "u2", currentRole: "CEO", currentBranchId: "all"
   };
   // Every person and package belongs to the one dummy tenant (#102).
@@ -1289,17 +1291,17 @@
     D.onboardItems = [
       { id: "ob1", name: "FF ID", role: "SE", days: 0, rule: "ffId", active: true },
       { id: "ob2", name: "Key fob", role: "SE", days: 0, rule: "keyFob", active: true },
-      { id: "ob3", name: "Documents / ID photo", role: "SE", days: 1, rule: "document", active: true },
+      { id: "ob3", name: "Documents / ID photo", role: "SE", days: 1, rule: "docType", docTypes: ["dt1", "dt4"], active: true },   // #171: ID proof AND Photo
       { id: "ob4", name: "Client app login", role: "SE", days: 1, rule: "appLogin", active: true },
       { id: "ob5", name: "Intro session", role: "GT trainer", days: 7, rule: "manual", active: true }
     ];
-    D.onboardRules = [["ffId", "FF ID is saved"], ["keyFob", "A key fob is issued"], ["document", "A document is uploaded on the profile"], ["appLogin", "The client signs in to the client app the first time"], ["manual", "Manual: marked done with a comment"]];
+    D.onboardRules = [["ffId", "FF ID is saved"], ["keyFob", "A key fob is issued"], ["document", "A document is uploaded on the profile"], ["docType", "Document of type uploaded"], ["appLogin", "The client signs in to the client app the first time"], ["manual", "Manual: marked done with a comment"]];
     // Onboarding facts on people (client app first sign-in; intro session assigned / done).
     P("p50").appLoginAt = day(-6, 19);
     P("p50").intro = { assignedUserId: "u13", assignedBy: "u9", assignedAt: day(-6, 12) };
     P("p19").appLoginAt = day(-25, 20);
     P("p19").intro = { assignedUserId: "u8", assignedBy: "u4", assignedAt: day(-26), doneAt: day(-22, 18), doneBy: "u8", comment: "Showed the floor, machines and locker; booked first class" };
-    D.docs.push({ personId: "p19", type: "ID proof", name: "Aadhaar copy.pdf", at: day(-26, 11), by: "u6" });
+    D.docs.push({ personId: "p19", type: "ID proof", name: "Aadhaar copy.pdf", at: day(-26, 11), by: "u6" }, { personId: "p19", type: "Photo", name: "Photo.jpg", at: day(-26, 11), by: "u6" });
     D.timeline.push(
       { personId: "p19", at: day(-26, 11, 5), kind: "milestone", text: "Onboarding · Documents / ID photo ticked itself (document uploaded)", by: null },
       { personId: "p19", at: day(-25, 20, 1), kind: "milestone", text: "Onboarding · Client app login ticked itself (first sign-in)", by: null },

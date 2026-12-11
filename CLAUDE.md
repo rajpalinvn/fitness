@@ -34,12 +34,16 @@
 - Every page opens by double-click in a browser (relative paths only).
 
 ## Screen sizes
-- Desktop (1280px+) and tablet (768–1024px) only. No mobile layouts.
+- Desktop (1024px+) and tablet (700–1023px) only. No mobile layouts. Phone
+  (< 700px) is not designed for staff pages. Galaxy Tab S7 (1138×712 landscape
+  = desktop, 712×1138 portrait = tablet) is a review device.
 - Tablet: sidebar collapses to icons; wide tables scroll inside their own box.
-- Breakpoints (768, 1024) live ONLY in shared/tokens.css (`--bp-phone`,
-  `--bp-tablet`). shell.js sets `.scr-tablet` / `.scr-phone` on `<html>`;
-  CSS uses those classes and JS uses `App.screen()` / `App.mappWide("phone")`.
-  Never write 768 / 1024 in a page, a component or a media query.
+- Breakpoints live ONLY in shared/tokens.css (`--bp-phone` 700, `--bp-tablet`
+  1024, plus `--bp-desktop`, `--bp-compact`, `--bp-small`, `--bp-tiny`).
+  shell.js sets `.scr-tablet` / `.scr-phone` / `.scr-wide` and `.lt-<name>` on
+  `<html>`; CSS uses those classes and JS uses `App.screen()` / `App.bp()` /
+  `App.mappWide("phone")`. No number in any @media width query anywhere:
+  changing one token changes the whole mockup (the token check FAILs otherwise).
 - 390px is a review screenshot size only (no phone layouts for staff pages).
 
 ## Design rules (#170, every part follows them)
@@ -66,6 +70,40 @@
 7. Back rule: Back returns to where the user came from; a drawer never
    changes the page underneath (a work mode opened from a list closes back to
    that list; opened from the profile, back to the profile).
+   The back / closing button says where it goes: "Back to Assessments"
+   (the page name) or "Back to profile" (#171, Q49).
+
+## Professional touch (#171, every part follows them)
+1. No empty half-screen: a drawer / page wider than its form uses 2 columns,
+   main (max 760) + a context panel on the right (`App.workLayout`,
+   `App.clientCard`: photo, plan, status, previous record, helpful info).
+   Below 1024px the panel moves under the form.
+2. Every finished action ends on the shared success card
+   (`DrawerMode.success` / `App.successCard`): large tick in theme colour,
+   bold headline with the key result ("Renewed till 21 Jan 2027"), key values
+   bold (amount, dates, receipt no.), 1–2 next-step buttons. Never tiny
+   centred text on an empty screen.
+3. Tables never cut a column or a button. Vertical scroll of long tables is
+   normal. On tablet hide low-priority columns (`.col-low`) or scroll sideways
+   inside the table box with the first column sticky (`.table-a3` also keeps
+   the actions column visible). Nothing half-hidden with no way to reach it.
+4. Loading never shows a blank white page: sidebar + header stay (placeholders
+   until the shell is built), content shows skeleton rows / cards.
+
+## Work-mode drawers and modals (#171)
+a. Body: light neutral background (`--color-drawer-bg`); content in section
+   cards (light border, rounded corners, inner padding, equal gaps). Nothing
+   directly on the blank drawer. Modals: the form sits in one card.
+b. Header: "← Back to …" + small client avatar + client name + task title on
+   one line; a stepper sits right under it.
+c. Footer buttons inside the content column (not the far corners). Primary =
+   theme blue, secondary = light. Sticky on long forms.
+d. End screen = the shared success card (rule 2 above).
+e. Colour meaning from theme only: error / overdue red, success green,
+   warning amber, info blue.
+f. Typography: one font, 3–4 sizes. Headings larger + bold, labels small +
+   muted grey, numbers (₹, dates, counts) bold. Bold key words, not whole
+   sentences.
 
 ## Design principles
 - List-first: the user stays on the list. Opening a record opens a side

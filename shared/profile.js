@@ -47,14 +47,18 @@
       // Opened from a page (a list row, Today, a card) -> Back / Esc closes the drawer and the user is on the same page.
       // Opened from inside the profile -> Back returns to the profile.
       var fromPage = !drawer || !drawer.classList.contains("open") || S.id !== personId;
+      var keepBack = MODE && MODE.origin === "page" ? MODE.backLabel : null;
       if (MODE && !fromPage) fromPage = MODE.origin === "page";   // a mode opened from another mode keeps the first origin
+      // #171 Q49: the back button says where it goes: "Back to Assessments" (the page name) or "Back to profile".
+      var backLabel = keepBack || (fromPage ? "Back to " + App.pageLabel() : "Back to profile");
       if (!drawer || !drawer.classList.contains("open") || S.id !== personId) App.openProfile(personId, { state: "normal", noHash: true });
       if (MODE) MODE.exit(true);
       var p = P(), root = document.createElement("div");
       root.className = "dmode"; root.id = opts.id || "sellMode"; root.dataset.dmode = opts.key || "work"; root.dataset.origin = fromPage ? "page" : "profile";
+      // #171 header: "← Back to …" · small avatar · client name › task title, on one line
       root.innerHTML = '<div class="drawer-head dm-head">' +
-          '<div class="dm-crumb"><button class="btn btn-ghost btn-sm" data-dm-back title="' + (fromPage ? "Back to the page" : "Back to the profile") + '">' + icon("chevron-left") + 'Back</button>' +
-          '<span class="dm-name">' + esc(p.name) + '</span><span class="muted" aria-hidden="true">›</span><h2 class="dm-title" id="dmTitle" data-dm-title>' + esc(opts.title || "") + "</h2></div></div>" +
+          '<div class="dm-crumb"><button class="btn btn-sm dm-back" data-dm-back>' + icon("chevron-left", "ico-sm") + '<span data-dm-back-label>' + esc(backLabel) + "</span></button>" +
+          '<span class="dm-sep" aria-hidden="true"></span><span class="avatar avatar-sm dm-av" aria-hidden="true">' + esc(App.initials(p.name)) + '</span><span class="dm-name">' + esc(p.name) + '</span><span class="muted" aria-hidden="true">›</span><h2 class="dm-title" id="dmTitle" data-dm-title>' + esc(opts.title || "") + "</h2></div></div>" +
         '<div class="dm-body" data-dm-body></div><div class="drawer-foot" data-dm-foot></div>';
       drawer.appendChild(root);
       drawer.classList.add("mode-wide", "in-mode");
@@ -62,7 +66,17 @@
       var api = {
         el: root, title: root.querySelector("[data-dm-title]"), body: root.querySelector("[data-dm-body]"), foot: root.querySelector("[data-dm-foot]"),
         origin: fromPage ? "page" : "profile",
-        backLabel: fromPage ? "Done" : "Back to profile",
+        backLabel: backLabel,
+        // #171 rule d: end screen = the shared success card + 1-2 next-step buttons. next = [{ label, act, primary }]; the back button is always there.
+        success: function (o) {
+          api.body.innerHTML = App.successCard(o);
+          var nx = o.next || [];
+          api.foot.innerHTML = '<span></span><span class="stack">' + '<button class="btn' + (nx.length ? "" : " btn-primary") + '" data-ok-back ' + (o.backAttr || "") + '>' + esc(api.backLabel) + "</button>" +
+            nx.map(function (b, i) { return '<button class="btn' + (b.primary !== false ? " btn-primary" : "") + '" data-ok-next="' + i + '">' + esc(b.label) + "</button>"; }).join("") + "</span>";
+          api.foot.querySelector("[data-ok-back]").onclick = function () { (o.onBack || api.exit)(); };
+          Array.prototype.forEach.call(api.foot.querySelectorAll("[data-ok-next]"), function (b) { b.onclick = function () { nx[+b.dataset.okNext].act(); }; });
+          api.el.classList.add("dm-done");
+        },
         exit: function (silent) {
           if (MODE !== api) return;
           MODE = null; root.remove(); drawer.classList.remove("mode-wide", "in-mode");
@@ -78,6 +92,37 @@
       return api;
     },
     active: function () { return MODE ? MODE.el.dataset.dmode : null; }
+  };
+  // #171 Q49: name of the page under the drawer ("Assessments", "Clients", "Today" …) for "Back to …".
+  App.pageLabel = function () {
+    var a = document.querySelector(".sidebar .nav-item.active"), t = document.querySelector(".tb-title");
+    var n = (a && (a.getAttribute("data-tip") || a.textContent)) || (t && t.textContent) || "the list";
+    return n.replace(/\s*\d+\s*$/, "").trim() || "the list";
+  };
+  // #171 rule A2 / d: shared success card. o = { title, facts: [[label, value]], lines: [text], html, attr }
+  //   large tick in theme colour, bold headline with the key result, key values bold, then the next-step buttons (footer).
+  App.successCard = function (o) {
+    return '<section class="ok-card" data-success-card' + (o.attr ? " " + o.attr : "") + '><span class="ok-tick" aria-hidden="true">' + icon("check") + "</span>" +
+      '<h3 class="ok-title" data-ok-title>' + esc(o.title) + "</h3>" +
+      ((o.facts || []).length ? '<dl class="ok-facts">' + o.facts.filter(function (f) { return f && f[1] != null && f[1] !== ""; }).map(function (f) { return "<div><dt>" + esc(f[0]) + "</dt><dd>" + (f[2] ? f[1] : esc(f[1])) + "</dd></div>"; }).join("") + "</dl>" : "") +
+      (o.lines || []).map(function (l) { return '<p class="ok-line">' + esc(l) + "</p>"; }).join("") + (o.html || "") + "</section>";
+  };
+  // #171 rule A1: work layout = main column (max --form-max) in section cards + a context panel on the right
+  // (under the form below --bp-tablet). main / panel = HTML; main is wrapped in a card unless it brings its own.
+  App.workLayout = function (main, panel, opts) {
+    opts = opts || {};
+    return '<div class="wm-grid' + (panel ? "" : " wm-solo") + '"><div class="wm-main">' + (opts.cards ? main : '<section class="wm-card">' + main + "</section>") + "</div>" +
+      (panel ? '<aside class="wm-panel" aria-label="About this client" data-wm-panel>' + panel + "</aside>" : "") + "</div>";
+  };
+  // #171: client card for the context panel: photo, name, plan, status, PT / non-PT + extra rows [[label, value, html?]]
+  App.clientCard = function (p, rows) {
+    var ms = p.membership, st = App.clientStatus ? App.clientStatus(p) : null, pt = App.hasRunningPt && App.hasRunningPt(p);
+    return '<section class="wm-card wm-client" data-client-card><div class="wm-client-head"><span class="avatar avatar-lg">' + esc(App.initials(p.name)) + "</span><div><strong>" + esc(p.name) + '</strong><span class="cell-sub">' +
+      esc(p.clientNo || p.kind) + " · " + esc(App.branchName(p.branchId)) + "</span></div></div>" +
+      '<dl class="wm-kv"><dt>Plan</dt><dd>' + esc(ms ? ms.package : "Not set yet") + "</dd>" +
+      (st ? '<dt>Status</dt><dd><span class="badge ' + st.badge + '">' + esc(st.text) + "</span></dd>" : "") +
+      "<dt>PT</dt><dd>" + (pt ? '<span class="badge badge-info">PT client</span>' : '<span class="badge">No PT</span>') + "</dd>" +
+      (rows || []).filter(function (r) { return r; }).map(function (r) { return "<dt>" + esc(r[0]) + "</dt><dd>" + (r[2] ? r[1] : esc(r[1])) + "</dd>"; }).join("") + "</dl></section>";
   };
 
   // ---------- open ----------
@@ -571,8 +616,7 @@
   };
   App.assignFob = function (pid) {
     if (!drawer || !drawer.classList.contains("open") || S.id !== pid) App.openProfile(pid, { state: "normal", tab: "membership" });
-    else { S.tab = "membership"; render(); }
-    fobAction("assign");
+    fobAction("assign");   // #171: an open profile keeps its tab
   };
   App.issueItem = function (pid, itemId) {
     var p = App.byId(D.people, pid), line = (p.membership.freeItems || []).filter(function (f) { return f.itemId === itemId && f.status === "Pending issue"; })[0];
@@ -945,17 +989,40 @@
   }
 
   // ---------- Docs ----------
-  function docsOf(p) { return D.docs.filter(function (d) { return d.personId === p.id; }); }
+  // #171 Add-on 2 d: a document of a health type (Medical form) is private health data: only roles with healthForms.view see it.
+  App.canSeeHealthDocs = function (p) { var v = App.can("healthForms.view"), u = App.me(); if (v === "All") return true; if (v === "Branch") return !!u && u.branchIds.indexOf(p.branchId) > -1; if (v === "Own") return !!(p.pt && p.pt.trainerUserId === (u || {}).id); return false; };
+  App.isHealthDocType = function (name) { return D.docTypes.some(function (t) { return t.name === name && t.health; }); };
+  App.docTypesFor = function (p) { var h = App.canSeeHealthDocs(p); return D.docTypes.filter(function (t) { return t.active && (h || !t.health); }); };
+  function docsOf(p) { var h = App.canSeeHealthDocs(p); return D.docs.filter(function (d) { return d.personId === p.id && (h || !App.isHealthDocType(d.type)); }); }
+  function hiddenDocs(p) { return App.canSeeHealthDocs(p) ? 0 : D.docs.filter(function (d) { return d.personId === p.id && App.isHealthDocType(d.type); }).length; }
+  // #171 B5: upload a document from the onboarding item (modal over the Tasks tab); type limited to what the item still needs.
+  App.uploadDoc = function (pid, itemId) {
+    var p = App.byId(D.people, pid), it = itemId && App.byId(D.onboardItems, itemId), need = it && App.Onboarding ? App.Onboarding.missingTypes(p, it) : [];
+    var types = App.docTypesFor(p).filter(function (t) { return !need.length || need.indexOf(t.name) > -1; }), m = App.makeModal("docUpModal");
+    m.title.textContent = "Upload document · " + p.name;
+    m.body.innerHTML = '<div class="field"><label for="docUpType">Document type <span class="req">*</span></label><select class="input in-md" id="docUpType">' + types.map(function (t) { return "<option>" + esc(t.name) + "</option>"; }).join("") + "</select>" +
+      (need.length > 1 ? '<span class="hint">' + esc(it.name) + " ticks itself when " + esc(need.join(" and ")) + " are uploaded.</span>" : "") + "</div>" +
+      '<p class="hint">Upload is a placeholder in the mockup: it adds a sample file.</p>';
+    App.enhanceSelect(m.body.querySelector("#docUpType"));
+    m.foot.innerHTML = '<button class="btn" data-close>Cancel</button><button class="btn btn-primary" data-save>' + icon("upload", "ico-sm") + "Upload</button>";
+    m.foot.querySelector("[data-save]").onclick = function () {
+      var type = m.body.querySelector("#docUpType").value;
+      D.docs.push({ personId: p.id, type: type, name: type + " (placeholder).pdf", at: new Date().toISOString(), by: App.me().id });
+      App.addTimeline(p.id, "milestone", type + " uploaded"); App.close(m.el); App.toast(type + " added (placeholder)", "success"); App.dataChanged();
+    };
+    App.openModal("docUpModal");
+  };
   function docsPanel(p) {
     var list = docsOf(p);
     return '<div class="doc-upload"><div class="field"><label for="docType">Document type</label><select class="input" id="docType">' +
-        D.docTypes.map(function (t) { return "<option>" + esc(t) + "</option>"; }).join("") + "</select></div>" +
+        App.docTypesFor(p).map(function (t) { return "<option>" + esc(t.name) + "</option>"; }).join("") + "</select></div>" +
         '<button class="btn" data-pd="upload">' + icon("upload") + "Choose file…</button></div>" +
       '<p class="hint">Upload is a placeholder in the mockup: it adds a sample file to the list.</p>' +
       (list.length ? list.map(function (d) {
         return '<div class="task-row"><span class="tl-ico">' + icon("note", "ico-sm") + '</span><div class="tl-main"><div class="cell-title">' + esc(d.name) + "</div>" +
           '<div class="cell-sub">' + esc(App.fmtDay(d.at)) + " · " + esc(App.userName(d.by)) + '</div></div><span class="badge">' + esc(d.type) + "</span></div>";
-      }).join("") : '<div class="state">No documents yet.</div>');
+      }).join("") : '<div class="state">No documents yet.</div>') +
+      (hiddenDocs(p) ? '<p class="hint" data-docs-private>' + icon("lock", "ico-sm") + hiddenDocs(p) + (hiddenDocs(p) > 1 ? " medical forms are" : " medical form is") + " private health data (only CEO, CM, MXM and the client's trainer see them).</p>" : "");
   }
 
   // ---------- Membership (clients) ----------
@@ -1296,7 +1363,8 @@
       case "sellHere": App.Lead.crossFollowUp(p.id, { sellHere: true }); break;
       case "trial": if (App.Trial.canBook(p).ptOnly && App.PTUI) App.PTUI.bookTrial(p.id); else App.Trial.open(p.id); break;   // #140 E: PT trials book in the PT flow
       case "addFf": App.addFfId(p.id); break;
-      case "goFob": S.tab = "membership"; render(); fobAction("assign"); break;
+      case "goFob": fobAction("assign"); break;   // #171 B5: the modal opens over the current tab (Tasks stays Tasks)
+      case "obDoc": App.uploadDoc(p.id, t.dataset.obI); break;
       case "issue": App.issueItem(p.id, t.dataset.item); break;
       case "pay": App.collectPayment(p.id, t.dataset.item); break;
       case "task": App.toast("Task form comes with the Tasks screen", ""); break;

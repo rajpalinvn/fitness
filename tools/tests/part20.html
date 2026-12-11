@@ -38,7 +38,7 @@ ROLES.forEach(function (role) {
       ok(role + " @" + w + " sub-nav = exactly the pages this role can use", nav.join() === vis.join(), nav.join() + " vs " + vis.join());
       var cards = Array.prototype.map.call(qa("a.soon-card"), function (a) { return a.getAttribute("href"); });
       ok(role + " @" + w + " cards = same pages (no duplicates, no tab links)", cards.every(function (h) { return vis.indexOf(h) > -1; }) && cards.length === vis.length - 1 && !cards.some(function (h) { return /tab=/.test(h); }));
-      ok(role + " @" + w + " sidebar: every link is a built page", Array.prototype.every.call(qa(".sidebar a.nav-item"), function (a) { return !/data-toast/.test(a.outerHTML) || /not built/.test(a.dataset.toast || ""); }) && !q('.sidebar a[href="#"]:not([data-toast])'));
+      ok(role + " @" + w + " sidebar: every link is a built page", Array.prototype.every.call(qa(".sidebar a.nav-item"), function (a) { return !/data-toast/.test(a.outerHTML) || /not built|comes in Release 2/.test(a.dataset.toast || ""); }) && !q('.sidebar a[href="#"]:not([data-toast])'));
       ok(role + " @" + w + " no page scroll", noHScroll());
       // queue each visible settings page for this role + width
       vis.filter(function (f) { return f !== "index.html"; }).forEach(function (f) {

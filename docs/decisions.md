@@ -1276,3 +1276,28 @@ Assessments list); opened from the profile, back to the profile. (i) Replaces #1
 key fob" is the FF ID + key fob section, NOT tied to a package; same section and label for every client in Convert, profile, Items
 tab and Today. (j) Q47 decided: no new status. "Sent for review" (In progress, trainer finished steps 2-4) is a chip on the
 Assessments list with its own filter card; the wizard title says "In progress · Sent for review".
+
+171. Part 26b (2026-12-10), polish round from the tablet review (Galaxy Tab S7). (a) Breakpoints: phone < 700, tablet
+700-1023, desktop 1024+ (--bp-phone lowered from 768 to 700 so Tab S7 portrait 712 is tablet). All breakpoints (also the old
+1100 / 1279 / 600 / 420 ones, now --bp-compact / --bp-desktop / --bp-small / --bp-tiny) live only in tokens.css; shell.js
+sets .scr-* and .lt-<name> classes; no number in any @media; the token check FAILs on any numeric breakpoint. (b) Q49 decided:
+the back / closing button says where it goes: "Back to <page>" when the work mode was opened from a page, "Back to profile"
+when opened from the profile; same rule for every work mode. (c) Professional-touch rules (CLAUDE.md): context panel next to
+a narrow form (assessment: client card with plan, PT / no PT, last assessment + outcome, health flag; this assessment);
+shared success card for every finished action (Convert, Renew, Buy PT, Trial, PT trial, Upgrade, Assessment closed) with a
+bold headline, bold key values and 1-2 next steps (Collect payment when a balance is due; Create quote / Book PT trial);
+tables never cut a column or button (.table-a3: first and actions column sticky, sub-lines wrap, .col-low hidden on tablet;
+used on Assessments and PT clients); no blank white page (theme background first, sidebar / top bar placeholders).
+(d) Work-mode drawers and modals: neutral body (--color-drawer-bg), content in section cards, header "← Back to …" + avatar +
+name › title, footer buttons inside the content column, sticky; modals put their form in one card; labels small + muted.
+(e) Assessment step 1: every trainer shows the next free slot (from now: weekly availability, not on leave, not taken by a
+PT session, PT trial day or assessment; 14 days ahead); date quick chips Today / Tomorrow / Pick date. (f) Renew / Convert:
+a locked Sales rep shows as a read-only box with the full name (wraps); the payment row puts Method · Amount · Reference ·
+Slip on one line, same height. (g) Profile tabs never wrap; counts inline ("Docs 1"); the tab row scrolls sideways at tablet
+width. (h) Onboarding items in the Tasks tab: FF ID, Key fob and Documents get their action (Add FF ID / Assign key fob /
+Upload …); every modal opens over the Tasks tab and the tab never changes; a row with an action is clickable (no text
+selection). (i) Settings › Club › Document types (new page, CEO): the 5 existing types seeded, add / rename / switch off,
+never deleted; "Medical form" = health data: only roles with Health forms (view) see those files (others see a private
+note). (j) Onboarding: new rule "Document of type uploaded" with one or more types; the default "Documents / ID photo" ticks
+only when BOTH an ID proof and a Photo are uploaded; "N days" input on one line. (k) Sidebar Tasks toast: "Tasks page comes
+in Release 2". The Clients list is unchanged.

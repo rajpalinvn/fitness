@@ -438,3 +438,19 @@ Groups stay Selling · Club · System · You. **Find a setting** (top of the sub
 | You › Display | yes | unchanged |
 
 Fields (Assessment page): Re-assessment every | number 7–365 | yes | — | 45 | days · Finish window | number 1–30 | yes | — | 7 | days · Max new due per day | number 1–999 or empty | no | — | empty | Advanced. States: loading, error, view only, no access, saved toast, field error.
+
+## Part 26b (#171): Document types + Onboarding rule
+- **Settings › Club › Document types** (`doc-types.html`, CEO): the list staff pick from when uploading a document on a profile. It works like follow-up types: add, rename and switch off, but a type in use is never deleted. It is seeded with the existing five: ID proof, Waiver/consent form, Medical form, Photo, Other.
+- **Medical form** is health data: only roles with Health forms (view) see those files. Everyone else sees "1 medical form is private health data".
+- **Settings › Onboarding**: "Ticks itself when" has a new rule, "Document of type uploaded", with one or more document types (checkboxes). The default item "Documents / ID photo" ticks only when **both** an ID proof and a Photo are uploaded. The "N days" input and the word "days" sit on one line.
+
+| Field | Type | Required | Unique | Default | Notes |
+|---|---|---|---|---|---|
+| Document type name | text | Yes | Yes (case-insensitive) | — | Rename in place; Audit log |
+| Health data | checkbox | No | — | No | Private: Health forms (view) only |
+| Active | toggle | — | — | Active | Off = not offered on upload; old files keep their type |
+| Onboarding · document types | checkboxes | Yes for "Document of type uploaded" | — | ID proof + Photo | All chosen types must be uploaded |
+
+States: no access ("only the CEO"), view-only callout for others, loading skeleton, error card.
+Status: Ready for review.
+

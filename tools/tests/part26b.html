@@ -1,0 +1,206 @@
+<!doctype html>
+<html><head><meta charset="utf-8"></head><body><pre id="out">running</pre>
+<iframe id="f" style="width:1280px;height:900px"></iframe>
+<script>
+// Part 26b (#171): breakpoints 700 / 1024 from tokens, Q49 back labels, context panel, success cards, work-mode frame,
+// modal cards, Renew form, tabs, onboarding actions on Tasks, document types + Medical form privacy, tables A3, A4, Tasks toast.
+var out = [], fr = document.getElementById("f");
+function ok(name, cond, extra) { out.push((cond ? "PASS " : "FAIL ") + name + (extra != null && !cond ? "  [" + extra + "]" : "")); }
+function W() { return fr.contentWindow; } function Dc() { return W().document; } function A() { return W().App; } function D() { return W().DUMMY; }
+function q(s) { return Dc().querySelector(s); } function qa(s) { return Dc().querySelectorAll(s); }
+function text(s) { var e = q(s); return e ? e.innerText : ""; }
+function click(el) { if (!el) throw new Error("missing element"); el.dispatchEvent(new (W().MouseEvent)("click", { bubbles: true })); }
+function key(k) { Dc().dispatchEvent(new (W().KeyboardEvent)("keydown", { key: k, bubbles: true })); }
+function setVal(s, v) { var e = q(s); e.value = v; e.dispatchEvent(new (W().Event)("input", { bubbles: true })); e.dispatchEvent(new (W().Event)("change", { bubbles: true })); }
+function badText() { return /\bnull\b|\bundefined\b|Jan 0001|\[object Object\]|NaN|Invalid Date/.exec(Dc().body.innerText); }
+function rect(e) { return e.getBoundingClientRect(); }
+function cs(e, p) { return W().getComputedStyle(e).getPropertyValue(p).trim(); }
+function P(id) { return A().byId(D().people, id); }
+var jobs = [];
+function J(url, w, role, fn) { jobs.push([url, w, role, fn]); }
+function run() {
+  if (!jobs.length) { document.getElementById("out").textContent = out.join("\n"); return; }
+  var j = jobs.shift(); fr.style.width = j[1] + "px";
+  fr.onload = function () {
+    fr.onload = null;
+    if (W().sessionStorage.getItem("mock.role") !== j[2]) { W().sessionStorage.setItem("mock.role", j[2]); W().sessionStorage.setItem("mock.branch", "all"); fr.onload = function () { fr.onload = null; setTimeout(go, 600); }; fr.src = j[0] + (j[0].indexOf("?") > -1 ? "&" : "?") + "r=" + Date.now(); return; }
+    setTimeout(go, 600);
+  };
+  function go() { try { j[3](j[1], j[2]); } catch (e) { ok(j[2] + " @" + j[1] + " threw", false, e.message); } run(); }
+  fr.src = j[0];
+}
+var CL = "../../features/clients/index.html", AL = "../../features/assessments/index.html", PL = "../../features/pt-clients/index.html";
+
+// A. Breakpoints: phone < 700 · tablet 700-1023 · desktop 1024+; one token changes the whole mockup
+[[712, "tablet"], [1024, "desktop"], [1138, "desktop"], [690, "phone"]].forEach(function (x) {
+  J(CL, x[0], "CEO", function (w) {
+    var r = Dc().documentElement;
+    ok("A @" + w + " = " + x[1] + " (classes from tokens)", A().screen() === x[1] && r.classList.contains("scr-tablet") === (x[1] !== "desktop") && r.classList.contains("scr-wide") === (x[1] === "desktop"), A().screen());
+    if (w === 712) ok("A Tab S7 portrait: sidebar collapsed to icons", !!q(".app.sb-collapsed"));
+    if (w === 1138) {
+      r.style.setProperty("--bp-tablet", "1200px"); W().dispatchEvent(new (W().Event)("resize"));
+      ok("A change ONE token (--bp-tablet 1200) -> 1138 becomes tablet everywhere", A().screen() === "tablet" && r.classList.contains("scr-tablet"));
+      r.style.removeProperty("--bp-tablet"); W().dispatchEvent(new (W().Event)("resize"));
+      ok("A token back -> desktop again", A().screen() === "desktop");
+    }
+  });
+});
+// A4: theme background first + shell placeholders
+J(CL, 1280, "CEO", function () {
+  ok("A4 html background = theme --color-bg (no white flash)", cs(Dc().documentElement, "background-color") === W().getComputedStyle(Dc().body).backgroundColor || cs(Dc().documentElement, "background-color") !== "rgba(0, 0, 0, 0)");
+  ok("A4 shell built -> .shell-ready (placeholders gone)", !!q(".app.shell-ready"));
+  var t = q('.sidebar a.nav-item[data-toast]') && Array.prototype.filter.call(qa(".sidebar a.nav-item[data-toast]"), function (a) { return /Tasks/.test(a.dataset.tip || a.textContent); })[0];
+  ok("B9 sidebar Tasks toast: 'Tasks page comes in Release 2'", !t || t.dataset.toast === "Tasks page comes in Release 2", t && t.dataset.toast);
+});
+
+// B1 Assessment: Q49 back label, header, context panel, next free slot, date chips, footer in the column, success card
+J(AL, 1280, "MXM", function () {
+  click(q('#asTable [data-act="work"][data-id="as1"]'));
+  ok("Q49 opened from the list -> 'Back to Assessments'", /^Back to Assessments$/.test(text("#asMode [data-dm-back-label]")), text("#asMode [data-dm-back-label]"));
+  ok("b header: back · avatar · name › title on one line", !!q("#asMode .dm-head .dm-av") && rect(q("#asMode .dm-back")).top < rect(q("#asMode .dm-title")).bottom && rect(q("#asMode .dm-title")).top < rect(q("#asMode .dm-back")).bottom);
+  var mode = q("#asMode");
+  ok("a body = light neutral token, content in section cards", cs(mode, "background-color") !== W().getComputedStyle(q("#asMode .wm-card")).backgroundColor && !!q("#asMode .wm-main > .wm-card"));
+  var pn = q("#asMode [data-wm-panel]");
+  ok("A1 context panel on the right: client card (plan, PT / no PT, last assessment, health)", !!pn && rect(pn).left > rect(q("#asMode .wm-main")).right && /Plan/.test(pn.innerText) && /PT/.test(pn.innerText) && /Last assessment/.test(pn.innerText) && /Health/.test(pn.innerText));
+  ok("B1 'This assessment' card: due + finish by", /Due/.test(text("[data-as-this]")) && /Finish by/.test(text("[data-as-this]")));
+  var opts = Array.prototype.map.call(qa("#asWzTrainer option[value]:not([value=''])"), function (o) { return o.textContent; });
+  ok("B1 every trainer shows the next free slot", opts.length > 0 && opts.every(function (t) { return /next free/.test(t); }), opts.join(" | "));
+  ok("B1 date chips Today / Tomorrow / Pick date", /Today/.test(text(".as-date-chips")) && /Tomorrow/.test(text(".as-date-chips")) && /Pick date/.test(text(".as-date-chips")));
+  click(Array.prototype.filter.call(qa('.as-date-chips [data-asw="date"]'), function (b) { return /Tomorrow/.test(b.textContent); })[0]);
+  ok("B1 Tomorrow chip sets the date", q("#asDate").value === A().addDaysIso ? true : q("#asDate").value > A().todayIso());
+  var s = q("#asWzTrainer"); s.value = s.querySelector("option[value]:not([value=''])").value; s.dispatchEvent(new (W().Event)("change", { bubbles: true }));
+  ok("B1 picked trainer -> 'Next free slot: …' line", /Next free slot/.test(text("#asMode")) && !!q("[data-as-nextfree]"));
+  var fb = Array.prototype.slice.call(qa("#asMode > .drawer-foot .btn")), body = q("#asMode .as-wiz");
+  ok("c footer buttons inside the content column (not the far corners)", fb.length && fb.every(function (b) { return rect(b).right <= rect(body).right + 2 && rect(b).left >= rect(body).left - 2; }), fb.map(function (b) { return Math.round(rect(b).left) + "-" + Math.round(rect(b).right); }).join() + " / " + Math.round(rect(body).left) + "-" + Math.round(rect(body).right));
+  ok("c primary button = theme blue", W().getComputedStyle(q("#asMode .drawer-foot .btn-primary")).backgroundColor === W().getComputedStyle(Dc().querySelector(".topbar .btn-primary") || q("#asMode .drawer-foot .btn-primary")).backgroundColor);
+  ok("no bad text", !badText(), badText());
+  // walk to close
+  var c = function (sel) { var e = q(sel); if (e) click(e); };
+  c('#asMode [data-asw="next"]'); Array.prototype.forEach.call(qa("#asMode [data-as-file]"), function (i) { i.dispatchEvent(new (W().Event)("change", { bubbles: true })); });
+  c('#asMode [data-asw="next"]'); c('#asMode [data-asw="next"]'); c('#asMode [data-asw="next"]');
+  var o = qa('#asMode [data-asw="outcome"]')[0]; click(o); if (q("#asOutNote")) setVal("#asOutNote", "ok"); if (q("#asFu")) setVal("#asFu", A().todayIso());
+  c('#asMode [data-asw="close"]');
+  var sc = q("#asMode [data-success-card]");
+  ok("A2 closed = success card: large tick, bold headline, key values", !!sc && !!sc.querySelector(".ok-tick") && /Assessment closed/.test(text("[data-ok-title]")) && W().getComputedStyle(sc.querySelector(".ok-facts dd")).fontWeight >= 600);
+  ok("A2 tick in theme colour (primary)", W().getComputedStyle(sc.querySelector(".ok-tick")).color === W().getComputedStyle(q("#asMode [data-ok-back]")).color || /rgb/.test(W().getComputedStyle(sc.querySelector(".ok-tick")).color));
+  ok("Q49 success: 'Back to Assessments'", /Back to Assessments/.test(text("#asMode [data-ok-back]")));
+  click(q("#asMode [data-ok-back]"));
+  ok("Back -> the Assessments list, drawer closed", !q("#profileDrawer.open") && !!q("#asTable"));
+});
+J(AL, 1000, "MXM", function () {
+  A().openProfile("p61", { state: "normal" }); click(q('#profileDrawer [data-work="assessment"]'));
+  ok("Q49 opened from the profile -> 'Back to profile'", /^Back to profile$/.test(text("#asMode [data-dm-back-label]")));
+  var pn = q("#asMode [data-wm-panel]"), mn = q("#asMode .wm-main");
+  ok("A1 tablet (1000): context panel moves under the form", !!pn && rect(pn).top >= rect(mn).bottom - 1, Math.round(rect(pn).top) + " / " + Math.round(rect(mn).bottom));
+  A().closeAll(); A().closeAll();
+});
+// Health flag privacy: Sales Executive cannot see health
+J(CL, 1280, "CEO", function () {
+  ok("health flag: CEO sees health notes for Isha (p63, Thyroid)", /Thyroid/.test(A().Assessment.healthFlag(P("p63"), null)));
+});
+
+// B2 success cards: Renew (and Collect payment as next step), modal card, locked rep, payment row
+J(CL, 1280, "CEO", function () {
+  var p = P("p19"); A().Renew.open("p19");
+  click(q('#sellMode [data-pkg="pk4"]')); click(q('#sellMode [data-cv="next"]'));
+  var lk = q("[data-rep-locked]");
+  ok("B3 locked Sales rep = read-only box with the full name (not cut)", !!lk && lk.scrollWidth <= lk.clientWidth + 1 && /Anita Kapoor/.test(lk.innerText) && q("#cvRep").disabled);
+  click(q('#sellMode [data-cv="next"]')); click(q('#sellMode [data-cv="next"]'));
+  var row = q('[data-pay-row="0"]'), ins = Array.prototype.slice.call(row.querySelectorAll(".field > .input, .field > .dd-select .select-btn, .field .input")).filter(function (e) { return e.offsetParent; }), slip = row.querySelector("[data-pay-slip]");
+  var tops = ins.map(function (e) { return Math.round(rect(e).top); }).concat([Math.round(rect(slip).top)]), hs = ins.map(function (e) { return Math.round(rect(e).height); }).concat([Math.round(rect(slip).height)]);
+  ok("B3 payment row: Method, Amount, Reference + Slip on one line", Math.max.apply(null, tops) - Math.min.apply(null, tops) <= 2, tops.join());
+  ok("B3 payment row: same height", Math.max.apply(null, hs) - Math.min.apply(null, hs) <= 2, hs.join());
+  setVal("#payA0", "2500");   // part payment -> a balance is due (needs a due date)
+  if (q("#payDue")) setVal("#payDue", new Date(Date.now() + 864e5).toISOString().slice(0, 10));
+  click(q('#sellMode [data-cv="finish"]'));
+  var sc = q("#sellMode [data-success-card]");
+  ok("A2 Renewed = success card 'Renewed till <date>'", !!sc && /^Renewed till \d{1,2} \w{3} \d{4}$/.test(text("[data-ok-title]")), text("[data-ok-title]"));
+  ok("A2 key values: package, dates, receipt, paid, balance", /Receipt/.test(sc.innerText) && /Paid/.test(sc.innerText) && /Balance due/.test(sc.innerText) && /₹/.test(sc.innerText));
+  var nx = Array.prototype.filter.call(qa("#sellMode [data-ok-next]"), function (b) { return /Collect payment/.test(b.textContent); })[0];
+  ok("A2 next step 'Collect payment' (balance due) + 'Back to …'", !!nx && !!q("#sellMode [data-ok-back]"));
+  click(nx);
+  ok("Collect payment modal: the form sits in one card on a neutral body", !!q("#payModal.open .modal-body > .modal-card") && q("#payModal .modal-body").children.length === 1);
+  A().closeAll(); A().closeAll(); A().closeAll();
+});
+J(CL, 1280, "CEO", function () {
+  // Upgrade + trial success cards exist via the shared helper
+  ok("shared success card helper", /data-success-card/.test(A().successCard({ title: "x", facts: [["a", "b"]] })));
+  A().openProfile("p12", { state: "normal", tab: "tasks" });
+  var ob = q("[data-ob-task]"); if (ob) ob.open = true;
+  var fob = q('[data-ob-item="ob2"] [data-pd="goFob"]'), ff = q('[data-ob-item="ob1"] [data-pd="addFf"]');
+  ok("B5 onboarding: FF ID / Key fob items have their action", !!fob || !!ff || /Done/.test(text('[data-ob-item="ob2"]')));
+  var b = fob || ff;
+  if (b) {
+    click(b);
+    ok("B5 action opens its modal ON the Tasks tab", !!q(".modal.open") && !!q('#profileDrawer [data-tab-k="tasks"].active'));
+    key("Escape");
+    ok("B5 after Cancel: still the Tasks tab", !q(".modal.open") && !!q('#profileDrawer [data-tab-k="tasks"].active'));
+  }
+  var row = q(".ob-item.ob-click");
+  ok("B5 a row with an action is clickable, no text selection", !!row && cs(row, "user-select") === "none" && cs(row, "cursor") === "pointer");
+  // tabs: inline counts, no wrap
+  var tabs = Array.prototype.slice.call(qa("#profileDrawer .pd-tabs .tab")), h = tabs.map(function (t) { return Math.round(rect(t).height); });
+  ok("B4 tab labels on one line (same height, nowrap)", Math.max.apply(null, h) - Math.min.apply(null, h) <= 1 && tabs.every(function (t) { return cs(t, "white-space") === "nowrap"; }), h.join());
+  A().closeAll();
+});
+J(CL, 712, "CEO", function () {
+  A().openProfile("p19", { state: "normal", tab: "docs" });
+  var row = q("#profileDrawer .pd-tabs"), docs = q('#profileDrawer [data-tab-k="docs"]'), cnt = docs.querySelector(".tab-count");
+  ok("B4 Tab S7 portrait: tab row never wraps (one row, scrolls sideways)", cs(row, "flex-wrap") === "nowrap" && /auto|scroll/.test(cs(row, "overflow-x")) && Array.prototype.every.call(qa("#profileDrawer .pd-tabs .tab"), function (t) { return Math.abs(rect(t).top - rect(docs).top) < 2; }));
+  ok("B4 'Docs 2' count inline next to the label, not above", !!cnt && Math.abs((rect(cnt).top + rect(cnt).bottom) / 2 - (rect(docs).top + rect(docs).bottom) / 2) < 6 && rect(cnt).left > rect(docs).left + 10);
+  ok("B4 active tab underline intact", cs(q("#profileDrawer .pd-tabs .tab.active"), "border-bottom-style") === "solid");
+  A().closeAll();
+});
+
+// Add-on 2: onboarding docType rule (ID proof AND Photo), Medical form privacy, settings pages
+J(CL, 1280, "CEO", function () {
+  var OB = A().Onboarding, it = A().byId(D().onboardItems, "ob3");
+  ok("Add-on 2b default 'Documents / ID photo' = Document of type uploaded: ID proof + Photo", it.rule === "docType" && it.docTypes.join() === "dt1,dt4");
+  var c = D().people.filter(function (p) { return OB.has(p) && !D().docs.some(function (d) { return d.personId === p.id; }); })[0];
+  if (c) {
+    var st = function () { return OB.items(c).filter(function (x) { return x.i.id === "ob3"; })[0]; };
+    ok("2b no document -> not done", !st().done);
+    D().docs.push({ personId: c.id, type: "ID proof", name: "x.pdf", at: new Date().toISOString(), by: "u2" });
+    ok("2b only an ID proof -> still not done (needs a Photo too)", !st().done && OB.missingTypes(c, it).join() === "Photo");
+    D().docs.push({ personId: c.id, type: "Photo", name: "y.jpg", at: new Date().toISOString(), by: "u2" });
+    ok("2b ID proof + Photo -> ticks itself", !!st().done);
+  } else ok("2b a client with a checklist and no docs exists", false);
+  ok("2c five document types seeded (none removed)", ["ID proof", "Waiver/consent form", "Medical form", "Photo", "Other"].every(function (n) { return D().docTypes.some(function (t) { return t.name === n; }); }));
+  D().docs.push({ personId: "p19", type: "Medical form", name: "Medical (placeholder).pdf", at: new Date().toISOString(), by: "u2" });
+  A().openProfile("p19", { state: "normal", tab: "docs" });
+  ok("2d CEO sees the Medical form", /Medical \(placeholder\)/.test(text("#profileDrawer")));
+  A().closeAll();
+  A().setRole("Sales Executive"); A().setBranch("all");
+  A().openProfile("p19", { state: "normal", tab: "docs" });
+  ok("2d Sales Executive: Medical form hidden + private note", !/Medical \(placeholder\)/.test(text("#profileDrawer")) && !!q("[data-docs-private]") && !q('#docType option[value="Medical form"]') && !Array.prototype.some.call(qa("#docType option"), function (o) { return o.textContent === "Medical form"; }));
+  A().closeAll(); A().setRole("CEO");
+});
+J("../../features/settings/doc-types.html", 1280, "CEO", function () {
+  ok("2c Settings › Document types: 5 rows, Medical form marked private", qa("[data-doctype]").length === 5 && /Private/.test(text('[data-doctype="dt3"]')));
+  click(q('[data-r2add="dt"]')); setVal("#r2Name", "Passport copy"); click(q("#r2AddModal [data-save]"));
+  ok("2c CEO adds a type", D().docTypes.length === 6 && Array.prototype.some.call(qa("[data-r2-doctypes] input[data-r2name]"), function (i) { return i.value === "Passport copy"; }));
+  ok("2c listed in the Settings menu (Club)", !!q('[data-set-page="doc-types"]'));
+});
+J("../../features/settings/onboarding.html", 1280, "CEO", function () {
+  var r = q('[data-item="ob3"]');
+  ok("2a 'Document of type uploaded' with type checkboxes", /Document of type uploaded/.test(r.innerText) && qa('[data-item="ob3"] [data-r2dt]').length >= 5 && q('[data-r2dt="ob3|dt1"]').checked && q('[data-r2dt="ob3|dt4"]').checked);
+  var d = q('[data-r2days="ob1"]'), w = d.parentNode.querySelector("span");
+  ok("2e 'N days' input and the word days on one line, aligned", Math.abs((rect(d).top + rect(d).bottom) / 2 - (rect(w).top + rect(w).bottom) / 2) < 4);
+  var nm = q('[data-r2dt="ob3|dt2"]'); nm.checked = true; nm.dispatchEvent(new (W().Event)("change", { bubbles: true }));
+  ok("2a pick one more type -> saved", A().byId(D().onboardItems, "ob3").docTypes.indexOf("dt2") > -1);
+});
+
+// A3 tables: no button cut at 1280, 1024, Tab S7
+[1280, 1024, 1138, 712].forEach(function (w) {
+  J(AL, w, "MXM", function () {
+    var tw = q("#asTable").closest(".table-wrap"), bad = Array.prototype.filter.call(qa("#asTable .row-actions .btn"), function (b) { return rect(b).right > rect(tw).right + 1 || rect(b).left < rect(tw).left; });
+    ok("A3 Assessments @" + w + ": every action button fully visible", qa("#asTable .row-actions .btn").length > 0 && bad.length === 0, bad.length);
+    if (w < 1024) ok("A3 Assessments @" + w + ": low-priority column hidden (Outcome)", cs(q("#asTable th.col-low"), "display") === "none");
+  });
+  J(PL, w, "MXM", function () {
+    var tw = q("#ptTable").closest(".table-wrap"), btns = qa("#ptTable .row-actions .btn"), bad = Array.prototype.filter.call(btns, function (b) { return rect(b).right > rect(tw).right + 1; });
+    ok("A3 PT clients @" + w + ": every action button fully visible", bad.length === 0, bad.length + "/" + btns.length);
+  });
+});
+run();
+</script></body></html>

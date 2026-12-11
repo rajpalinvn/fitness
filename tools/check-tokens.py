@@ -1,5 +1,5 @@
 """Design rule A2 (#170): FAIL when a page or component hard-codes a colour, a font size,
-a font or a screen breakpoint (768 / 1024) outside the theme file shared/tokens.css.
+a font or any numeric screen breakpoint (@media width, matchMedia, innerWidth compare) outside the theme file shared/tokens.css.
 
 Checked: every .css, .html and .js file under shared/, features/ and the root index.html
 (tools/ test pages are not product code). Comments are stripped first, so decision
@@ -17,7 +17,7 @@ RULES = [
     ("named colour", re.compile(r"\b" + COLOR_PROPS + r"\s*:\s*[^;\"'{}]*\b" + NAMED + r"\b", re.I)),
     ("fixed font-size", re.compile(r"font-size\s*:\s*[\d.]+\s*(?:px|rem|em|pt)\b", re.I)),
     ("fixed font", re.compile(r"font-family\s*:\s*(?!var\(|inherit)[\"'\w]", re.I)),
-    ("breakpoint outside the theme", re.compile(r"@media[^{]*\b(?:768|1024)px|matchMedia\([^)]*\d|mappWide\(\d|innerWidth\s*[<>]=?\s*(?:768|1024)\b")),
+    ("breakpoint outside the theme", re.compile(r"@media[^{]*(?:min|max)-(?:width|height)\s*:\s*[\d.]|matchMedia\([^)]*\d|mappWide\(\d|innerWidth\s*[<>]=?\s*\d{3,4}\b")),   # #171: no number in any @media
 ]
 JS_HEX = re.compile(r"[\"':\s]#[0-9a-fA-F]{3}(?:[0-9a-fA-F]{3})?(?:[0-9a-fA-F]{2})?[\"';]")
 

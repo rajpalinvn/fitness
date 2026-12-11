@@ -83,9 +83,9 @@ open(TR, 1280, function () {
     clientAt(0, function () {
       // switching width live re-renders the layout
       open(TR, 1280, function () {
-        fr.style.width = "700px"; void Dc().documentElement.clientWidth; W().dispatchEvent(new (W().Event)("resize"));
+        fr.style.width = "690px"; void Dc().documentElement.clientWidth; W().dispatchEvent(new (W().Event)("resize"));
         setTimeout(function () {
-          step("live resize", function () { ok("trainer resize 1280 -> 700: Today goes back to cards", !q("[data-grid]") && noHScroll()); });
+          step("live resize", function () { ok("trainer resize 1280 -> 690 (phone < --bp-phone 700): Today goes back to cards", !q("[data-grid]") && noHScroll()); });
           document.getElementById("out").textContent = out.join("\n");
         }, 1200);
       });

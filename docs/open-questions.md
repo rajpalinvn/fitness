@@ -11,7 +11,6 @@ Every question we have not decided yet. When one is decided, move it to
 | Q38 | **Which General settings are "rare" (Advanced)** | Spec: rare settings go under Advanced (closed). | CEO | Advanced: paid trial adjust buffer, warn before release, Premium PT incentive, PT slot length, No sale after trial, PT trials per person; on Assessment: daily cap. |
 | Q39 | **"Led to a PT sale" in the effort report** | How long after the assessment does a PT purchase still count? | CEO + PT head | Outcome Agreed to PT / PT renewal / PT trial, and the client's PT started no earlier than 30 days before the close. |
 | Q40 | **Today for the trainer** | Spec: a late Intro session shows in the trainer's Today. Trainers work in the trainer app. | Product owner | Trainer app › Assessments tab lists intro sessions (late = red) and assigned assessments. |
-| Q49 | **Button after closing an assessment opened from a list** | Back rule (#170): a work mode opened from a page closes back to that page. The closed summary's first button then says "Done" (from the profile it says "Back to profile"). Is "Done" the right word, or "Back to Assessments"? | Product owner | "Done". |
 
 ## Parked (later phase)
 

@@ -275,3 +275,22 @@ Status: Ready for review.
 | Drawer width (You › Display) | slider 50–95 % step 1 + quick 60 / 70 / 80 / 92 | — | — | 70 % | Per user; tablet always 92 % |
 
 Status: Ready for review.
+
+## Part 26b (#171): work modes, success cards, tabs, onboarding actions
+- **Work modes** (Convert, Renew, Buy PT, Upgrade, Book trial, Book PT trial, Assessment):
+  - The body is light neutral and the content sits in section cards.
+  - The header reads "← Back to <page or profile>" · avatar · name › title.
+  - The footer buttons sit inside the content column and stay at the bottom.
+  - Every finished action ends on the shared **success card**: a large tick, a bold result ("Renewed till …"), bold values (package, dates, receipt, paid, balance), and the back button plus Collect payment when something is still due.
+- **Assessment**: a client card on the right (plan, PT / no PT, last assessment + outcome, health flag) and "This assessment" (due, finish by, trainer). Step 1 shows each trainer's next free slot and the date chips Today / Tomorrow / Pick date.
+- **Locked Sales rep**: a read-only box with the full name. **Payment row**: Method · Amount · Reference · Slip on one line.
+- **Tabs**: counts inline ("Docs 1"); no wrap; the row scrolls sideways on tablet.
+- **Onboarding in the Tasks tab**: FF ID → Add FF ID, Key fob → Assign key fob, Documents → Upload ID proof + Photo, Intro session → Assign / Mark done. Each opens a modal over the Tasks tab and you stay on Tasks. The whole row is clickable.
+- **Docs tab**: Medical form files are hidden from roles without Health forms (view), with a one-line private note.
+
+| Field | Type | Required | Unique | Default | Notes |
+|---|---|---|---|---|---|
+| Upload document · type | select (active types; Medical form only with health access) | Yes | — | first missing type | From the onboarding item: only the types it still needs |
+
+Status: Ready for review.
+

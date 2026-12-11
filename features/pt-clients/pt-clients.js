@@ -57,7 +57,7 @@
       "<td>" + (t ? '<div class="wbar"><span class="wbar-fill" style="width:' + Math.round(used(p) / t.sessions * 100) + '%"></span></div><span class="cell-sub">' + used(p) + " used · " + App.ptUnlockedOf(p) + " unlocked · " + left(p) + " left</span>" : '<span class="muted">—</span>') + "</td>" +
       "<td>" + (t ? esc(App.fmtDate(t.end)) + '<div class="cell-sub">' + (App.daysFromToday(t.end) >= 0 ? App.daysFromToday(t.end) + " days left" : "Ended") + "</div>" : '<span class="muted">—</span>') + "</td>" +
       "<td>" + (n ? esc(App.fmtIsoDate(n.date)) + " " + esc(PT.timeText(n.time)) + '<div class="cell-sub">' + esc(n.status) + "</div>" : '<span class="muted">Not set yet</span>') + "</td>" +
-      "<td>" + (a ? App.Assess.badge(a.status, a) + '<div class="cell-sub">' + esc(a.label) + "</div>" : '<span class="muted">No PT trial yet</span>') + "</td>" +
+      '<td class="col-low">' + (a ? App.Assess.badge(a.status, a) + '<div class="cell-sub">' + esc(a.label) + "</div>" : '<span class="muted">No PT trial yet</span>') + "</td>" +
       '<td><div class="row-actions">' + acts.slice(0, 3).join("") + "</div></td></tr>";
   }
   function render() {

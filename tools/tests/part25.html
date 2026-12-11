@@ -100,7 +100,7 @@ J(CL, 1280, "MXM", function () {
   var o = Array.prototype.filter.call(qa('#asMode [data-asw="outcome"]'), function (b) { return /Not interested/.test(b.innerText); })[0] || qa('#asMode [data-asw="outcome"]')[0];
   click(o); var n = q("#asOutNote"); if (n) setVal("#asOutNote", "Busy for now"); var fu = q("#asFu"); if (fu) setVal("#asFu", A().todayIso());
   click(q('#asMode [data-asw="close"]'));
-  ok("2 Closed summary with the next due date", !!q("#asMode [data-as-done]") && /Next assessment due: \d/.test(text("[data-as-nextdue]")) && /DONE/.test(text('[data-as-stage-box="3"]')));
+  ok("2 Closed summary with the next due date", !!q("#asMode [data-as-done]") && /Next assessment due \d/.test(text("[data-as-nextdue]")) && !!q("#asMode [data-success-card]"));
   ok("2 no bad text", !badText(), badText());
   click(q('#asMode [data-asw="done"]')); ok("2 Back to profile", !q("#asMode"));
   A().closeAll();

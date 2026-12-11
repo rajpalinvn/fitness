@@ -45,6 +45,27 @@
     // #170 Q47: "Sent for review" is a label, not a status: In progress with steps 2-4 done (trainer sent it), waiting for MXM / CM.
     inReview: function (r) { return r.status === "InProgress" && r.step >= 4; },
     reviewChip: function (r) { return AS.inReview(r) ? '<span class="badge badge-review" data-as-review>Sent for review</span>' : ""; },
+    // #171: a trainer's next free slot from now: their weekly availability, not on leave, not taken by a PT session, a PT
+    // trial day or an assessment (an assessment holds its time, or the day's first slot when it has no time). Looks 14 days ahead.
+    nextFree: function (uid) {
+      var PT = App.PT, d = today(), DN = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+      for (var i = 0; i < 14; i++, d = addDays(d, 1)) {
+        var day = d, wk = PT.avail(uid).week[DN[new Date(day + "T00:00").getDay()]] || [];
+        var held = D.assessments.filter(function (x) { return x.trainerUserId === uid && x.status !== "Closed" && x.date === day; }).map(function (x) { return x.time || wk[0]; });
+        var free = PT.freeSlots(uid, day).filter(function (t) { return held.indexOf(t) < 0; });
+        if (free.length) return { date: day, time: free[0] };
+      }
+      return null;
+    },
+    nextFreeText: function (uid) { var n = AS.nextFree(uid); return n ? (n.date === today() ? "today" : n.date === addDays(today(), 1) ? "tomorrow" : App.fmtIsoDate(n.date)) + " " + App.PT.timeText(n.time) : "no free slot in 14 days"; },
+    // #171 context panel: health flag (only for people who may see health forms)
+    healthFlag: function (p, r) {
+      if (r && !AS.canSeeForms(r)) return '<span class="muted">Private (health forms)</span>';
+      var ff = (D.fitnessForms || []).filter(function (f) { return f.personId === p.id; }).slice(-1)[0], h = ff ? ff.health.filter(function (x) { return x !== "None"; }).concat(ff.healthOther ? [ff.healthOther] : []) : [];
+      var doc = AS.list(p).filter(function (x) { return x.doctor === "Yes"; }).slice(-1)[0];
+      if (doc) h.push("doctor clearance" + (doc.doctorNote ? ": " + doc.doctorNote : ""));
+      return h.length ? '<span class="badge badge-warning" data-health-flag>Health notes</span> <span class="cell-sub">' + esc(h.join(", ")) + "</span>" : '<span class="muted" data-health-flag>None noted</span>';
+    },
     stepOf: function (r) { return r.status === "Due" ? 1 : Math.max(1, Math.min(5, r.step + 1)); },
     badge: function (r) {
       if (AS.overdue(r)) return '<span class="badge badge-danger" data-as-stage="overdue">Overdue</span>';
@@ -155,11 +176,16 @@
       function fld(label, req, inner, e, hint) { return '<div class="field"><label>' + label + (req ? ' <span class="req">*</span>' : "") + "</label>" + inner + (e ? '<span class="error">' + esc(e) + "</span>" : "") + (hint ? '<span class="hint">' + hint + "</span>" : "") + "</div>"; }
       function body() {
         if (closed) return stepper() + msg() + summary();
-        var h = stepper() + msg() + '<p class="muted" data-as-detail>' + esc(AS.detail(r, closed ? null : step)) + "</p>";
+        var h = msg() + '<p class="muted" data-as-detail>' + esc(AS.detail(r, closed ? null : step)) + "</p>";
         if (step === 1) {
           if (!mgr) return h + '<p class="hint">MXM / CM picks the trainer and the date.</p>';
-          h += fld("Trainer", true, '<select class="input in-md" id="asWzTrainer"><option value="">Choose a trainer</option>' + trainersAt(p.branchId).map(function (u) { return '<option value="' + u.id + '"' + (u.id === C.trainer ? " selected" : "") + ">" + esc(u.name) + "</option>"; }).join("") + "</select>", err.trainer, "The trainer gets notified") +
-            fld("Assessment date", true, '<input class="input in-md" type="date" id="asDate" value="' + esc(C.date) + '">', err.date, "Trainer must complete it within " + (setNum("assessWindowDays") || 7) + " days");
+          // #171: each trainer shows the next free slot; the date has quick chips Today / Tomorrow / Pick date
+          var nf = C.trainer && AS.nextFree(C.trainer), td = today(), tm = addDays(td, 1);
+          h += fld("Trainer", true, '<select class="input in-md" id="asWzTrainer"><option value="">Choose a trainer</option>' + trainersAt(p.branchId).map(function (u) { return '<option value="' + u.id + '"' + (u.id === C.trainer ? " selected" : "") + ">" + esc(u.name) + " · next free " + esc(AS.nextFreeText(u.id)) + "</option>"; }).join("") + "</select>", err.trainer,
+              C.trainer ? 'Next free slot: <strong data-as-nextfree>' + esc(AS.nextFreeText(C.trainer)) + "</strong>" + (nf && nf.date !== C.date ? ' · <button type="button" class="link-btn" data-asw="date" data-v="' + nf.date + '">Use this day</button>' : "") + " · the trainer gets notified" : "The trainer gets notified") +
+            fld("Assessment date", true, '<div class="chips as-date-chips" role="radiogroup" aria-label="Quick date">' + [[td, "Today"], [tm, "Tomorrow"]].map(function (x) { var on = C.date === x[0]; return '<button type="button" class="chip' + (on ? " selected" : "") + '" role="radio" aria-checked="' + on + '" data-asw="date" data-v="' + x[0] + '">' + x[1] + "</button>"; }).join("") +
+              '<button type="button" class="chip' + (C.date !== td && C.date !== tm ? " selected" : "") + '" data-asw="pickdate">Pick date</button></div>' +
+              '<input class="input in-md" type="date" id="asDate" value="' + esc(C.date) + '">', err.date, "Trainer must complete it within " + (setNum("assessWindowDays") || 7) + " days");
           if (r.status === "InProgress") h += '<button class="btn btn-sm" data-asw="resched">' + icon("calendar", "ico-sm") + "Reschedule</button>" + (r.resched.length ? ' <span class="muted">Rescheduled ' + r.resched.length + "×</span>" : "");
           return h;
         }
@@ -203,7 +229,18 @@
           '<span class="stack">' + (later ? '<button class="btn" data-asw="save">Save and continue later</button>' : "") +
           (last ? '<button class="btn btn-primary" data-asw="close">Close assessment</button>' : step < 5 ? '<button class="btn btn-primary" data-asw="' + (step === 4 && !mgr ? "review" : "next") + '">' + label + "</button>" : "") + "</span>";
       }
-      // Closed summary: outcome, trainer, forms, numbers, who closed, next due date.
+      // #171 rule A2: closed = the shared success card with the key result + Create quote / Book PT trial when the outcome needs it.
+      function done() {
+        var o = AS.outcome(r.outcome), fl = forms(), up = fl.filter(function (f) { return r.forms[f.id]; }).length, nd = AS.nextDue(p);
+        var nx = o && (o.next === "quote" ? { label: "Create quote", act: function () { box.exit(); App.dataChanged(); if (App.QuoteUI) App.QuoteUI.create(p.id); } }
+          : o.next === "trial" ? { label: "Book PT trial", act: function () { box.exit(); App.dataChanged(); if (App.PTUI) App.PTUI.bookTrial(p.id); } } : null);
+        box.success({ attr: 'data-as-done data-as-wizard="' + r.id + '"', backAttr: 'data-asw="done"', title: "Assessment closed · " + (o ? o.name : "—"),
+          facts: [["Trainer", r.trainerUserId ? App.userName(r.trainerUserId) : "—"], ["Forms", up + " of " + fl.length], ["Closed by", App.userTag(r.closedBy)], ["Next assessment", nd ? App.fmtIsoDate(nd) : "—"]],
+          lines: o ? ["Next: " + AS.NEXT[o.next] + (r.outcomeNote ? " · " + r.outcomeNote : "")] : [],
+          html: '<p class="ok-line" data-as-nextdue>Next assessment due <strong>' + esc(nd ? App.fmtIsoDate(nd) : "—") + "</strong> (close + " + (setNum("assessEveryDays") || 45) + " days)</p>",
+          next: nx ? [nx] : [] });
+      }
+      // Closed summary (trainer-app modal): outcome, trainer, forms, numbers, who closed, next due date.
       function summary() {
         var o = AS.outcome(r.outcome), fl = forms(), up = fl.filter(function (f) { return r.forms[f.id]; }).length, nn = Object.keys(r.numbers || {}).filter(function (k) { return r.numbers[k] != null; }).length, nd = AS.nextDue(p);
         return '<div class="as-done" data-as-done><strong>Assessment closed · ' + esc(o ? o.name : "—") + "</strong>" +
@@ -211,7 +248,18 @@
           (o ? "<span>Next: " + esc(AS.NEXT[o.next]) + (r.outcomeNote ? " · " + esc(r.outcomeNote) : "") + "</span>" : "") +
           '<strong data-as-nextdue>Next assessment due: ' + esc(nd ? App.fmtIsoDate(nd) : "—") + " (close + " + (setNum("assessEveryDays") || 45) + " days)</strong></div>";
       }
-      function draw() { box.title.textContent = "Assessment" + (opts.modal ? " · " + p.name : "") + " · " + statusText(); box.body.innerHTML = '<div class="as-wiz" data-as-wizard="' + r.id + '" data-step="' + (closed ? "done" : step) + '">' + body() + "</div>"; foot(); var s = box.body.querySelector("#asWzTrainer"); if (s) App.enhanceSelect(s); var dt = box.body.querySelector("#asDate"); if (dt && App.enhanceDate) App.enhanceDate(dt); }
+      // #171 A1: context panel = client card + this assessment (previous one, health flag)
+      function panel() {
+        var last = AS.lastClosed(p), lo = last && AS.outcome(last.outcome), we = setNum("assessWindowDays") || 7;
+        return App.clientCard(p, [["Last assessment", last ? App.fmtIsoDate(isoOf(last.closedAt)) + " · " + (lo ? lo.name : "—") : "None yet"], ["Health", AS.healthFlag(p, r), true]]) +
+          '<section class="wm-card" data-as-this><h4 class="wm-panel-title">This assessment</h4><dl class="wm-kv"><dt>Due</dt><dd>' + esc(App.fmtIsoDate(r.dueDate)) + "</dd><dt>Finish by</dt><dd>" + esc(App.fmtIsoDate(r.status === "Due" ? addDays(C.date || today(), we) : AS.windowEnd(r))) + "</dd>" +
+          "<dt>Trainer</dt><dd>" + (r.trainerUserId ? esc(App.userName(r.trainerUserId)) : '<span class="muted">Not set yet</span>') + "</dd>" + (r.resched.length ? "<dt>Rescheduled</dt><dd>" + r.resched.length + "×</dd>" : "") + (r.note ? "<dt>Note</dt><dd>" + esc(r.note) + "</dd>" : "") + "</dl></section>";
+      }
+      function draw() {
+        box.title.textContent = "Assessment" + (opts.modal ? " · " + p.name : "") + " · " + statusText();
+        if (closed && box.success) { done(); return; }
+        var inner = closed ? body() : opts.modal ? stepper() + body() : stepper() + App.workLayout(body(), panel());
+        box.body.innerHTML = '<div class="as-wiz" data-as-wizard="' + r.id + '" data-step="' + (closed ? "done" : step) + '">' + inner + "</div>"; foot(); var s = box.body.querySelector("#asWzTrainer"); if (s) App.enhanceSelect(s); var dt = box.body.querySelector("#asDate"); if (dt && App.enhanceDate) App.enhanceDate(dt); }
       function read() {
         var g = function (q) { var e = box.body.querySelector(q); return e ? e.value : null; };
         if (step === 1 && mgr) { C.trainer = g("#asWzTrainer") || ""; C.date = g("#asDate") || ""; }
@@ -237,6 +285,8 @@
       box.foot.onclick = box.body.onclick = function (e) {
         var t = e.target.closest("[data-asw]"); if (!t) return; var a = t.dataset.asw; read();
         if (a === "doctor") { C.doctor = t.dataset.v; draw(); }
+        else if (a === "date") { C.date = t.dataset.v; err.date = null; draw(); }
+        else if (a === "pickdate") { var di = box.body.querySelector("#asDate"), df = di && di.closest(".date-field"), fb = (df && df.querySelector("button, input:not([type=hidden])")) || di; if (fb) fb.focus(); if (di && di.showPicker) { try { di.showPicker(); } catch (x) {} } }
         else if (a === "unfile") { delete C.forms[t.dataset.f]; draw(); }
         else if (a === "outcome") { C.outcome = t.dataset.v; err = {}; draw(); }
         else if (a === "resched") { commit(); AS.reschedule(r.id); }
@@ -263,6 +313,7 @@
       };
       box.body.onchange = function (e) {
         var f = e.target.dataset && e.target.dataset.asFile; if (f) { read(); C.forms[f] = e.target.files && e.target.files[0] ? e.target.files[0].name : "Form (placeholder).pdf"; draw(); }
+        else if (e.target.id === "asWzTrainer" || e.target.id === "asDate") { read(); draw(); }   // #171: next free slot + date chips follow the pick
       };
       box.body.oninput = function (e) { if (e.target.dataset && e.target.dataset.asNum) { read(); var b = box.body.querySelector("[data-as-bmi]"); if (b) b.textContent = AS.bmi(C.numbers) || "—"; } };
       draw();
@@ -297,12 +348,18 @@
         if (i.rule === "ffId" && p.ffId) done = { at: p.joinedAt, how: "ticked itself" };
         if (i.rule === "keyFob" && p.keyFob) done = { at: p.joinedAt, how: "ticked itself" };
         if (i.rule === "document" && docs.length) done = { at: docs[0].at, how: "ticked itself" };
+        if (i.rule === "docType") {   // #171: every chosen document type uploaded (default: ID proof AND Photo)
+          var want = OB.typeNames(i), got = want.map(function (n) { return docs.filter(function (d) { return d.type === n; })[0]; });
+          if (want.length && got.every(Boolean)) done = { at: got.map(function (d) { return d.at; }).sort().slice(-1)[0], how: "ticked itself" };
+        }
         if (i.rule === "appLogin" && p.appLoginAt) done = { at: p.appLoginAt, how: "ticked itself" };
         if (i.rule === "manual" && p.intro && p.intro.doneAt) done = { at: p.intro.doneAt, by: p.intro.doneBy, how: p.intro.comment };
         var due = addDays(join, i.days);
         return { i: i, done: done, due: due, late: !done && due < today(), who: i.rule === "manual" ? (p.intro && p.intro.assignedUserId) || null : p.ownerUserId };
       });
     },
+    typeNames: function (i) { return (i.docTypes || []).map(function (id) { var t = App.byId(D.docTypes, id); return t ? t.name : null; }).filter(Boolean); },
+    missingTypes: function (p, i) { var docs = D.docs.filter(function (d) { return d.personId === p.id; }); return OB.typeNames(i).filter(function (n) { return !docs.some(function (d) { return d.type === n; }); }); },
     count: function (p) { var l = OB.items(p); return { done: l.filter(function (x) { return x.done; }).length, of: l.length }; },
     pending: function (p) { var c = OB.count(p); return c.of > 0 && c.done < c.of; },
     // Today: a late item shows for its role (SE items to the owner SE; Intro session to the trainer).
@@ -324,7 +381,12 @@
         var who = x.done ? (x.done.by ? App.firstName(user(x.done.by)) + " · " : "") + esc(x.done.how) + " · " + esc(App.fmtDate(x.done.at)) : "Due " + esc(App.fmtIsoDate(x.due)) + " · " + (x.who ? esc(App.firstName(user(x.who))) : x.i.rule === "manual" ? "no trainer yet" : "owner");
         var act = "";
         if (!x.done && x.i.rule === "manual") act = (OB.canAssign(p) ? '<button class="btn btn-sm" data-r2="obAssign">' + (x.who ? "Change trainer" : "Assign") + "</button>" : "") + (x.who && OB.canDone(p) ? '<button class="btn btn-sm btn-primary" data-r2="obDone">Mark done</button>' : "");
-        return '<li class="ob-item" data-ob-item="' + x.i.id + '"><div><strong>' + esc(x.i.name) + '</strong><div class="cell-sub">' + who + "</div></div>" + st + (act ? '<span class="stack">' + act + "</span>" : "") + "</li>";
+        // #171 B5: the self-ticking items get their action too; each opens its modal over the Tasks tab (the tab never changes)
+        var pa = App.access && App.access.pendingActions;
+        if (!x.done && x.i.rule === "ffId" && pa && pa(p, "addFf")) act = '<button class="btn btn-sm btn-primary" data-pd="addFf">Add FF ID</button>';
+        if (!x.done && x.i.rule === "keyFob" && pa && pa(p, "goFob")) act = '<button class="btn btn-sm btn-primary" data-pd="goFob">Assign key fob</button>';
+        if (!x.done && (x.i.rule === "docType" || x.i.rule === "document")) act = '<button class="btn btn-sm btn-primary" data-pd="obDoc" data-ob-i="' + x.i.id + '">Upload ' + esc(x.i.rule === "docType" ? OB.missingTypes(p, x.i).join(" + ") || "document" : "document") + "</button>";
+        return '<li class="ob-item' + (act ? " ob-click" : "") + '" data-ob-item="' + x.i.id + '"><div><strong>' + esc(x.i.name) + '</strong><div class="cell-sub">' + who + "</div></div>" + st + (act ? '<span class="stack">' + act + "</span>" : "") + "</li>";
       }).join("") + "</ul>";
     },
     card: function (p) {
@@ -381,3 +443,8 @@
   });
   AS.run();
 })();
+// #171 B5: an onboarding row with an action is clickable as a whole (no text selection); the click runs its main action.
+document.addEventListener("click", function (e) {
+  var li = e.target.closest && e.target.closest(".ob-item.ob-click"); if (!li || e.target.closest("button, a, input, select, label")) return;
+  var b = li.querySelector(".btn-primary") || li.querySelector(".btn"); if (b) b.click();
+});

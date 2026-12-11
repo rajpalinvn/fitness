@@ -72,7 +72,7 @@
   --drawer-width: 880px;
   --modal-width: 520px;
   --modal-width-lg: 820px;
-  --bill-width: 380px;
+  --bill-width: 320px;            /* #171: narrower so the form column fits a payment row on one line */
   --sell-main-max: 760px;
   --field-max: 480px;
   --mode-content-max: 1040px;
@@ -81,8 +81,14 @@
 
   /* #170 design rules (CLAUDE.md "Design rules"): screen sizes, forms, grid.
      Breakpoints live ONLY here; shell.js reads them and sets .scr-tablet / .scr-phone on <html>. */
-  --bp-tablet: 1024px;            /* <= this = tablet (sidebar collapses to icons) */
-  --bp-phone: 768px;              /* < this = phone (review size only for staff pages) */
+  /* #171: phone < 700 · tablet 700-1023 · desktop 1024+. Change a value here and the whole mockup follows.
+     shell.js sets :root.lt-<name> when the window is narrower than --bp-<name> (+ .scr-tablet / .scr-phone / .scr-wide). */
+  --bp-tablet: 1024px;            /* < this = tablet (sidebar collapses to icons) */
+  --bp-phone: 700px;              /* < this = phone (review size only for staff pages); Galaxy Tab S7 portrait 712 = tablet */
+  --bp-desktop: 1280px;           /* < this = small desktop (4 cards instead of 5) */
+  --bp-compact: 1101px;           /* < this (i.e. 1100 and narrower) = compact tables / settings sub-nav on top */
+  --bp-small: 600px;              /* < this = small phone (trainer / client app modals) */
+  --bp-tiny: 420px;               /* < this = very small phone (app header back label hidden) */
   --form-max: 760px;              /* form / step content max width */
   --input-sm: 140px;              /* numbers, PIN, units */
   --input-md: 320px;              /* name, phone, select */
@@ -90,7 +96,12 @@
   --grid-gap: var(--space-4);
   --grid-cols: 4;                 /* card groups: 4 / 3 / 2 / 1 columns by screen width (.grid-auto) */
   --grid-card-min: 240px;
-  --profile-left: clamp(320px, 30%, 400px);   /* profile left column: 30% of the drawer, 320-400 px */
+  --profile-left: clamp(320px, 30%, 400px);
+  /* #171 work-mode drawers + modals: light neutral body, content in section cards, one content column */
+  --color-drawer-bg: #f3f5f8;     /* work-mode / modal body background */
+  --panel-w: var(--bill-width);   /* context panel / bill column */
+  --work-max: calc(var(--form-max) + var(--panel-w) + var(--space-6));   /* main + panel + gap: the content column */
+  --ok-tick: 64px;                /* success card tick */   /* profile left column: 30% of the drawer, 320-400 px */
   --badge-font: 10px;             /* tiny count badges on icons */
   --font-size-display: 40px;      /* big PIN digits in the trainer app */
 
@@ -119,6 +130,9 @@
   --z-palette: 85;
   --z-toast: 90;
 }
+
+/* #171 rule A4: the page background is painted from the theme first, so a page change never flashes white. */
+html { background: var(--color-bg); }
 
 /* ---------- Display preferences (decision #35) ----------
    Set by shell.js as data attributes on <html>; presets only. */

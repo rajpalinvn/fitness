@@ -106,6 +106,8 @@
   // Sales rep default (#107, replaces #103 "lead owner"): the person creating the sale, everywhere (incl. Premium PT).
   // A creator without sales.rep -> the first user with it. Every change from the default = SalesRepChanged event.
   // Incentives (#131): SE and MXM are always their own sales rep (locked); renewal too (seller). The PT line's rep = the allotted trainer.
+  // #171 B3: a locked sales rep shows as a read-only box with the full name (wraps, never cut); the select stays hidden for the form.
+  function repBox() { var u = App.byId(D.users, C.repId); return '<div class="input input-locked" data-rep-locked>' + icon("lock", "ico-sm") + "<span>" + esc(u ? u.name + " · " + App.branchName(u.branchIds[0]) + (u.id === App.me().id ? " (me)" : "") : "Not set yet") + "</span></div>"; }
   function repLocked() { var r = App.Perm.roleByName(App.state.role); return !!C && (C.renew || C.buyPt || (!!r && (r.short === "SE" || r.short === "MXM"))); }
   function ptTrainer() { var q0 = quote(); return q0 ? q0.trainerUserId : C.trainerId || ""; }
   function memIncentive() { return App.setting("premiumMemIncentive") === "Seller" ? "Seller" : "No incentive"; }
@@ -160,8 +162,10 @@
     var p = person();
     m.title.textContent = C.buyPt ? (C.done ? "PT bought" : "Buy PT") : C.renew ? (C.done ? "Renewed" : App.Renew.label(p)) : C.done ? "Converted" : "Convert to client";
     if (C.done) {
-      m.body.innerHTML = C.doneHtml; m.foot.innerHTML = '<button class="btn btn-primary" data-cv="done">Done · back to profile</button>';
-      m.foot.querySelector("[data-cv=done]").onclick = function () { m.exit(); };
+      // #171: shared success card (large tick, key result, bold values) + "Back to …" and Collect payment when a balance is due
+      var dc = C.doneCard, cid = C.clientId || C.pid;
+      m.foot.classList.remove("cv-foot");
+      m.success(Object.assign({}, dc, { backAttr: 'data-cv="done"', next: dc.balance && App.scopeAllows("clients.collectPayment", App.byId(D.people, cid)) ? [{ label: "Collect payment", act: function () { App.collectPayment(cid, dc.what || ""); } }] : [] }));
       return;
     }
     // Stepper across the full width (one line on desktop), then steps left + sticky bill right (bill below on tablet).
@@ -420,9 +424,9 @@
       (C.errors.trainerId ? err("trainerId") : '<span class="hint">The allotted trainer gets the PT line incentive (locked to the trainer).</span>') + "</div>";
   }
   function repField(p, k) {
-    return '<div class="field"><label for="cvRep">Sales rep <span class="req">*</span></label><select class="input" id="cvRep" data-k="repId"' + (repLocked() ? ' disabled' : '') + '>' + reps(p).map(function (u) {
+    return '<div class="field"><label for="cvRep">Sales rep <span class="req">*</span></label>' + (repLocked() ? repBox() + '<div hidden>' : '') + '<select class="input" id="cvRep" data-k="repId"' + (repLocked() ? ' disabled' : '') + '>' + reps(p).map(function (u) {
           return '<option value="' + u.id + '"' + (u.id === C.repId ? " selected" : "") + ">" + esc(u.name) + " · " + esc(App.branchName(u.branchIds[0])) + (u.id === App.me().id ? " (me)" : "") + "</option>"; }).join("") +
-          '</select><span class="hint">You, the person creating the sale. The trainer is separate: the quote\'s trainer goes on the PT line.</span></div>';
+          '</select>' + (repLocked() ? "</div>" : "") + '<span class="hint">You, the person creating the sale. The trainer is separate: the quote\'s trainer goes on the PT line.</span></div>';
   }
   function s2(p) {
     var k = pkg(), mo = money(), lim = limitPct(), de = C.errors.disc || discError(), qs = quotesFor(p), qq = quote();
@@ -518,9 +522,9 @@
         (mo.disc > 0 ? '<div class="field"><label for="cvReason">Discount reason <span class="req">*</span></label><select class="input' + inv("reason") + '" id="cvReason" data-k="reason">' +
             '<option value="">Choose…</option>' + D.lists.discountReasons.map(function (r) { return "<option" + (r === C.reason ? " selected" : "") + ">" + esc(r) + "</option>"; }).join("") + "</select>" + err("reason") +
             (C.reason === "Other" ? '<input class="input mt-1' + inv("reasonOther") + '" id="cvReasonOther" data-k="reasonOther" value="' + esc(C.reasonOther) + '" placeholder="Write the reason" aria-label="Other reason">' + err("reasonOther") : "") + "</div>" : "") +
-        '<div class="field"><label for="cvRep">Sales rep <span class="req">*</span></label><select class="input" id="cvRep" data-k="repId"' + (repLocked() ? ' disabled' : '') + '>' + reps(p).map(function (u) {
+        '<div class="field"><label for="cvRep">Sales rep <span class="req">*</span></label>' + (repLocked() ? repBox() + '<div hidden>' : '') + '<select class="input" id="cvRep" data-k="repId"' + (repLocked() ? ' disabled' : '') + '>' + reps(p).map(function (u) {
           return '<option value="' + u.id + '"' + (u.id === C.repId ? " selected" : "") + ">" + esc(u.name) + " · " + esc(App.branchName(u.branchIds[0])) + (u.id === App.me().id ? " (me)" : "") + "</option>"; }).join("") +
-          '</select><span class="hint">' + (k.type === "Premium PT" ? "Seller. Membership line incentive: " + memIncentive() + " (Settings). The PT line's sales rep is the trainer below." + (repLocked() ? " Locked: your role always sells as yourself." : "") :
+          '</select>' + (repLocked() ? "</div>" : "") + '<span class="hint">' + (k.type === "Premium PT" ? "Seller. Membership line incentive: " + memIncentive() + " (Settings). The PT line's sales rep is the trainer below." + (repLocked() ? " Locked: your role always sells as yourself." : "") :
             repLocked() ? "Locked: your role is always its own sales rep." : "Gets the credit for this sale line. Defaults to you (the person creating the sale); any staff who can be sales rep, any branch.") + "</span></div>" +
         (k.type === "Premium PT" ? ptRepField(p) : "") +
         "</div></section>";
@@ -810,10 +814,10 @@
       " · sales rep " + App.firstName(App.byId(D.users, C.repId)));
     var pend = App.profilePending ? App.profilePending(p) : [];
     C.done = true;
-    C.doneHtml = '<div class="state">' + icon("check") + "<h3>" + esc(p.name) + " is now a client (" + esc(clientNo) + ")</h3>" +
-      '<p class="muted">Receipt <span class="mono">' + esc(receiptNo) + "</span> · paid " + App.fmtMoney(T.paid) + (T.balance ? " · balance " + App.fmtMoney(T.balance) + " due " + esc(App.fmtIsoDate(C.payDue)) : " · paid in full") + "</p>" +
-      (closed ? '<p class="hint">' + closed + " open follow-up" + (closed > 1 ? "s" : "") + " closed by system · client converted.</p>" : "") +
-      (pend.length ? '<div class="stack">' + pend.map(function (x) { return '<span class="badge badge-warning">' + esc(x.t) + "</span>"; }).join("") + "</div>" : "") + "</div>";
+    C.doneCard = { attr: "data-cv-done", title: p.name + " is now a client", balance: T.balance,
+      facts: [["Client no", clientNo], ["Package", k.name], ["Receipt", receiptNo], ["Paid", App.fmtMoney(T.paid)], T.balance ? ["Balance due " + App.fmtIsoDate(C.payDue), App.fmtMoney(T.balance)] : ["Balance", "Paid in full"]],
+      lines: closed ? [closed + " open follow-up" + (closed > 1 ? "s" : "") + " closed by system · client converted."] : [],
+      html: pend.length ? '<div class="stack">' + pend.map(function (x) { return '<span class="badge badge-warning">' + esc(x.t) + "</span>"; }).join("") + "</div>" : "" };
     render();
     // PT quote (#113): the quote's trainer goes on the PT line (PT incentive; session trainer until a trainer change); the quote becomes Used.
     var qq = quote();
@@ -882,9 +886,9 @@
     App.Event.log(p.id, { type: "PtBought", to: k.name, remark: qq.id });
     assessConverted(p, qq);
     C.done = true; C.clientId = p.id;
-    C.doneHtml = '<div class="state">' + icon("check") + "<h3>" + esc(p.name) + " bought " + esc(k.name) + "</h3>" +
-      '<p class="muted">Receipt <span class="mono">' + esc(receiptNo) + "</span> · paid " + App.fmtMoney(T.paid) + (T.balance ? " · balance " + App.fmtMoney(T.balance) + " due " + esc(App.fmtIsoDate(C.payDue)) : " · paid in full") + "</p>" +
-      '<p class="hint">Quote used · the PT trial is Converted.' + (T.balance ? " Collect the balance with Collect payment." : "") + "</p></div>";
+    C.doneCard = { attr: "data-cv-done", title: p.name + " bought " + k.name, balance: T.balance, what: "pt",
+      facts: [["Receipt", receiptNo], ["Paid", App.fmtMoney(T.paid)], T.balance ? ["Balance due " + App.fmtIsoDate(C.payDue), App.fmtMoney(T.balance)] : ["Balance", "Paid in full"]],
+      lines: ["Quote used · the PT trial is Converted."] };
     render();
     App.toast(p.name + " · PT bought", "success");
     App.dataChanged();
@@ -928,10 +932,9 @@
     if (T.balance) App.Followup.create(p.id, { type: "Payment expected", dueDate: C.payDue, dueTime: null, note: "Renewal balance " + App.fmtMoney(T.balance) + " · receipt " + receiptNo });
     App.Event.log(p.id, { type: "Renewed", to: k.name, remark: advance ? "in advance, starts " + App.fmtIsoDate(C.start) : "starts today" });
     C.done = true; C.clientId = p.id;
-    C.doneHtml = '<div class="state">' + icon("check") + "<h3>" + esc(p.name) + (advance ? " renewed in advance" : " renewed") + "</h3>" +
-      '<p class="muted">' + esc(k.name) + " · " + esc(App.fmtDate(startIso)) + " – " + esc(App.fmtDate(endIso)) + " · receipt <span class=\"mono\">" + esc(receiptNo) + "</span>" +
-      (T.balance ? " · balance " + App.fmtMoney(T.balance) + " due " + esc(App.fmtIsoDate(C.payDue)) : " · paid in full") + "</p>" +
-      '<p class="hint">FF ID and key fob stay the same.</p></div>';
+    C.doneCard = { attr: "data-cv-done", title: "Renewed till " + App.fmtDate(endIso), balance: T.balance,
+      facts: [["Package", k.name], ["Starts", App.fmtDate(startIso)], ["Ends", App.fmtDate(endIso)], ["Receipt", receiptNo], ["Paid", App.fmtMoney(T.paid)], T.balance ? ["Balance due " + App.fmtIsoDate(C.payDue), App.fmtMoney(T.balance)] : ["Balance", "Paid in full"]],
+      lines: [p.name + (advance ? " renewed in advance." : " renewed.") + " FF ID and key fob stay the same."] };
     render();
     App.toast(p.name + (advance ? " renewed in advance" : " renewed"), "success");
     App.dataChanged();

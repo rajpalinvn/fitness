@@ -186,8 +186,12 @@
         App.addTimeline(p.id, "milestone", "Upgraded " + fromPkg.replace(/ Membership$/, "") + " → " + o.name + " by " + App.firstName(me) + " · difference " + App.fmtMoney(diff()) + " · paid " + App.fmtMoney(amt) + (App.payBalance(l.payment) ? " · due " + App.fmtMoney(App.payBalance(l.payment)) : ""));
         App.Event && App.Event.log && App.Event.log(p.id, { type: "PackageUpgraded", from: u.from.packageId, to: o.id, remark: no });
         C.done = true;
-        m.body.innerHTML = '<div class="state" data-up-done>' + icon("check") + "<h3>Upgraded to " + esc(o.name) + '</h3><p data-up-billline>' + esc(U.billLine(u)) + '</p><p class="muted">' + esc(App.fmtDate(l.start)) + " → " + esc(App.fmtDate(l.end)) + " · paid " + App.fmtMoney(amt) + (amt > 0 ? " · receipt " + esc(no) : "") + (App.payBalance(l.payment) ? " · due " + App.fmtMoney(App.payBalance(l.payment)) : "") + "</p></div>";
-        m.foot.innerHTML = '<button class="btn btn-primary" data-up="done">Done</button>';
+        // #171: shared success card; Collect payment when something is still due
+        var due = App.payBalance(l.payment);
+        m.success({ attr: "data-up-done", title: "Upgraded to " + o.name,
+          facts: [["Start", App.fmtDate(l.start)], ["End", App.fmtDate(l.end)], ["Paid", App.fmtMoney(amt)], amt > 0 ? ["Receipt", no] : null, due ? ["Due", App.fmtMoney(due)] : null],
+          html: '<p class="ok-line" data-up-billline>' + esc(U.billLine(u)) + "</p>",
+          next: due && App.scopeAllows("clients.collectPayment", p) ? [{ label: "Collect payment", act: function () { App.collectPayment(p.id, cat === "PT" ? "pt" : ""); } }] : [] });
         App.toast("Upgraded to " + o.name, "success"); App.dataChanged();
       }
       m.el.addEventListener("click", function (e) {

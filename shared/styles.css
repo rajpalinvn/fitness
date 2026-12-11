@@ -1012,11 +1012,11 @@ tr.dragging { opacity: .5; }
 .pend-more { cursor: help; }
 .table.table-fit .row-actions { flex-wrap: nowrap; justify-content: flex-end; }
 .table.table-fit td:last-child { width: 1%; white-space: nowrap; padding-right: var(--space-3); }
-@media (max-width: 1100px) {
-  .table.table-fit .row-main-label { display: none; }
-  .table.table-fit .row-main { padding-left: var(--space-2); padding-right: var(--space-2); }
-  .table.table-fit .row-main .ico { margin: 0; }
-}
+/* screen < --bp-compact (tokens.css) */
+  :root.lt-compact .table.table-fit .row-main-label { display: none; }
+  :root.lt-compact .table.table-fit .row-main { padding-left: var(--space-2); padding-right: var(--space-2); }
+  :root.lt-compact .table.table-fit .row-main .ico { margin: 0; }
+
 .table.table-fit .sticky-2 { border-right: 0; }
 .table.table-fit th, .table.table-fit td { padding-left: var(--space-2); padding-right: var(--space-2); }
 .table.table-fit td { overflow-wrap: break-word; }
@@ -1092,10 +1092,10 @@ tr.dragging { opacity: .5; }
 .mweek { display: flex; flex-direction: column; gap: var(--space-2); }
 .mweek .chips { flex-wrap: wrap; }
 .mlogin { display: flex; flex-direction: column; gap: var(--space-3); padding-top: var(--space-4); }
-@media (max-width: 600px) {
-  .modal { width: calc(100vw - 16px); max-width: none; max-height: 92vh; }
-  .form-grid-3, .form-grid { grid-template-columns: 1fr 1fr; }
-}
+/* screen < --bp-small (tokens.css) */
+  :root.lt-small .modal { width: calc(100vw - 16px); max-width: none; max-height: 92vh; }
+  :root.lt-small .form-grid-3, :root.lt-small .form-grid { grid-template-columns: 1fr 1fr; }
+
 .form-grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }
 .mini-field { display: flex; flex-direction: column; gap: 2px; font-size: var(--font-size-sm); }
 .plain-list { margin: var(--space-2) 0; padding-left: var(--space-4); }
@@ -1118,7 +1118,8 @@ tr.dragging { opacity: .5; }
 .table tfoot td { border-top: 2px solid var(--color-border); }
 .amt-in { color: var(--color-success); }
 .amt-out { color: var(--color-danger); }
-@media (max-width: 1279px) { .col-cards { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+/* screen < --bp-desktop (tokens.css) */ :root.lt-desktop .col-cards { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+
 
 /* #143 Clients list: horizontal scroll; Name & mobile + Ends on sticky on the left; text wraps inside each cell (no overlap). */
 .table.table-scrollx { min-width: 1340px; table-layout: fixed; }   /* #151: 8 columns, sum of widths = 1340 */
@@ -1201,7 +1202,8 @@ tr.dragging { opacity: .5; }
 
 /* #150 back link in the trainer / client app header */
 .mapp-back { display: inline-flex; align-items: center; gap: 2px; font-size: var(--font-size-xs); white-space: nowrap; }
-@media (max-width: 420px) { .mapp-back span { display: none; } }
+/* screen < --bp-tiny (tokens.css) */ :root.lt-tiny .mapp-back span { display: none; }
+
 
 /* #151 clients: active card + needs-attention reason chips */
 .pipe-on { display: inline-flex; align-items: center; gap: 2px; font-size: var(--font-size-xs); color: var(--color-primary); font-weight: var(--font-weight-medium); }
@@ -1238,12 +1240,12 @@ tr.dragging { opacity: .5; }
 .set-nav-item.active { background: var(--color-primary-soft, var(--color-surface-alt)); color: var(--color-primary); font-weight: var(--font-weight-medium); }
 .set-body { min-width: 0; }
 /* Tablet: the sub-nav becomes one row of links above the page (full width for wide tables). */
-@media (max-width: 1100px) {
-  .set-layout { grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
-  .set-nav { position: static; flex-direction: row; flex-wrap: wrap; gap: var(--space-1) var(--space-3); padding-bottom: var(--space-2); border-bottom: 1px solid var(--color-border); }
-  .set-nav-group { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); }
-  .set-nav-label { margin: 0 var(--space-1) 0 0; }
-}
+/* screen < --bp-compact (tokens.css) */
+  :root.lt-compact .set-layout { grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
+  :root.lt-compact .set-nav { position: static; flex-direction: row; flex-wrap: wrap; gap: var(--space-1) var(--space-3); padding-bottom: var(--space-2); border-bottom: 1px solid var(--color-border); }
+  :root.lt-compact .set-nav-group { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); }
+  :root.lt-compact .set-nav-label { margin: 0 var(--space-1) 0 0; }
+
 .filter-fixed { display: inline-flex; align-items: center; gap: var(--space-1); padding: 0 var(--space-2); height: 36px; color: var(--color-text-muted); font-size: var(--font-size-sm); }
 .av-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--space-2); }
 .av-day { display: flex; flex-direction: column; gap: 4px; padding: var(--space-2); }
@@ -1449,3 +1451,110 @@ a.set-hit:hover, a.set-hit:focus { background: var(--color-primary-soft); }
 .as-num { flex: none; overflow: hidden; }
 .as-num.as-done { background: var(--color-success-soft); color: var(--color-success); border-color: var(--color-success); }
 .as-num .ico, .as-num svg { width: 14px; height: 14px; }
+
+/* ===================== #171 Part 26b: work-mode drawers, modals, success card, context panel ===================== */
+/* a. body: light neutral background; content in section cards (never straight on the blank drawer) */
+.dmode { background: var(--color-drawer-bg); }
+.dmode > .dm-head { background: var(--color-surface); }
+.dm-body { padding: var(--space-4) max(var(--space-5), calc((100% - var(--work-max)) / 2)); }
+.dm-body > * { max-width: var(--work-max); }
+.dm-body .cv-wrap { max-width: var(--work-max); margin: 0; }
+.wm-card, .ok-card { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-lg); padding: var(--space-4); }
+.wm-card + .wm-card { margin-top: var(--space-4); }
+.wm-card > :last-child { margin-bottom: 0; }
+.up-wiz > .state, .dm-body > .state { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-lg); }
+/* b. header: "← Back to …" · avatar · name › title on one clean line; a stepper sits right under it */
+.dm-head { gap: var(--space-3); padding: var(--space-2) max(var(--space-5), calc((100% - var(--work-max)) / 2)); min-height: var(--topbar-height); }
+.dm-crumb { gap: var(--space-2); flex-wrap: nowrap; min-width: 0; }
+.dm-back { flex: none; background: var(--color-surface); }
+.dm-back span { white-space: nowrap; }
+.dm-sep { width: 1px; align-self: stretch; background: var(--color-border); margin: 0 var(--space-1); }
+.dm-av { flex: none; }
+.dm-title { font-size: var(--font-size-lg); font-weight: var(--font-weight-bold); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.dm-body > .cv-wrap > .stepper:first-child, .dm-body > .as-wiz > .as-stages:first-child { margin-top: 0; }
+/* c. footer: buttons inside the content column (not the far corners); sticky at the bottom of the mode */
+.dmode > .drawer-foot { position: sticky; bottom: 0; background: var(--color-surface); padding: var(--space-3) max(var(--space-5), calc((100% - var(--work-max)) / 2)); }
+.dmode > .drawer-foot.cv-foot { padding-left: max(var(--space-5), calc((100% - var(--work-max)) / 2)); padding-right: max(var(--space-5), calc((100% - var(--work-max)) / 2)); }
+.dmode > .drawer-foot .cv-foot-inner { max-width: var(--work-max); margin: 0; }
+/* d. success card */
+.dmode.dm-done .dm-body { display: flex; justify-content: center; align-items: flex-start; }
+.ok-card { width: 100%; max-width: var(--form-max); display: flex; flex-direction: column; align-items: center; gap: var(--space-3); padding: var(--space-6) var(--space-5); text-align: center; }
+.ok-tick { display: grid; place-items: center; width: var(--ok-tick); height: var(--ok-tick); border-radius: var(--radius-pill); background: var(--color-primary-soft); color: var(--color-primary); }
+.ok-tick .ico { width: calc(var(--ok-tick) / 2); height: calc(var(--ok-tick) / 2); }
+.ok-title { margin: 0; font-size: var(--font-size-xl); font-weight: var(--font-weight-bold); }
+.ok-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--space-3); width: 100%; margin: 0; padding: var(--space-3) 0; border-top: 1px solid var(--color-border); border-bottom: 1px solid var(--color-border); text-align: left; }
+.ok-facts > div { display: flex; flex-direction: column; gap: 2px; }
+.ok-facts dt { font-size: var(--font-size-xs); color: var(--color-text-muted); }
+.ok-facts dd { margin: 0; font-size: var(--font-size-md); font-weight: var(--font-weight-bold); }
+.ok-line { margin: 0; color: var(--color-text-muted); font-size: var(--font-size-sm); max-width: var(--help-max); }
+.ok-card .stack { justify-content: center; }
+/* A1: main (max 760) + context panel; the panel goes under the form below --bp-tablet */
+.wm-grid { display: grid; grid-template-columns: minmax(0, var(--form-max)) var(--panel-w); gap: var(--space-6); align-items: start; }
+.wm-grid.wm-solo { grid-template-columns: minmax(0, var(--form-max)); }
+.wm-main { min-width: 0; }
+.wm-panel { position: sticky; top: 0; display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+:root.scr-tablet .wm-grid { grid-template-columns: minmax(0, 1fr); }
+:root.scr-tablet .wm-panel { position: static; }
+.wm-client-head { display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--space-3); }
+.wm-client-head > div { display: flex; flex-direction: column; min-width: 0; }
+.wm-kv { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-2) var(--space-3); margin: 0; font-size: var(--font-size-sm); }
+.wm-kv dt { color: var(--color-text-muted); }
+.wm-kv dd { margin: 0; font-weight: var(--font-weight-medium); }
+.wm-panel-title { margin: 0 0 var(--space-2); font-size: var(--font-size-sm); font-weight: var(--font-weight-bold); }
+/* f. typography inside work modes and modals: labels small + muted, headings bold, numbers bold */
+.dmode .field > label, .modal .field > label { font-size: var(--font-size-sm); color: var(--color-text-muted); font-weight: var(--font-weight-medium); }
+.dmode h3, .dmode .cv-card-title, .modal h3 { font-weight: var(--font-weight-bold); }
+.num, .money { font-weight: var(--font-weight-bold); }
+/* modals (Collect payment, Assign key fob, Intro session, …): neutral body, the form sits in one card */
+.modal .modal-body { background: var(--color-drawer-bg); }
+.modal .modal-body > .modal-card { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-lg); padding: var(--space-4); }
+.modal .modal-body > .modal-card > :last-child { margin-bottom: 0; }
+/* #171 B3: payment row = Method · Amount · Reference · Slip on one line, all the same height (wraps as a whole on tablet) */
+.pay-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-3); }
+.pay-row > .field { flex: 1 1 var(--input-sm); min-width: var(--input-sm); }
+.pay-row > .pay-row-actions { flex: none; grid-column: auto; align-items: center; margin-top: calc(var(--font-size-sm) * var(--line-height) + var(--space-1)); }
+.pay-row .pay-row-actions .btn, .pay-row .input, .pay-row .dd-select .select-btn { height: 38px; min-height: 38px; }
+.input-locked { display: flex; align-items: center; gap: var(--space-2); height: auto; min-height: 38px; background: var(--color-surface-alt); color: var(--color-text); white-space: normal; overflow-wrap: anywhere; }
+.input-locked .ico { color: var(--color-text-muted); flex: none; }
+/* #171 B4: tab labels never wrap; the count sits inline ("Docs 1"); the profile tab row scrolls sideways at tablet width */
+.tab { white-space: nowrap; display: inline-flex; align-items: center; flex: none; }
+.tab .tab-count { margin-left: var(--space-1); }
+.pd-tabs { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; padding-top: 2px; }
+.pd-tabs .tab:focus-visible { outline-offset: -2px; }
+/* #171 B5: onboarding rows: whole row clickable, no text selection */
+.ob-item.ob-click { cursor: pointer; user-select: none; }
+.ob-item.ob-click:hover { background: var(--color-surface-alt); }
+/* #171 Add-on 2: onboarding settings: "N days" on one line; document type checkboxes */
+.r2-days { display: inline-flex; align-items: center; gap: var(--space-2); white-space: nowrap; }
+.r2-days .input { width: var(--input-sm); max-width: 6em; }
+.ob-dtypes { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); margin: var(--space-1) 0; }
+/* #171 rule A3 (.table-a3): tables never cut a column or a button. Long sub-lines wrap; the first column (who) and the last
+   column (actions) stay put while the middle scrolls sideways inside the table box; low-priority columns (.col-low) hide on tablet. */
+.table-a3 { min-width: 0; }
+.table-a3 td .cell-sub { white-space: normal; min-width: 14ch; }
+.table-a3 th:first-child, .table-a3 td:first-child { position: sticky; left: 0; z-index: 1; background: var(--color-surface); }
+.table-a3 th:last-child, .table-a3 td:last-child { position: sticky; right: 0; z-index: 1; background: var(--color-surface); box-shadow: -1px 0 0 var(--color-border); }
+.table-a3 th:first-child, .table-a3 th:last-child { background: var(--color-surface-alt); }
+.table-a3 tbody tr:hover td:first-child, .table-a3 tbody tr:hover td:last-child { background: var(--color-surface-alt); }
+.table-a3 td:last-child .row-actions { flex-wrap: nowrap; }
+:root.scr-tablet .table-a3 .col-low { display: none; }
+/* #171 rule A4: until shell.js builds the sidebar + top bar, placeholders hold their place (no blank white page, no jump) */
+.app[data-shell]:not(.shell-ready) { padding-left: var(--sidebar-width); padding-top: var(--topbar-height); }
+:root.scr-tablet .app[data-shell]:not(.shell-ready) { padding-left: var(--sidebar-width-collapsed); }
+.app[data-shell]:not(.shell-ready)::before { content: ""; position: fixed; left: 0; top: 0; bottom: 0; width: var(--sidebar-width); background: var(--color-sidebar-bg); border-right: 1px solid var(--color-border); }
+:root.scr-tablet .app[data-shell]:not(.shell-ready)::before { width: var(--sidebar-width-collapsed); }
+.app[data-shell]:not(.shell-ready)::after { content: ""; position: fixed; left: var(--sidebar-width); right: 0; top: 0; height: var(--topbar-height); background: var(--color-surface); border-bottom: 1px solid var(--color-border); }
+:root.scr-tablet .app[data-shell]:not(.shell-ready)::after { left: var(--sidebar-width-collapsed); }
+.app[data-shell]:not(.shell-ready) > .main { opacity: 0; }
+.pay-row > .field { flex: 1 1 0; min-width: 96px; }
+.pay-row > .field .hint { white-space: normal; }
+/* the Slip button lines up with the inputs: an invisible label line above it, same as the fields */
+.pay-row > .pay-row-actions { margin-top: 0; display: flex; flex-wrap: wrap; column-gap: var(--space-1); row-gap: var(--space-1); }
+.pay-row > .pay-row-actions::before { content: "\00a0"; flex-basis: 100%; font-size: var(--font-size-sm); line-height: var(--line-height); margin-bottom: var(--space-1); }   /* = label + its margin in a .cv-card */
+/* #171 A5 overlap fix: a squeezed top-bar search never spills its "Ctrl K" over the Demo chip */
+.tb-search:not(.open) .tb-search-box { overflow: hidden; }
+:root.lt-compact .tb-search:not(.open) [data-search-kbd] { display: none; }
+/* #171 A3: low-priority columns also step aside below --bp-desktop, so the sticky actions column never covers them */
+:root.lt-desktop .table-a3 .col-low { display: none; }
+/* settings list tables (Onboarding, Document types, Assessment): first + last column stay visible while the middle scrolls */
+.set-a3 .input[data-r2name] { min-width: 16ch; }

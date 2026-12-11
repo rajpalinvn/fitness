@@ -174,10 +174,10 @@
       PT.trainerNotice(C.tr, "PT trial booked: " + p.name + " · " + days.length + (days.length > 1 ? " days" : " day") + " from " + App.fmtIsoDate(days[0].date) + " " + PT.timeText(C.slot), p);
       C.done = true;
       m.title.textContent = "PT trial booked";
-      m.body.innerHTML = '<div class="state" data-bt-done>' + icon("check") + "<h3>PT trial booked for " + esc(p.name) + '</h3><p class="muted">' + esc(App.Assess.labelOf(an)) + " · " + esc(x.name) + " · trainer " + esc(user(C.tr).name) + "</p>" +
-        '<ul class="plain-list">' + days.map(function (d, i) { return "<li>Day " + (i + 1) + " · " + esc(App.fmtIsoDate(d.date)) + " · " + esc(PT.timeText(d.slot)) + "</li>"; }).join("") + "</ul></div>";
-      m.foot.innerHTML = '<button class="btn btn-primary" data-bt-back>Done · back to profile</button>';
-      m.foot.querySelector("[data-bt-back]").onclick = function () { m.exit(); };
+      // #171: shared success card
+      m.success({ attr: "data-bt-done", backAttr: "data-bt-back", title: "PT trial booked for " + p.name,
+        facts: [["Round", App.Assess.labelOf(an)], ["Package", x.name], ["Trainer", user(C.tr).name], ["First day", App.fmtIsoDate(days[0].date) + " · " + PT.timeText(days[0].slot)]],
+        html: days.length > 1 ? '<ul class="plain-list ok-days">' + days.map(function (d, i) { return "<li>Day " + (i + 1) + " · <strong>" + esc(App.fmtIsoDate(d.date)) + "</strong> · " + esc(PT.timeText(d.slot)) + "</li>"; }).join("") + "</ul>" : "" });
       App.dataChanged();
     }
     draw();
