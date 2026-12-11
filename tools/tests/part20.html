@@ -57,7 +57,7 @@ ROLES.forEach(function (role) {
 WIDTHS.forEach(function (w) {
   J(AV, w, "CEO", function (w) {
     ok("CEO @" + w + " sidebar Staff › Trainer availability (one entry)", qa('.sidebar a[href$="features/staff/availability.html"]').length === 1);
-    ok("CEO @" + w + " breadcrumb Staff › Trainer availability", /Staff\s*›\s*Trainer availability/.test(text("[data-crumbs]")));
+    ok("CEO @" + w + " #178 top level: no breadcrumb / big title (top bar says it), help in the (i)", !q("[data-crumbs]") && /Trainer availability/.test(text(".tb-title")) && !!q(".tb-title [data-page-help]"));
     ok("CEO @" + w + " branch picker (all branches) + trainer filter", !!q("#avBranch") && q("#avBranch").options.length === D().branches.length + 1 && !!q("#avTrainer"));
     ok("CEO @" + w + " list of trainers", qa("[data-av-list] tr[data-trainer]").length > 0);
     click(q('[data-open="u13"]'));

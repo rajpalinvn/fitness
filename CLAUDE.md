@@ -124,6 +124,11 @@ f. Typography: one font, 3–4 sizes. Headings larger + bold, labels small +
    gaps 16 / 24 px only (`--space-4` / `--space-6`).
 8. View as (demo): Role -> Branch -> Person from data.js; every page uses that person's data and scope;
    sessionStorage only.
+9. Never two pages / views for one job (#178). One entry: e.g. an assessment is always worked in the client
+   profile's Assessment tab, from every page.
+10. Page title only once (#178): in the top bar with its icon. No breadcrumb + big title on top-level list
+    pages; a breadcrumb only on nested pages (Settings › Display, a trainer's availability). Page help lines
+    go into the (i) next to the top-bar title (`App.setPageHelp`).
 
 ## Design principles
 - List-first: the user stays on the list. Opening a record opens a side

@@ -157,7 +157,7 @@ part(function (done) {
     });
     step("D: timeline layout", function () {
       openP("p50");
-      ok("chips with counts + People dropdown (#172) + legend", qa(".tl-filters .chip").length === 5 && !!q(".tl-filters [data-tl-person]") && /Follow-up\s*PT \/ trial\s*Sale \/ message\s*Note\s*Owner \/ system\s*Lost/.test(text(".tl-legend")));
+      ok("chips with counts + People dropdown (#172); #178 no legend line, colour dots on the chips, icon tooltips name the type", qa(".tl-filters .chip").length === 5 && !!q(".tl-filters [data-tl-person]") && !q(".tl-legend") && qa(".tl-filters .chip .tl-dot").length === 4 && Array.prototype.every.call(qa(".tl2-ico"), function (i) { return !!i.dataset.tip; }));
       ok("every entry: icon in the rail + one box", qa(".tl2-item").length > 5 && Array.prototype.every.call(qa(".tl2-item"), function (r) { return r.querySelector(".tl2-rail .tl2-ico") && r.querySelector(".tl2-box"); }));
       ok("each box starts with 'Name ROLE' or System", Array.prototype.every.call(qa(".tl2-box"), function (b) { return /^(\S+ (SE|SM|MXM|TR|CM|RM|CEO|FIN)|System)\b/.test(b.innerText.trim()); }));
       var colors = Array.prototype.map.call(qa(".tl2-item"), function (r) { return r.dataset.kind; });

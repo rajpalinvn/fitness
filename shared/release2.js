@@ -139,6 +139,8 @@
     wizard: function (id, opts) {
       opts = opts || {};
       var r = App.byId(D.assessments, id), p = person(r.personId), tr = !!opts.modal, mgr = !tr && AS.manager(p), first = AS.isFirst(r), err = {};
+      // #178: ONE entry. Outside the trainer app the form lives in the client profile's Assessment tab (no separate work-mode drawer).
+      if (!opts.modal && !opts.box) { App.openProfile(p.id, { tab: "assessment", asOpen: id, state: "normal" }); return; }
       // opts.modal = the trainer app: the signed-in trainer works steps 2–4 of an assessment assigned to them.
       if (tr ? r.trainerUserId !== me().id : !AS.canWork(r)) { App.toast("Only MXM / CM or the assigned trainer can work on this assessment", "error"); return; }
       var C = JSON.parse(JSON.stringify({ trainer: r.trainerUserId || "", date: r.date || today(), forms: r.forms, doctor: r.doctor, doctorNote: r.doctorNote, numbers: r.numbers, goal: r.goal, strengths: r.strengths, weak: r.weak, outcome: r.outcome || "", outcomeNote: r.outcomeNote, followUpDate: r.followUpDate || "" }));
@@ -179,7 +181,7 @@
       function sec(title, html, attr) { return '<section class="wm-card wm-sec"' + (attr ? " " + attr : "") + '><h4 class="wm-sec-title">' + esc(title) + "</h4>" + html + "</section>"; }
       function body() {
         if (closed) return stepper() + msg() + summary();
-        var det = '<p class="muted wm-sec-sub" data-as-detail>' + esc(AS.detail(r, closed ? null : step)) + "</p>", h = msg();
+        var det = opts.inTab ? "" : '<p class="muted wm-sec-sub" data-as-detail>' + esc(AS.detail(r, closed ? null : step)) + "</p>", h = msg();   // #178: in the tab the sub-header already says due / finish by / trainer
         if (step === 1) {
           if (!mgr) return h + sec("Trainer and date", det + '<p class="hint">MXM / CM picks the trainer and the date.</p>');
           // #171: each trainer shows the next free slot; the date has quick chips Today / Tomorrow / Pick date
@@ -228,7 +230,7 @@
         var last = step === 5 && mgr, canPrev = step > (mgr ? 1 : 2);
         var label = step === 1 ? (r.status === "Due" ? "Assign to trainer → In progress" : "Next") : step === 4 ? "Send for review" : "Next";
         var later = (step >= 2 && step <= 4) || (step === 5 && !mgr) || (step === 1 && r.status !== "Due");
-        box.foot.innerHTML = '<button class="btn" data-asw="prev"' + (canPrev ? "" : " disabled") + ">Previous</button>" +
+        box.foot.innerHTML = (opts.inTab && !canPrev ? '<button class="btn" data-asw="cancel">Cancel</button>' : '<button class="btn" data-asw="prev"' + (canPrev ? "" : " disabled") + ">Previous</button>") +
           '<span class="stack">' + (later ? '<button class="btn" data-asw="save">Save and continue later</button>' : "") +
           (last ? '<button class="btn btn-primary" data-asw="close">Close assessment</button>' : step < 5 ? '<button class="btn btn-primary" data-asw="' + (step === 4 && !mgr ? "review" : "next") + '">' + label + "</button>" : "") + "</span>";
       }
@@ -259,10 +261,10 @@
           "<dt>Trainer</dt><dd>" + (r.trainerUserId ? esc(App.userName(r.trainerUserId)) : '<span class="muted">Not set yet</span>') + "</dd>" + (r.resched.length ? "<dt>Rescheduled</dt><dd>" + r.resched.length + "×</dd>" : "") + (r.note ? "<dt>Note</dt><dd>" + esc(r.note) + "</dd>" : "") + "</dl></section>";
       }
       function draw() {
-        box.title.textContent = "Assessment" + (opts.modal ? " · " + p.name : "") + " · " + statusText();
+        box.title.textContent = (opts.titlePrefix || "Assessment" + (opts.modal ? " · " + p.name : "")) + " · " + statusText();
         if (closed && box.success) { done(); return; }
-        var inner = closed ? body() : opts.modal ? stepper() + body() : stepper() + App.workLayout(body(), panel(), { cards: true });
-        box.body.innerHTML = '<div class="as-wiz" data-as-wizard="' + r.id + '" data-step="' + (closed ? "done" : step) + '">' + inner + "</div>"; foot(); var s = box.body.querySelector("#asWzTrainer"); if (s) App.enhanceSelect(s); var dt = box.body.querySelector("#asDate"); if (dt && App.enhanceDate) App.enhanceDate(dt); }
+        var inner = closed ? body() : opts.modal ? stepper() + body() : opts.inTab ? stepper() + '<div class="wm-main as-tab-main">' + body() + "</div>" : stepper() + App.workLayout(body(), panel(), { cards: true });   // #178: in the profile tab the left column already shows the client
+        box.body.innerHTML = '<div class="as-wiz" data-as-wizard="' + r.id + '" data-step="' + (closed ? "done" : step) + '">' + inner + "</div>"; foot(); if (box.onDraw) box.onDraw(); var s = box.body.querySelector("#asWzTrainer"); if (s) App.enhanceSelect(s); var dt = box.body.querySelector("#asDate"); if (dt && App.enhanceDate) App.enhanceDate(dt); }
       function read() {
         var g = function (q) { var e = box.body.querySelector(q); return e ? e.value : null; };
         if (step === 1 && mgr) { C.trainer = g("#asWzTrainer") || ""; C.date = g("#asDate") || ""; }
@@ -297,6 +299,7 @@
         else if (a === "next") { if (!check()) { draw(); return; } commit(); step = Math.min(5, step + 1); draw(); }
         else if (a === "review") { commit(); r.step = 4; App.addTimeline(p.id, "milestone", "Assessment sent for review by " + App.firstName(me())); App.toast("Sent for review · MXM / CM picks the outcome", "success"); box.exit(); App.dataChanged(); }
         else if (a === "done") { box.exit(); App.dataChanged(); }
+        else if (a === "cancel") { box.exit(); }
         else if (a === "go-quote") { box.exit(); App.dataChanged(); if (App.QuoteUI) App.QuoteUI.create(p.id); }
         else if (a === "go-trial") { box.exit(); App.dataChanged(); if (App.PTUI) App.PTUI.bookTrial(p.id); }
         else if (a === "save") { if (step === 1 && mgr && !check()) { draw(); return; } commit(); App.toast("Assessment saved · continue any time", "success"); box.exit(); App.dataChanged(); }

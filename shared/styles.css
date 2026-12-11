@@ -1655,39 +1655,6 @@ a.set-hit:hover, a.set-hit:focus { background: var(--color-primary-soft); }
 :root.scr-tablet .tb-title { flex: none; }
 :root.scr-tablet .tb-search:not(.open) { flex: 0 0 var(--control-h); min-width: var(--control-h); }
 
-/* ---------- #175 Split view (pilot: Assessments) ---------- */
-.sv { display: grid; grid-template-columns: var(--sv-list-w) minmax(0, 1fr); gap: var(--space-4); align-items: start; }
-.sv-list { display: flex; flex-direction: column; gap: var(--space-2); max-height: calc(100vh - var(--topbar-height) * 2); overflow: auto; position: sticky; top: var(--space-4); padding-right: var(--space-1); }
-.sv-card { display: flex; flex-direction: column; gap: var(--space-1); text-align: left; font: inherit; color: var(--color-text); cursor: pointer;
-  background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-lg); padding: var(--space-3); }
-.sv-card:hover { border-color: var(--color-primary); }
-.sv-card.selected { border: 2px solid var(--color-primary); background: var(--color-primary-soft); }
-.sv-card-top { display: flex; justify-content: space-between; align-items: center; gap: var(--space-2); }
-.sv-pane { background: var(--color-drawer-bg); border: 1px solid var(--color-border); border-radius: var(--radius-lg); min-height: calc(100vh - var(--topbar-height) * 2); display: flex; flex-direction: column; overflow: hidden; }
-.sv-head { background: var(--color-surface); border-bottom: 1px solid var(--color-border); padding: var(--space-2) var(--space-4); display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
-.sv-body { padding: var(--space-4); }
-.sv-body > * { max-width: none; }
-.sv-foot { position: sticky; bottom: 0; background: var(--color-surface); border-top: 1px solid var(--color-border); padding: var(--space-3) var(--space-4); display: flex; justify-content: space-between; gap: var(--space-2); }
-.sv-empty { margin: auto; }
-.sv-back { display: none; }
-.sv .wm-grid { grid-template-columns: minmax(0, 1fr); }
-:root:not(.lt-desktop) .sv .wm-grid { grid-template-columns: minmax(0, 1fr) var(--panel-w); }
-/* below 1024: one column; the list hides while one is open, "← Back to Assessments" shows */
-:root.scr-tablet .sv { grid-template-columns: minmax(0, 1fr); }
-:root.scr-tablet .sv-list { position: static; max-height: none; }
-:root.scr-tablet .sv.sv-has-sel .sv-list { display: none; }
-:root.scr-tablet .sv:not(.sv-has-sel) .sv-pane { display: none; }
-:root.scr-tablet .sv-back { display: inline-flex; }
-:root.scr-tablet .sv-head .dm-sep.sv-back { display: block; }
-/* #175: below 1280 the split list narrows and the pane goes compact (stepper without the "who" line, header wraps) */
-:root.lt-desktop .sv { grid-template-columns: var(--sv-list-w-sm) minmax(0, 1fr); gap: var(--space-3); }
-:root.scr-tablet .sv { grid-template-columns: minmax(0, 1fr); }
-:root.lt-desktop .sv .as-stage-who, :root.lt-desktop .sv .as-stage-steps .as-sub:not(:first-child) { display: none; }
-:root.lt-desktop .sv .as-stages > .as-arrow, :root.lt-desktop .sv .as-stages > svg { display: none; }
-.sv-head .dm-crumb { flex-wrap: wrap; row-gap: var(--space-1); }
-.sv-head .dm-title { white-space: nowrap; }
-:root.lt-desktop .sv-body { padding: var(--space-3); }
-
 /* ---------- #176 (add-on 2 D) consistency ---------- */
 /* icons next to page / section titles: 20 px on page titles, 16 px on section titles */
 .title-ico { display: inline-grid; place-items: center; flex: none; color: var(--color-primary); margin-right: var(--space-2); vertical-align: -3px; }
@@ -1704,7 +1671,7 @@ a.set-hit:hover, a.set-hit:focus { background: var(--color-primary-soft); }
 .page-head, .pipeline, .filter-bar, .tabs { margin-bottom: var(--space-4); }
 .wm-main > .wm-sec + .wm-sec, .wm-main > .callout + .wm-sec, .wm-card + .wm-card, .work-cards > * + * { margin-top: var(--space-4); }
 .wm-grid { gap: var(--space-5); }
-.wm-panel, .sv { gap: var(--space-4); }
+.wm-panel { gap: var(--space-4); }
 
 /* ---------- #177 Settings home: Menu / Cards + Display in the new design ---------- */
 .set-disp-head { display: flex; flex-direction: column; gap: var(--space-2); margin-bottom: var(--space-4); }
@@ -1721,3 +1688,53 @@ a.set-hit:hover, a.set-hit:focus { background: var(--color-primary-soft); }
 a.set-card:hover { border-color: var(--color-primary); }
 .set-card-soon { color: var(--color-text-muted); }
 .set-card-soon .badge { align-self: flex-start; }
+
+/* ---------- #178 Assessment tab in the client profile ---------- */
+.tab-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--color-danger); margin-left: var(--space-1); vertical-align: middle; }
+.as-tab { background: var(--color-drawer-bg); margin: calc(-1 * var(--space-4)); padding: var(--space-4); min-height: 100%; display: flex; flex-direction: column; gap: var(--space-3); }
+.as-tab-line { margin: 0; font-size: var(--font-size-sm); }
+.as-item { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); text-align: left; font: inherit; color: var(--color-text); background: var(--color-surface); width: 100%; }
+button.as-item { cursor: pointer; }
+button.as-item:hover { border-color: var(--color-primary); }
+.as-current { border-left: 4px solid var(--color-primary); }
+.as-item-main { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
+.as-subhead { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2) var(--space-3); background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-lg); padding: var(--space-2) var(--space-3); }
+.as-subtitle { font-size: var(--font-size-lg); }
+.as-meta { margin-left: auto; font-size: var(--font-size-sm); }
+.as-tab-body .as-stages { margin-bottom: var(--space-3); }
+.as-tab-main { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); align-items: start; }
+.as-tab-main > .callout, .as-tab-main > [data-as-msg], .as-tab-main > .wm-sec[data-as-sec="forms"], .as-tab-main > .wm-sec[data-as-sec="doctor"], .as-tab-main > .wm-sec[data-as-sec="numbers"], .as-tab-main > .wm-sec[data-as-sec="goal"], .as-tab-main > .wm-sec[data-as-sec="outcome"] { grid-column: 1 / -1; }
+.as-tab-main > .wm-sec + .wm-sec { margin-top: 0; }
+.as-tab-foot { display: flex; justify-content: space-between; gap: var(--space-2); position: sticky; bottom: calc(-1 * var(--space-4)); background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-lg); padding: var(--space-3); }
+.as-tab-foot:empty { display: none; }
+.as-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); align-items: start; }
+:root.lt-desktop .as-tab-main, :root.lt-desktop .as-cards { grid-template-columns: minmax(0, 1fr); }
+.tb-help { border: 0; background: none; color: var(--color-text-muted); cursor: help; display: inline-grid; place-items: center; margin-left: var(--space-1); padding: var(--space-1); border-radius: 50%; }
+.tb-help:hover, .tb-help:focus-visible { color: var(--color-primary); background: var(--color-primary-soft); }
+
+/* #178 add-on: Assessment form / past view fill the tab: sub-header bar attached under the tabs, footer bar fixed at the bottom,
+   only the form between them scrolls; everything uses the full tab width with the same side padding. */
+.pd-scroll.pd-scroll-flush { padding: 0; overflow: hidden; display: flex; flex-direction: column; }
+.pd-scroll-flush > .as-tab { margin: 0; padding: 0; gap: 0; flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--color-drawer-bg); }
+.pd-scroll-flush .as-subhead { flex: none; border: 0; border-bottom: 1px solid var(--color-border); border-radius: 0; padding: var(--space-3) var(--space-4); }
+.pd-scroll-flush .as-tab-body { flex: 1; min-height: 0; overflow: auto; padding: var(--space-4); }
+.pd-scroll-flush .as-tab-foot { flex: none; position: static; border: 0; border-top: 1px solid var(--color-border); border-radius: 0; padding: var(--space-3) var(--space-4); }
+.as-tab-body .as-wiz, .as-tab-body .as-stages, .as-tab-body .as-tab-main, .as-tab-body .as-cards, .as-tab-body [data-as-msg] { max-width: none; width: 100%; }
+.as-tab-body .as-tab-main > [data-as-msg] { margin: 0; }
+.pd-tabs.tabs { margin-bottom: 0; }   /* #178: the Assessment sub-header attaches directly under the profile tabs */
+
+/* #178 timeline polish: the People filter = same size as the chips; colour dots on the chips; 16 px gaps */
+.tl-people .select-btn.pill { height: auto; padding: var(--space-1) var(--space-3); font-size: var(--font-size-sm); line-height: inherit; }
+.tl-filters .chip { display: inline-flex; align-items: center; gap: var(--space-1); }
+.tl-filters .tl-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.tl-filters .tl-dot.c-blue { background: var(--color-info); } .tl-filters .tl-dot.c-amber { background: var(--color-warning); }
+.tl-filters .tl-dot.c-green { background: var(--color-success); } .tl-filters .tl-dot.c-grey { background: var(--color-neutral); }
+.pd-scroll { padding-top: var(--space-4); }
+.tl-filters { margin-bottom: var(--space-4); }
+.tl-filters + .tl2 > .tl2-day:first-child .tl-group-label, .tl-filters + .tl-group-label { margin-top: 0; }
+.tl2-ico[data-tip] { cursor: help; }
+.as-list-body { display: flex; flex-direction: column; gap: var(--space-3); }
+/* #178: tablet = compact stage boxes in the Assessment tab (current step only, no "who" line) */
+:root.scr-tablet .as-tab-body .as-stage-who, :root.scr-tablet .as-tab-body .as-stage-steps .as-sub:not(:first-child) { display: none; }
+:root.scr-tablet .as-tab-body .as-stages > svg, :root.scr-tablet .as-tab-body .as-stages > .as-arrow { display: none; }
+:root.scr-tablet .as-tab-body .as-stage-top { flex-wrap: wrap; gap: var(--space-1); }

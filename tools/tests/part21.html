@@ -92,7 +92,7 @@ J("../../features/clients/index.html", 1280, "MXM", function () {
   A().openProfile("p60", { state: "normal", tab: "tasks" });
   ok("C profile card: stage + detail + Start", /Assessment/.test(text("[data-as-card]")) && /Due/.test(text("[data-as-card]")) && !!q('[data-as-card] [data-r2="asWork"]'));
   click(q('[data-as-card] [data-r2="asWork"]'));
-  ok("C wizard in the drawer (work mode), 5 steps", !!q("#asMode [data-as-wizard]") && qa("#asMode [data-as-stage-box]").length === 3);
+  ok("C wizard in the profile Assessment tab (#178), 3 stage boxes", !!q("#asMode [data-as-wizard]") && qa("#asMode [data-as-stage-box]").length === 3);
   click(q('#asMode [data-asw="next"]')); ok("C step 1 needs trainer", /Choose the trainer/.test(text("#asMode")));
   setVal("#asWzTrainer", "u13"); click(q('#asMode [data-asw="next"]'));
   ok("C step 1 -> In progress, window = date + 7", X.open(P("p60")).status === "InProgress" && !!X.open(P("p60")).windowEnd);
@@ -121,7 +121,7 @@ J("../../features/clients/index.html", 1280, "Sales Executive", function () {
 ROLES.forEach(function (role) { WIDTHS.forEach(function (w) {
   J(AS, w, role, function (w, role) {
     if (role === "Sales Executive") { ok(role + " @" + w + " Assessments: no access state", !!q("[data-as-noaccess]")); return; }
-    ok(role + " @" + w + " Assessments: breadcrumb CRM › Assessments + title", /CRM\s*›\s*Assessments/.test(text("[data-crumbs]")) && text("[data-page-title]") === "Assessments");
+    ok(role + " @" + w + " #178 Assessments: title once (top bar + icon), no breadcrumb, help in the (i)", !q("[data-crumbs]") && !q("[data-page-title]") && /Assessments/.test(text(".tb-title")) && /45 days/.test(q(".tb-title [data-page-help]").dataset.tip));
     ok(role + " @" + w + " 5 stage cards (incl. Sent for review, #170) + table", qa("#asCards [data-card]").length === 5 && !!q("#asTable"));
     var picker = !!q("#asBranch"), fixed = !!q("[data-branch-fixed]");
     ok(role + " @" + w + " branch filter by scope (CEO / RM picker, CM / MXM text)", (role === "CEO" || role === "Regional Manager") ? picker && !fixed : fixed && !picker);
@@ -134,7 +134,7 @@ ROLES.forEach(function (role) { WIDTHS.forEach(function (w) {
 }); });
 J(AS, 1280, "MXM", function () {
   click(q('#asTable [data-act="work"]'));
-  ok("C wizard trainer dropdown has its own id (not the page's trainer filter)", qa('[id="asTrainer"]').length === 1 && qa('[id="asWzTrainer"]').length === 1);
+  ok("C wizard trainer dropdown has its own id (not the page's trainer filter)", qa('[id="asTrainer"]').length === 1 && qa('[id="asWzTrainer"]').length === 1, qa('[id="asTrainer"]').length + "/" + qa('[id="asWzTrainer"]').length + " " + !!q("#asMode") + " " + text("#asMode [data-as-subtitle]"));
   var dd = q('#asMode [data-sel="asWzTrainer"]') || q('[data-sel="asWzTrainer"]');
   ok("C wizard dropdown lists only this branch's trainers and selects", !!dd && !q('[data-sel="asWzTrainer"][data-val="u8"]') && (click(q('[data-sel="asWzTrainer"][data-val="u13"]')), q("#asWzTrainer").value === "u13"));
   A().closeAll();

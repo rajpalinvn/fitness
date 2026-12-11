@@ -21,8 +21,9 @@
   function head() {
     var root = "../../", u = S.open && App.byId(D.users, S.open), parts = [["Staff", root + "features/staff/availability.html"], ["Trainer availability", root + "features/staff/availability.html"]];
     if (u) parts.push([u.name, "#" + u.id]);
-    $("head").innerHTML = '<div class="ph-left">' + App.crumbsHtml(parts) + '<h1 class="page-title" data-page-title>' + esc(u ? u.name : "Trainer availability") + "</h1></div>" +
-      '<div class="stack"><span class="muted cell-sub">View only · trainers set slots and leave in the trainer app</span></div>';
+    App.setPageHelp("View only · trainers set slots and leave in the trainer app.");   // #178: help in the (i) next to the top-bar title
+    $("head").hidden = !u;   // top level: the top bar already says "Trainer availability"; a trainer's page is nested -> breadcrumb + name
+    $("head").innerHTML = u ? '<div class="ph-left">' + App.crumbsHtml(parts) + '<h1 class="page-title" data-page-title>' + esc(u.name) + "</h1></div>" : "";
   }
   function filters() {
     if (S.open) { $("filters").innerHTML = ""; return; }
@@ -52,7 +53,7 @@
   }
   function render() {
     var sc = scope();
-    if (!sc || sc === "None") { $("head").innerHTML = '<div class="ph-left">' + App.crumbsHtml([["Staff", "availability.html"], ["Trainer availability", "availability.html"]]) + '<h1 class="page-title">Trainer availability</h1></div>'; $("filters").innerHTML = ""; $("panel").innerHTML = '<div class="state" data-noaccess><h3>Trainer availability isn\'t part of your role</h3><p class="muted">Access comes from Settings › Roles &amp; permissions (row "View trainer availability"). Trainers see their own in the trainer app.</p></div>'; return; }
+    if (!sc || sc === "None") { $("head").innerHTML = ""; $("head").hidden = true; $("filters").innerHTML = ""; $("panel").innerHTML = '<div class="state" data-noaccess><h3>Trainer availability isn\'t part of your role</h3><p class="muted">Access comes from Settings › Roles &amp; permissions (row "View trainer availability"). Trainers see their own in the trainer app.</p></div>'; return; }
     if (S.open && trainers().map(function (u) { return u.id; }).indexOf(S.open) < 0) S.open = null;
     head(); filters();
     if (S.mode === "loading") { $("panel").innerHTML = '<div class="skeleton"></div><div class="skeleton"></div>'; return; }

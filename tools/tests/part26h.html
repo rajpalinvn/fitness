@@ -1,0 +1,150 @@
+<!doctype html>
+<html><head><meta charset="utf-8"></head><body><pre id="out">running</pre>
+<iframe id="f" style="width:1280px;height:900px"></iframe>
+<script>
+// Part 26h (#178): Assessment tab in the client profile (list -> form / read-only view in the same area), one entry everywhere,
+// split view removed, page title once (top bar + icon, help in an (i)), canvas layout (bars attached top / bottom, one width).
+var out = [], fr = document.getElementById("f");
+function ok(name, cond, extra) { out.push((cond ? "PASS " : "FAIL ") + name + (extra != null && !cond ? "  [" + extra + "]" : "")); }
+function W() { return fr.contentWindow; } function Dc() { return W().document; } function A() { return W().App; } function D() { return W().DUMMY; }
+function q(s) { return Dc().querySelector(s); } function qa(s) { return Dc().querySelectorAll(s); }
+function text(s) { var e = q(s); return e ? e.innerText : ""; }
+function click(el) { if (!el) throw new Error("missing element"); el.dispatchEvent(new (W().MouseEvent)("click", { bubbles: true })); }
+function key(k) { Dc().dispatchEvent(new (W().KeyboardEvent)("keydown", { key: k, bubbles: true })); }
+function rect(e) { return e.getBoundingClientRect(); }
+function badText() { return /\bnull\b|\bundefined\b|Jan 0001|\[object Object\]|NaN|Invalid Date/.exec(Dc().body.innerText); }
+var jobs = [];
+function J(url, w, role, fn) { jobs.push([url, w, role, fn]); }
+function run() {
+  if (!jobs.length) { document.getElementById("out").textContent = out.join("\n"); return; }
+  var j = jobs.shift(); fr.style.width = j[1] + "px";
+  fr.onload = function () { fr.onload = null; var ss = W().sessionStorage; ss.setItem("mock.role", j[2]); ss.setItem("mock.branch", "all"); ss.setItem("mock.person", ""); ss.setItem("mock.prefs", "{}");
+    fr.onload = function () { fr.onload = null; setTimeout(go, 900); }; fr.src = j[0] + (j[0].indexOf("?") > -1 ? "&" : "?") + "r=" + Date.now(); };
+  function go() { try { j[3](j[1], j[2]); } catch (e) { ok(j[2] + " @" + j[1] + " threw", false, e.message); } run(); }
+  fr.src = j[0];
+}
+var R = "../../features/", AL = R + "assessments/index.html", CL = R + "clients/index.html", TK = R + "tasks/index.html", TD = R + "today/index.html";
+// 1. split view gone
+J(AL + "?tab=split", 1280, "MXM", function () {
+  ok("1 no Split view tab; ?tab=split shows the List", !/Split view/.test(text("#asTabs")) && !!q("#asTable") && !q("#svList"));
+});
+// 2 + 3. tab, red dot, list
+J(CL, 1280, "CEO", function () {
+  A().openProfile("p60", { state: "normal" });
+  var tabs = Array.prototype.map.call(qa("#profileDrawer .pd-tabs .tab"), function (t) { return t.dataset.tabK; });
+  ok("2 client tab 'Assessment' right after Items", tabs.indexOf("assessment") === tabs.indexOf("items") + 1, tabs.join());
+  ok("2 red dot when an assessment is due / overdue", !!q('#profileDrawer .tab[data-tab-k="assessment"] [data-tab-dot]'));
+  A().openProfile("p1", { state: "normal" });
+  ok("2 leads have no Assessment tab", !q('#profileDrawer .tab[data-tab-k="assessment"]'));
+  var hist = D().people.filter(function (p) { var l = A().Assessment.list(p); return p.kind === "Client" && A().Assessment.open(p) && l.some(function (r) { return r.status === "Closed"; }); })[0];
+  A().openProfile(hist.id, { state: "normal", tab: "assessment" });
+  var items = qa("#profileDrawer [data-as-tab=list] .as-item");
+  ok("3 small line on top 'Every 45 days · this client's assessments'", /Every \d+ days · this client's assessments/.test(text("#profileDrawer .as-tab-line")));
+  ok("3 current one on top: 'Assessment #N · due …', finish-by line, chip, Start / Continue (blue)", items[0].classList.contains("as-current") && /Assessment #\d+ · due \d/.test(items[0].innerText) && /Finish by .* · (trainer|overdue|\d)/.test(items[0].innerText) && !!items[0].querySelector(".badge") && !!items[0].querySelector(".btn-primary[data-as-open]"));
+  ok("3 past ones below, newest first: 'Assessment #N · date', outcome chip, ›", items.length >= 2 && items[1].classList.contains("as-past") && /Assessment #\d+ · \d/.test(items[1].innerText) && !!items[1].querySelector(".badge-success") && !!items[1].querySelector("svg"), items.length);
+  var nums = Array.prototype.map.call(qa("#profileDrawer .as-past strong"), function (s) { return +/#(\d+)/.exec(s.textContent)[1]; });
+  ok("3 past newest first", nums.every(function (n, i) { return i === 0 || n < nums[i - 1]; }), nums.join());
+  // 5. past -> read-only view
+  click(items[1]);
+  ok("5 past -> read-only in the same tab: sub-header Back · 'Assessment #N · date' · outcome · Read only", /Back to assessment list/.test(text("#profileDrawer .as-subhead")) && /Assessment #\d+ · \d/.test(text("[data-as-subtitle]")) && !!q("#profileDrawer .as-subhead .badge-success") && /Read only/.test(text("[data-as-ro]")));
+  ok("5 numbers card + forms and notes card", !!q("[data-as-nums]") && !!q("[data-as-notes]"));
+  click(q("#profileDrawer .as-subhead [data-as-back]"));
+  ok("5 Back -> the tab's list (not the page)", !!q("#profileDrawer [data-as-tab=list]") && q("#profileDrawer").classList.contains("open"));
+  // only one item when no history
+  var one = D().people.filter(function (p) { var l = A().Assessment.list(p); return p.kind === "Client" && l.length === 1 && l[0].status !== "Closed"; })[0];
+  A().openProfile(one.id, { state: "normal", tab: "assessment" });
+  ok("3 no history -> only one item", qa("#profileDrawer [data-as-tab=list] .as-item").length === 1);
+  ok("no bad text", !badText(), badText());
+  A().closeAll();
+});
+// 4. form inside the tab + canvas layout add-on
+J(AL, 1280, "MXM", function () {
+  var top = q("#asTable").closest(".table-wrap"); W().scrollTo(0, 200); var sy = W().scrollY;
+  click(q('#asTable [data-act="work"][data-id="as1"]'));
+  ok("6 row Start -> profile drawer, Assessment tab, form open; header 'Back to Assessments'", !!q('#profileDrawer .tab.active[data-tab-k="assessment"]') && !!q("#asMode [data-as-wizard]") && text("[data-pd-back-label]") === "Back to Assessments");
+  ok("7 no separate work-mode drawer", !q(".dmode#asMode") && !q("#profileDrawer.in-mode"));
+  var sh = q("#asMode .as-subhead");
+  ok("4 sub-header: Back to assessment list · 'Assessment #N · Open' · chip · due / finish by / trainer on the right", /Back to assessment list/.test(sh.innerText) && /Assessment #\d+ · Open/.test(text("[data-as-subtitle]")) && !!sh.querySelector(".badge") && /Due .* · finish by .* · trainer/.test(text("[data-as-meta]")) && rect(q("[data-as-meta]")).right > rect(sh).right - 40);
+  ok("A1 sub-header attached directly under the tab row (no gap), border-bottom only", Math.abs(rect(sh).top - rect(q("#profileDrawer .pd-tabs")).bottom) < 2 && W().getComputedStyle(sh).borderTopWidth === "0px" && parseFloat(W().getComputedStyle(sh).borderBottomWidth) >= 1, rect(sh).top + " / " + rect(q("#profileDrawer .pd-tabs")).bottom);
+  var ft = q("#asMode .as-tab-foot");
+  ok("A2 footer = full-width bar at the bottom of the tab area (border-top)", Math.abs(rect(ft).bottom - rect(q("#profileDrawer .pd-scroll")).bottom) < 2 && Math.abs(rect(ft).width - rect(q("#profileDrawer .pd-scroll")).width) < 2 && parseFloat(W().getComputedStyle(ft).borderTopWidth) >= 1);
+  ok("4 footer: Cancel + primary", /Cancel/.test(ft.innerText) && !!ft.querySelector(".btn-primary"));
+  var bd = q("#asMode .as-tab-body");
+  ok("A2 the form area between the bars scrolls inside itself", W().getComputedStyle(bd).overflowY === "auto");
+  var L = rect(bd).left, Rr = rect(bd).right, pad = parseFloat(W().getComputedStyle(bd).paddingLeft);
+  var w = [q("#asMode .as-stages"), q("#asMode [data-as-msg]"), q("#asMode .as-tab-main")].map(function (e) { return [Math.round(rect(e).left - L), Math.round(Rr - rect(e).right)]; });
+  ok("A3 one width: stages, step message and section cards use the full tab width (same side padding)", w.every(function (x) { return Math.abs(x[0] - pad) < 3 && Math.abs(x[1] - pad) < 3 + 15; }), JSON.stringify(w) + " pad " + pad);
+  var secs = qa("#asMode .as-tab-main > .wm-sec");
+  ok("4 Trainer and Date cards side by side", secs.length === 2 && Math.abs(rect(secs[0]).top - rect(secs[1]).top) < 2 && rect(secs[0]).right < rect(secs[1]).left);
+  ok("A4 no duplicated 'Due … · by System · finish by …' line in the Trainer card", !/by System|finish by/.test(secs[0].innerText));
+  ok("4 each trainer shows the next free slot; Date has Today / Tomorrow / Pick date", Array.prototype.every.call(qa("#asWzTrainer option[value]:not([value=''])"), function (o) { return /next free/.test(o.textContent); }) && /Today[\s\S]*Tomorrow[\s\S]*Pick date/.test(text(".as-date-chips")));
+  ok("4 no duplicate client card on the right", !q("#asMode [data-client-card]"));
+  // steps 2-5 keep the layout
+  var s = q("#asWzTrainer"); s.value = s.querySelector("option[value]:not([value=''])").value; s.dispatchEvent(new (W().Event)("change", { bubbles: true }));
+  click(q('#asMode [data-asw="next"]'));
+  ok("A5 after assign: sub-header follows (In progress, trainer named)", /In progress/.test(text("[data-as-subtitle]")) && /trainer [A-Z]/.test(text("[data-as-meta]")));
+  [2, 3, 4, 5].forEach(function (st) {
+    var b = q("#asMode .as-tab-body"), shh = q("#asMode .as-subhead");
+    ok("A5 step " + st + ": bars attached, one width", !!b && Math.abs(rect(shh).top - rect(q("#profileDrawer .pd-tabs")).bottom) < 2 && Math.abs(rect(q("#asMode .as-stages")).width - (rect(b).width - 2 * parseFloat(W().getComputedStyle(b).paddingLeft))) < 18 && !/by System/.test(text("#asMode .as-tab-main")));
+    Array.prototype.forEach.call(qa("#asMode [data-as-file]"), function (i) { i.dispatchEvent(new (W().Event)("change", { bubbles: true })); });
+    if (st < 5) click(q('#asMode [data-asw="next"]'));
+  });
+  click(q('#asMode [data-asw="cancel"]') || q("#asMode .as-subhead [data-as-back]"));
+  click(q("[data-pd-back]"));
+  ok("6 header Back -> the Assessments page (filter + scroll kept)", !q("#profileDrawer.open") && !!q("#asTable") && Math.abs(W().scrollY - sy) < 2);
+  click(q("#asTable tr[data-id] td")); A().openProfile(A().profileId(), { state: "normal" });   // skip the 300 ms skeleton
+  ok("6 row click -> profile on the Assessment tab (list)", !!q('#profileDrawer .tab.active[data-tab-k="assessment"]') && !!q("#profileDrawer [data-as-tab=list]"));
+  A().closeAll();
+});
+// 7. same entry everywhere
+J(CL, 1280, "MXM", function () {
+  A().openProfile("p60", { state: "normal" }); click(q('#profileDrawer [data-work="assessment"]'));
+  ok("7 Work for this client -> Assessment tab with the form", !!q('#profileDrawer .tab.active[data-tab-k="assessment"]') && !!q("#asMode [data-as-wizard]"));
+  A().closeAll();
+});
+J(TK, 1280, "Club Manager", function () {
+  click(q('[data-tk-view="team"]')); click(q('#rows tr[data-kind="assessment"] [data-tk-open]'));
+  ok("7 Tasks -> profile Assessment tab with the form; header 'Back to Tasks'", !!q("#asMode [data-as-wizard]") && text("[data-pd-back-label]") === "Back to Tasks");
+  A().closeAll();
+});
+J(TD, 1280, "MXM", function () {
+  var b = q('[data-act="asWork"]');
+  if (b) { click(b); ok("7 Today -> profile Assessment tab with the form; header 'Back to Today'", !!q("#asMode [data-as-wizard]") && text("[data-pd-back-label]") === "Back to Today"); }
+  else ok("7 Today: no assessment row for MXM today (nothing to open)", true);
+  A().closeAll();
+});
+// 8. page title once
+["today", "followups", "tasks", "leads", "clients", "pt-clients", "assessments"].forEach(function (pg) {
+  J(R + pg + "/index.html", 1280, "CEO", function () {
+    ok("8 " + pg + ": title once in the top bar with its icon; no breadcrumb / big title on the page", !!q(".tb-title .title-ico") && !Array.prototype.some.call(qa(".main [data-crumbs], .main h1.page-title"), function (e) { return e.offsetWidth; }));
+  });
+});
+J(R + "staff/availability.html", 1280, "CEO", function () {
+  ok("8 Trainer availability: help line in the (i) next to the top-bar title", !!q(".tb-title [data-page-help]") && /trainer app/.test(q(".tb-title [data-page-help]").dataset.tip) && !Array.prototype.some.call(qa(".main [data-crumbs]"), function (e) { return e.offsetWidth; }));
+});
+J(R + "settings/values.html", 1280, "CEO", function () {
+  ok("8 nested page keeps its breadcrumb (Settings › General settings)", /Settings\s*›\s*General settings/.test(text("[data-crumbs]")));
+});
+// Tab S7 portrait
+J(AL, 712, "MXM", function () {
+  click(q('#asTable [data-act="work"][data-id="as1"]'));
+  ok("Tab S7 portrait: form in the tab, nothing wider than the screen", !!q("#asMode [data-as-wizard]") && Dc().documentElement.scrollWidth <= Dc().documentElement.clientWidth);
+  A().closeAll();
+});
+// #178 polish: People filter sized like the chips + opens below; legend gone; list view top bar attached under the tabs; 16 px gaps
+J(CL, 1280, "CEO", function () {
+  A().openProfile("p4", { state: "normal" });
+  var chip = q("#profileDrawer .tl-filters .chip"), btn = q("#profileDrawer [data-tl-person]")._dd.btn;
+  ok("P1 'Everyone' = same height as the chips", Math.abs(rect(btn).height - rect(chip).height) < 2, rect(btn).height + " / " + rect(chip).height);
+  click(btn); var m = q("#profileDrawer [data-tl-person]")._dd.menu;
+  ok("P1 its list opens directly below the button, left-aligned", rect(m).top >= rect(btn).bottom - 1 && Math.abs(rect(m).left - rect(btn).left) < 2, Math.round(rect(m).top) + " / " + Math.round(rect(btn).bottom));
+  key("Escape");
+  ok("P2 no legend line; chips carry colour dots; entry icons name their type", !q(".tl-legend") && qa("#profileDrawer .tl-filters .tl-dot").length === 4 && !!q("#profileDrawer .tl2-ico[data-tip]"));
+  ok("P3 tabs -> chips gap 16 px", Math.abs(rect(q("#profileDrawer .tl-filters")).top - rect(q("#profileDrawer .pd-tabs")).bottom - 16) < 2, rect(q("#profileDrawer .tl-filters")).top - rect(q("#profileDrawer .pd-tabs")).bottom);
+  A().openProfile("p60", { state: "normal", tab: "assessment" });
+  var sh = q("#profileDrawer [data-as-tab=list] .as-subhead");
+  ok("P4 list view: 'Every 45 days …' in a white bar directly under the tabs (same as the form / past view)", !!sh && /Every \d+ days/.test(sh.innerText) && Math.abs(rect(sh).top - rect(q("#profileDrawer .pd-tabs")).bottom) < 2);
+  A().closeAll();
+});
+run();
+</script></body></html>

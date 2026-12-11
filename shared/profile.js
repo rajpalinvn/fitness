@@ -150,6 +150,7 @@
     if (S.id !== id) { S.pkg = "all"; S.tab = "timeline"; S.filter = "all"; S.role = ""; S.mode = "note"; S.editing = false; }
     S.id = id; S.state = opts.state || "loading";
     if (opts.tab) S.tab = opts.tab;
+    if (opts.tab || S.id !== id) S.asView = opts.asOpen ? { id: opts.asOpen, mode: "form" } : null;   // #178: form open in the Assessment tab
     if (opts.pkg) S.pkg = opts.pkg;
     render();
     if (!drawer.classList.contains("open")) App.openDrawer("profileDrawer");
@@ -210,6 +211,7 @@
     // #172 C1/C2: ONE layout for lead, client and view-only (roLeft kept only as the old reference, not used).
     body.innerHTML = '<div class="pd-grid"><div class="pd-left">' + left(p, ro) + '</div><div class="pd-right">' + right(p, ro) + "</div></div>";
     App.fillIcons(body);
+    if (S.tab === "assessment" && S.asView && S.asView.mode === "form") mountAssess(p);
     body.querySelectorAll("select").forEach(function (s) { App.enhanceSelect(s); });
     body.querySelectorAll('input[type="date"]').forEach(App.enhanceDate);
   }
@@ -400,7 +402,7 @@
     }
     var AS = App.Assessment, r = AS && AS.open(p);
     if (r) rows.push(workRow("assessment", "Assessment", esc(AS.detail(r)), AS.overdue(r) ? "Overdue" : r.status === "Due" ? "Due" : AS.inReview(r) ? "Sent for review" : "In progress",
-      AS.overdue(r) ? "badge-danger" : r.status === "Due" ? "badge-warning" : "badge-info", AS.canWork(r) ? 'data-r2="asWork" data-id="' + r.id + '"' : tasks));
+      AS.overdue(r) ? "badge-danger" : r.status === "Due" ? "badge-warning" : "badge-info", AS.canWork(r) ? 'data-r2="asWork" data-id="' + r.id + '"' : 'data-tab-k="assessment"'));   // #178: the Assessment tab
     var pr = ptRow(p); if (pr) rows.push(pr);
     return rows;
   }
@@ -734,6 +736,7 @@
     if (isClient(p)) t.push({ k: "membership", t: "Plans" });   // #139 (was "Packages", #138 C): key stays "membership" (deep links)
     // #164 Part 22: Transactions (every money entry) + Items (key fob, free items, accessories). Plans = packages only.
     if (isClient(p) && App.Txn) t.push({ k: "txn", t: "Transactions" }, { k: "items", t: "Items" });
+    if (isClient(p) && App.Assessment) { var ar = App.Assessment.open(p); t.push({ k: "assessment", t: "Assessment", dot: !!ar && (ar.status === "Due" || App.Assessment.overdue(ar)) }); }   // #178
     return t;
   }
   function right(p, ro) {
@@ -742,10 +745,11 @@
     if (!tabs.some(function (t) { return t.k === S.tab; })) S.tab = "timeline";
     var html = '<div class="tabs pd-tabs" role="tablist">' + tabs.map(function (t) {
       return '<button class="tab' + (t.k === S.tab ? " active" : "") + '" role="tab" aria-selected="' + (t.k === S.tab) + '" data-tab-k="' + t.k + '">' +
-        t.t + (t.n ? ' <span class="tab-count">' + t.n + "</span>" : "") + "</button>";
+        t.t + (t.n ? ' <span class="tab-count">' + t.n + "</span>" : "") + (t.dot ? '<span class="tab-dot" data-tab-dot aria-label="due"></span>' : "") + "</button>";
     }).join("") + "</div>";
-    var panel = { timeline: timelinePanel, tasks: tasksPanel, details: detailsPanel, docs: docsPanel, membership: membershipPanel, txn: txnPanel, items: itemsPanel }[S.tab](p);
-    return html + '<div class="pd-scroll" role="tabpanel">' + panel + "</div>";   // #172 C3: no composer; the timeline gets the full height
+    var panel = { timeline: timelinePanel, tasks: tasksPanel, details: detailsPanel, docs: docsPanel, membership: membershipPanel, txn: txnPanel, items: itemsPanel, assessment: assessPanel }[S.tab](p);
+    var flush = S.tab === "assessment";   // #178: form / past view = bars attached top and bottom, only the middle scrolls
+    return html + '<div class="pd-scroll' + (flush ? " pd-scroll-flush" : "") + '" role="tabpanel">' + panel + "</div>";   // #172 C3: no composer; the timeline gets the full height
   }
 
   // ---------- Timeline (#137 D) ----------
@@ -753,6 +757,7 @@
   // Colours: blue follow-up · violet PT / trial · green sale / message · amber note · grey owner / system · red lost.
   var FILTERS = [["all", "All"], ["followups", "Follow-ups"], ["notes", "Notes"], ["whatsapp", "WhatsApp"], ["milestones", "Milestones"]];
   var ROLE_ORDER = ["SE", "SM", "MXM", "TR", "CM", "RM", "CEO", "FIN", "System"];
+  var TYPE_NAME = { blue: "Follow-up", violet: "PT / trial", green: "Sale / message", amber: "Note", grey: "Owner / system", red: "Lost" };
   var LEGEND = [["blue", "Follow-up"], ["violet", "PT / trial"], ["green", "Sale / message"], ["amber", "Note"], ["grey", "Owner / system"], ["red", "Lost"]];
   function events(p) {
     var ev = [];
@@ -863,10 +868,11 @@
     all.forEach(function (e) { var k = byKey(e); if (!seen[k]) { seen[k] = 1; ppl.push(k); } });
     if (S.role && ppl.indexOf(S.role) < 0) S.role = "";
     var html = '<div class="chips tl-filters" role="group" aria-label="Filter timeline">' + FILTERS.map(function (f) {
-      return '<button class="chip' + (S.filter === f[0] ? " selected" : "") + '" aria-pressed="' + (S.filter === f[0]) + '" data-tl-filter="' + f[0] + '">' + f[1] +
+      var dot = { followups: "blue", notes: "amber", whatsapp: "green", milestones: "grey" }[f[0]];   // #178: the meaning sits on the chip (no legend line)
+      return '<button class="chip' + (S.filter === f[0] ? " selected" : "") + '" aria-pressed="' + (S.filter === f[0]) + '" data-tl-filter="' + f[0] + '">' + (dot ? '<span class="tl-dot c-' + dot + '" aria-hidden="true"></span>' : "") + f[1] +
         ' <span class="chip-count">' + count(f[0]) + "</span></button>";
     }).join("") +
-      '<span class="tl-people" data-tl-people><select class="input" data-tl-person data-search aria-label="Entries by"><option value="">Everyone</option>' +
+      '<span class="tl-people" data-tl-people><select class="input" data-tl-person data-search data-below aria-label="Entries by"><option value="">Everyone</option>' +
         ppl.sort(function (a, b) { return a === "system" ? 1 : b === "system" ? -1 : App.userName(a).localeCompare(App.userName(b)); }).map(function (k) {
           var u = k !== "system" && App.byId(D.users, k);
           return '<option value="' + k + '"' + (S.role === k ? " selected" : "") + ">" + esc(u ? u.name + " · " + App.roleShort(u) : "System") + "</option>";
@@ -884,16 +890,16 @@
       }).join("");
     }
     var list = all.filter(function (e) { return (S.filter === "all" || cat(e).f === S.filter) && (!S.role || byKey(e) === S.role); });
-    if (!list.length) return html + '<div class="state">' + (S.filter === "all" && !S.role ? "No history yet." : "Nothing here yet.") + " Use Note above to add one.</div>" + legend();
+    if (!list.length) return html + '<div class="state">' + (S.filter === "all" && !S.role ? "No history yet." : "Nothing here yet.") + " Use Note above to add one.</div>";
     var last = "", rows = "";
     list.forEach(function (e) {
       var lab = dayLabel(e.at), k = cat(e);
       if (lab !== last) { rows += '<li class="tl2-day"><span></span><span class="tl2-rail"></span><span class="tl-group-label">' + esc(lab) + "</span></li>"; last = lab; }
       rows += '<li class="tl2-item" data-kind="' + k.c + '"><span class="tl2-time">' + esc(App.fmtTime(e.at)) + "</span>" +
-        '<span class="tl2-rail"><span class="tl2-ico c-' + k.c + '">' + icon(k.ic, "ico-sm") + "</span></span>" +
+        '<span class="tl2-rail"><span class="tl2-ico c-' + k.c + '" tabindex="0" data-tip="' + esc(TYPE_NAME[k.c] || "Entry") + '">' + icon(k.ic, "ico-sm") + "</span></span>" +
         '<div class="tl2-box">' + entryBox(e) + "</div></li>";
     });
-    return html + '<ol class="tl2">' + rows + "</ol>" + legend();
+    return html + '<ol class="tl2">' + rows + "</ol>";   // #178: legend line removed; colours explained on the chips and the icon tooltips
   }
   function legend() {
     return '<div class="tl-legend" aria-label="Colour legend">' + LEGEND.map(function (l) { return '<span><span class="tl-dot c-' + l[0] + '"></span>' + l[1] + "</span>"; }).join("") + "</div>";
@@ -910,6 +916,84 @@
   }
 
   // #172 C3: the composer under the timeline is gone: Note / Follow-up are buttons in the action row (App.addNote, App.Followup.openAdd).
+
+  // ---------- #178 Assessment tab (clients): list -> form / read-only view in the same tab area ----------
+  function asNo(p, r) { return App.Assessment.list(p).indexOf(r) + 1; }
+  function asTail(r) { var AS = App.Assessment, left = AS.daysLeft(r); return left < 0 ? "overdue " + (-left) + (left === -1 ? " day" : " days") : left === 0 ? "last day today" : left + (left === 1 ? " day left" : " days left"); }
+  function asMeta(r) {
+    return "Due " + App.fmtIsoDate(r.dueDate).replace(/ \d{4}$/, "") + " · finish by " + App.fmtIsoDate(App.Assessment.windowEnd(r)).replace(/ \d{4}$/, "") + " · " +
+      (r.trainerUserId ? "trainer " + App.firstName(App.byId(D.users, r.trainerUserId)) : "trainer not set");
+  }
+  function asDelta(r, prev) {
+    var n = r.numbers || {}, o = (prev && prev.numbers) || {}, out = [];
+    [["weight", "weight", " kg"], ["fat", "body fat", "%"]].forEach(function (x) {
+      if (n[x[0]] == null) return; out.push(x[1] + " " + (o[x[0]] != null ? o[x[0]] + " → " : "") + n[x[0]] + x[2]);
+    });
+    return out.join(" · ");
+  }
+  function closedDate(r) { return App.fmtIsoDate(new Date(r.closedAt).toISOString().slice(0, 10)); }
+  function assessPanel(p) {
+    var AS = App.Assessment, all = AS.list(p);
+    if (S.asView && S.asView.mode === "form") return '<div class="as-tab" data-as-tab="form" id="asMode"></div>';
+    if (S.asView && S.asView.mode === "view") return asView(p, App.byId(D.assessments, S.asView.id));
+    var cur = AS.open(p), past = all.filter(function (r) { return r.status === "Closed"; }).slice().reverse();
+    var html = '<div class="as-tab" data-as-tab="list"><div class="as-subhead"><span class="muted as-tab-line">Every ' + (App.setting("assessEveryDays") || 45) + " days · this client's assessments</span></div><div class=\"as-tab-body as-list-body\">";
+    if (cur) {
+      var can = AS.canWork(cur);
+      html += '<div class="card as-item as-current" data-as-item="' + cur.id + '"><div class="as-item-main"><strong>Assessment #' + asNo(p, cur) + " · due " + esc(App.fmtIsoDate(cur.dueDate)) + "</strong>" +
+        '<span class="cell-sub' + (AS.overdue(cur) ? " text-danger" : "") + '">Finish by ' + esc(App.fmtIsoDate(AS.windowEnd(cur)).replace(/ \d{4}$/, "")) + " · " + (cur.trainerUserId ? "trainer " + esc(App.firstName(App.byId(D.users, cur.trainerUserId))) : "trainer not set") + " · " + esc(asTail(cur)) + "</span></div>" +
+        '<span class="stack">' + AS.badge(cur) + AS.reviewChip(cur) + (can ? '<button class="btn btn-sm btn-primary" data-as-open="' + cur.id + '">' + (cur.status === "Due" ? "Start" : "Continue") + "</button>" : '<button class="btn btn-sm" data-as-view="' + cur.id + '">View</button>') + "</span></div>";
+    }
+    past.forEach(function (r) {
+      var o = AS.outcome(r.outcome), prev = all[all.indexOf(r) - 1];
+      html += '<button type="button" class="card as-item as-past" data-as-view="' + r.id + '"><span class="as-item-main"><strong>Assessment #' + asNo(p, r) + " · " + esc(closedDate(r)) + "</strong>" +
+        '<span class="cell-sub">' + esc([r.trainerUserId ? App.firstName(App.byId(D.users, r.trainerUserId)) : null, asDelta(r, prev)].filter(Boolean).join(" · ") || "No numbers saved") + "</span></span>" +
+        '<span class="stack"><span class="badge badge-success">' + esc(o ? o.name : "Closed") + "</span>" + icon("chevron-right", "ico-sm") + "</span></button>";
+    });
+    if (!cur && !past.length) html += '<div class="state"><h3>No assessments yet</h3><p class="muted">The system opens one on the join date, then every ' + (App.setting("assessEveryDays") || 45) + " days.</p></div>";
+    return html + "</div></div>";
+  }
+  function asSubhead(title, chips, meta) {
+    return '<div class="as-subhead"><button class="btn btn-sm dm-back" data-as-back>' + icon("chevron-left", "ico-sm") + "<span>Back to assessment list</span></button>" +
+      '<strong class="as-subtitle" data-as-subtitle data-dm-title>' + esc(title) + "</strong>" + chips + '<span class="as-meta muted" data-as-meta>' + esc(meta || "") + "</span></div>";
+  }
+  function asView(p, r) {
+    var AS = App.Assessment, o = AS.outcome(r.outcome), n = r.numbers || {}, closed = r.status === "Closed";
+    var nums = [["height", "Height", "cm"], ["weight", "Weight", "kg"], ["fat", "Body fat", "%"], ["muscle", "Muscle / lean mass", "kg"], ["visceral", "Visceral fat", "level"], ["waist", "Waist", "cm"]]
+      .filter(function (x) { return n[x[0]] != null; });
+    var forms = D.assessForms.filter(function (f) { return r.forms && r.forms[f.id]; });
+    return '<div class="as-tab" data-as-tab="view">' + asSubhead("Assessment #" + asNo(p, r) + " · " + (closed ? closedDate(r) : App.fmtIsoDate(r.dueDate)),
+        (closed ? '<span class="badge badge-success">' + esc(o ? o.name : "Closed") + "</span>" : AS.badge(r)) + '<span class="badge" data-as-ro>Read only</span>', closed ? (r.trainerUserId ? "Trainer " + App.userName(r.trainerUserId) : "") : asMeta(r)) +
+      '<div class="as-tab-body"><div class="as-cards">' +
+        '<section class="card wm-sec" data-as-nums><h4 class="wm-sec-title">Numbers</h4>' + (nums.length ? '<dl class="wm-kv">' + nums.map(function (x) { return "<dt>" + x[1] + "</dt><dd>" + esc(n[x[0]]) + " " + x[2] + "</dd>"; }).join("") + "</dl>" : '<p class="muted">No numbers saved.</p>') + "</section>" +
+        '<section class="card wm-sec" data-as-notes><h4 class="wm-sec-title">Forms and notes</h4><dl class="wm-kv"><dt>Forms</dt><dd>' + (forms.length ? esc(forms.map(function (f) { return f.name; }).join(", ")) : "None uploaded") + "</dd>" +
+          "<dt>Doctor clearance</dt><dd>" + esc(App.empty(r.doctor, "Not set")) + "</dd><dt>Goal</dt><dd>" + esc(App.empty(r.goal, "—")) + "</dd><dt>Strengths</dt><dd>" + esc(App.empty(r.strengths, "—")) + "</dd>" +
+          "<dt>Weak points</dt><dd>" + esc(App.empty(r.weak, "—")) + "</dd>" + (closed ? "<dt>Outcome note</dt><dd>" + esc(App.empty(r.outcomeNote, "—")) + "</dd><dt>Closed by</dt><dd>" + esc(App.userTag(r.closedBy)) + "</dd>" : "") + "</dl></section>" +
+      "</div></div></div>";
+  }
+  // The form (the same step wizard) inside the tab: sub-header + stages + step message + section cards side by side + footer.
+  function mountAssess(p) {
+    var host = drawer.querySelector("[data-as-tab=form]"); if (!host) return;
+    var AS = App.Assessment, r = App.byId(D.assessments, S.asView.id);
+    host.innerHTML = asSubhead("Assessment #" + asNo(p, r), (AS.overdue(r) ? '<span class="badge badge-danger" data-as-overdue>Overdue · ' + esc(asTail(r).replace("overdue ", "")) + "</span>" : AS.badge(r)), asMeta(r)) +
+      '<div class="as-tab-body" data-as-body></div><div class="as-tab-foot" data-as-foot></div>';
+    App.fillIcons(host);
+    var title = host.querySelector("[data-as-subtitle]"), body = host.querySelector("[data-as-body]"), foot = host.querySelector("[data-as-foot]");
+    var chipHtml = function () { return AS.overdue(r) ? '<span class="badge badge-danger" data-as-overdue>Overdue · ' + esc(asTail(r).replace("overdue ", "")) + "</span>" : AS.badge(r) + AS.reviewChip(r); };
+    var box = { title: title, body: body, foot: foot, backLabel: "Back to assessment list",
+      onDraw: function () {   // the sub-header follows every step (status chip, trainer, finish by)
+        var sh = host.querySelector(".as-subhead"), m = sh.querySelector("[data-as-meta]");
+        Array.prototype.forEach.call(sh.querySelectorAll(":scope > .badge"), function (b) { b.remove(); });
+        title.insertAdjacentHTML("afterend", chipHtml()); m.textContent = asMeta(r);
+      },
+      exit: function () { S.asView = null; render(); },
+      success: function (o) {
+        body.innerHTML = App.successCard(o); var nx = o.next || [];
+        foot.innerHTML = '<span></span><span class="stack"><button class="btn' + (nx.length ? "" : " btn-primary") + '" data-as-back data-asw="done">Back to assessment list</button>' + nx.map(function (b, i) { return '<button class="btn btn-primary" data-ok-next="' + i + '">' + esc(b.label) + "</button>"; }).join("") + "</span>";
+        Array.prototype.forEach.call(foot.querySelectorAll("[data-ok-next]"), function (b) { b.onclick = function () { nx[+b.dataset.okNext].act(); }; });
+      } };
+    AS.wizard(r.id, { box: box, inTab: true, titlePrefix: "Assessment #" + asNo(p, r) });
+  }
 
   // ---------- Tasks ----------
   function tasksOf(p) { return D.workTasks.filter(function (t) { return t.personId === p.id; }); }
@@ -1375,11 +1459,18 @@
 
   // ---------- events ----------
   function onClick(e) {
+    var ab = e.target.closest("[data-as-open],[data-as-view],[data-as-back]");
+    if (ab && drawer.contains(ab)) {   // #178 Assessment tab navigation (Back = the tab's list, never the page)
+      if (ab.dataset.asOpen) S.asView = { id: ab.dataset.asOpen, mode: "form" };
+      else if (ab.dataset.asView) S.asView = { id: ab.dataset.asView, mode: "view" };
+      else S.asView = null;
+      render(); var ps = drawer.querySelector(".pd-scroll"); if (ps) ps.scrollTop = 0; return;
+    }
     var tf = e.target.closest("[data-txn-f]"); if (tf && drawer.contains(tf)) { S.txnF = tf.dataset.txnF; render(); return; }   // #164 Transactions filter
     var t = e.target.closest("[data-pd],[data-tab-k],[data-pkg-k],[data-tl-filter],[data-tl-role],[data-mode]"); if (!t || t.disabled) return;
     var p = P();
     if (t.dataset.pkgK) { S.pkg = t.dataset.pkgK; render(); var np = drawer.querySelector('[data-pkg-k="' + S.pkg + '"]'); if (np) np.focus(); return; }
-    if (t.dataset.tabK) { S.tab = t.dataset.tabK; S.editing = false; render(); var ps = drawer.querySelector(".pd-scroll"); if (ps) ps.classList.add("fx-fade"); var nt = drawer.querySelector('[data-tab-k="' + S.tab + '"]'); if (nt) nt.focus(); return; }
+    if (t.dataset.tabK) { S.tab = t.dataset.tabK; S.editing = false; S.asView = null; render(); var ps = drawer.querySelector(".pd-scroll"); if (ps) ps.classList.add("fx-fade"); var nt = drawer.querySelector('[data-tab-k="' + S.tab + '"]'); if (nt) nt.focus(); return; }
     if (t.dataset.tlFilter) { S.filter = t.dataset.tlFilter; render(); return; }
     if (t.dataset.tlRole !== undefined) { S.role = t.dataset.tlRole; render(); return; }
 
@@ -1628,6 +1719,6 @@
   });
 
   // Re-render when data changes anywhere (outcome saved, owner changed, …)
-  document.addEventListener("mock:data", function () { if (drawer && drawer.classList.contains("open") && !S.editing) render(); });
+  document.addEventListener("mock:data", function () { if (drawer && drawer.classList.contains("open") && !S.editing && !(S.tab === "assessment" && S.asView && S.asView.mode === "form")) render(); });
   document.addEventListener("mock:context", function () { if (drawer && drawer.classList.contains("open")) render(); });
 })();

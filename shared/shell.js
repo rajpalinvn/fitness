@@ -73,6 +73,15 @@
     [/pay|money|bill|price|amount|collect|cash|receipt/i, "card"], [/package|plan|membership|pt\b|item|stock|tag/i, "tag"], [/display|view/i, "eye"], [/branch|club|setup|region/i, "building"],
     [/follow|call|contact/i, "followups"], [/note|detail|summary|about/i, "note"], [/role|permission|access|setting|rule/i, "shield"], [/key|fob|corporate/i, "key"]];
   App.titleIcon = function (txt) { for (var i = 0; i < TITLE_WORDS.length; i++) if (TITLE_WORDS[i][0].test(txt)) return TITLE_WORDS[i][1]; return "info"; };
+  // #178: page help lines live in an (i) next to the top-bar title (shared tooltip), not as a line on the page.
+  App.setPageHelp = function (text) {
+    App._pageHelp = text || "";
+    var t = document.querySelector(".tb-title"); if (!t) return;
+    var b = t.querySelector("[data-page-help]");
+    if (!text) { if (b) b.remove(); return; }
+    if (!b) { b = document.createElement("button"); b.type = "button"; b.className = "tb-help"; b.setAttribute("data-page-help", ""); b.setAttribute("aria-label", "About this page"); t.appendChild(b); }
+    b.innerHTML = App.icon("info", "ico-sm"); b.setAttribute("data-tip-title", (t.querySelector(".tb-title-text") || t).textContent.trim()); b.setAttribute("data-tip", text);
+  };
   App.decorateTitles = function (root) {
     var list = (root || document).querySelectorAll ? (root || document).querySelectorAll(TITLE_SEL) : [];
     Array.prototype.forEach.call(list, function (h) {
@@ -378,6 +387,7 @@
       .filter(function (n) { return n.key === active; })[0] || {}).label || "";
     var navIco = (GROUPS.concat([{ items: [SETTINGS] }]).reduce(function (a, g) { return a.concat(g.items); }, []).filter(function (n) { return n.key === active; })[0] || {}).key;
     $(".tb-title", app).innerHTML = (title ? '<span class="title-ico" aria-hidden="true">' + App.icon(ICONS[navIco] ? navIco : "info") + "</span>" : "") + '<span class="tb-title-text">' + esc(title) + "</span>";   // #176: icon next to every page title
+    if (App._pageHelp) App.setPageHelp(App._pageHelp);
     var tmp = document.createElement("div");
     tmp.innerHTML =
       '<div class="tb-right">' +
@@ -461,11 +471,13 @@
     var vw = document.documentElement.clientWidth, vh = window.innerHeight, gap = 4;
     var lo = Math.max(0, box.left), hi = Math.min(vw, box.right || vw);
     menu.style.minWidth = r.width + "px"; menu.style.maxWidth = Math.max(r.width, hi - lo - 2 * gap) + "px";
+    var anchored = !!wrap.querySelector("[data-below]");   // #178: anchored lists keep the button's left edge; they get narrower instead
+    if (anchored) menu.style.maxWidth = Math.max(r.width, hi - r.left - gap) + "px";
     var w = menu.offsetWidth, h = menu.offsetHeight, x = r.left;
-    if (x + w > hi - gap) x = Math.max(lo + gap, hi - gap - w);
+    if (!anchored && x + w > hi - gap) x = Math.max(lo + gap, hi - gap - w);
     var below = vh - r.bottom - gap, above = r.top - gap;
     menu.style.left = x + "px";
-    if (h > below && above > below) { menu.style.top = "auto"; menu.style.bottom = (vh - r.top + gap) + "px"; menu.style.maxHeight = above - gap + "px"; }
+    if (h > below && above > below && !wrap.querySelector("[data-below]")) { menu.style.top = "auto"; menu.style.bottom = (vh - r.top + gap) + "px"; menu.style.maxHeight = above - gap + "px"; }
     else { menu.style.top = (r.bottom + gap) + "px"; menu.style.maxHeight = Math.max(160, below - gap) + "px"; }
     // a transformed ancestor (drawer slide-in) moves "fixed" boxes: correct by the measured offset
     var m2 = menu.getBoundingClientRect(), dx = m2.left - x, wantTop = menu.style.top !== "auto" ? r.bottom + gap : null;

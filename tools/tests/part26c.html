@@ -143,15 +143,14 @@ J(SET, 1280, "CEO", function () {
   ok("C6 old preset words still read (large -> 112 %)", A().textPct("large") === 112 && A().searchPx("wide") === 480);
   A().resetPrefs();
 });
-// C7 assessment: section cards, panel aligned to the form top, shared header with status chip
+// C7 assessment (#178: in the profile's Assessment tab): section cards side by side, sub-header, footer in the tab
 J(AL, 1280, "MXM", function () {
   click(q('#asTable [data-act="work"][data-id="as1"]'));
-  var secs = qa("#asMode .wm-main > .wm-sec");
+  var secs = qa("#asMode .as-tab-main > .wm-sec");
   ok("C7 body = section cards (Trainer, Date)", secs.length >= 2 && /Trainer/.test(secs[0].innerText) && /Date/.test(secs[1].innerText), secs.length);
-  ok("C7 right panel top = form top", Math.abs(rect(q("#asMode .wm-panel")).top - rect(q("#asMode .wm-main")).top) < 2);
-  ok("C7 work-mode header: back · avatar · name · status chip › title", !!q("#asMode .dm-head [data-head-status]") && !!q("#asMode .dm-head .dm-av"));
-  var f = q("#asMode > .drawer-foot .btn-primary");
-  ok("C7 footer buttons end at the form column (not the far corner)", rect(f).right <= rect(q("#asMode .wm-main")).right + 2, rect(f).right + " / " + rect(q("#asMode .wm-main")).right);
+  ok("C7 profile header keeps back · avatar · name · status chip", !!q("#profileDrawer .pd-head [data-head-status]") && !!q("#profileDrawer .pd-head .dm-av"));
+  var f = q("#asMode .as-tab-foot .btn-primary");
+  ok("C7 footer buttons inside the tab area", rect(f).right <= rect(q("#asMode")).right + 2);
   A().closeAll();
 });
 // C8 top bar fits at 1024 for every role
@@ -224,20 +223,10 @@ J(CL, 1280, "CEO", function () {
   ok("H work-mode header: same parts (back · icon · title · person) and height", !!q("#profileDrawer .dmode .dm-head .hd-ico") && !!q("#profileDrawer .dmode [data-head-status]") && Math.abs(h1 - parseFloat(W().getComputedStyle(Dc().documentElement).getPropertyValue("--topbar-height"))) < 2, h1);
   A().closeAll();
 });
-// add-on 2 B: context panel sticky + scrolls inside, 4 lines + Show more, View all, under the form below 1280
+// add-on 2 B -> #178: the assessment form lives in the profile tab; the left column shows the client, so no context panel there
 J(AL, 1280, "MXM", function () {
   click(q('#asTable [data-act="work"][data-id="as1"]'));
-  var pn = q("#asMode .wm-panel");
-  ok("B panel sticky and scrolls inside itself", W().getComputedStyle(pn).position === "sticky" && W().getComputedStyle(pn).overflowY === "auto");
-  var card = q("#asMode [data-client-card]");
-  ok("B client card: 4 lines visible, the rest behind 'Show more'", card.querySelectorAll(":scope > .wm-kv dt").length === 4 && /Show more/.test(text("#asMode [data-wm-more] summary")));
-  click(q("#asMode [data-wm-viewall]"));
-  ok("B 'View all' opens the profile on its Tasks tab", !q("#asMode") && !!q('#profileDrawer .pd-tabs .tab.active[data-tab-k="tasks"]'));
-  A().closeAll();
-});
-J(AL, 1138, "MXM", function () {
-  click(q('#asTable [data-act="work"][data-id="as1"]'));
-  ok("B below 1280 the panel moves under the form", rect(q("#asMode .wm-panel")).top >= rect(q("#asMode .wm-main")).bottom - 1);
+  ok("#178 no duplicate client card / context panel next to the assessment form", !q("#asMode [data-client-card]") && !q("#asMode .wm-panel") && !!q("#profileDrawer .pd-left .pc-head"));
   A().closeAll();
 });
 run();

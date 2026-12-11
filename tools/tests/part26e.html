@@ -23,45 +23,11 @@ function run() {
   fr.src = j[0];
 }
 var SV = "../../features/assessments/index.html?tab=split";
+// #178: the split-view pilot (#175) is removed (rule: never two pages / views for one job). An old ?tab=split link shows the List.
 J(SV, 1280, "MXM", function () {
-  ok("E tab 'Split view (pilot)' next to List and Effort report (List kept)", /List/.test(text("#asTabs")) && /Split view \(pilot\)/.test(text("#asTabs")) && /Effort report/.test(text("#asTabs")));
-  var cards = qa("#svList [data-sv]");
-  ok("E narrow list of cards: name, client no, status chip, due", cards.length > 2 && !!cards[0].querySelector(".badge") && /CL-/.test(cards[0].innerText) && /Due|Closed/.test(cards[0].innerText));
-  ok("E list on the left, pane on the right", rect(q("#svList")).right <= rect(q("#svPane")).left + 1);
-  ok("E desktop: the first one opens on the right", !!q("#svPane .sv-head") && cards[0].classList.contains("selected"));
-  ok("E pane header: icon + bold title + 'n of N' · avatar · name · status · ‹ ›", !!q("#svPane .hd-ico") && /Assessment/.test(text("#svTitle")) && /1 of \d+/.test(text("#svPane .hd-pos")) && !!q("#svPane .dm-av") && !!q("#svPane [data-head-status]") && qa("#svPane .hd-navbtn").length === 2);
-  ok("E the wizard works inside the pane (stepper + section cards)", !!q("#svPane .as-stages") && qa("#svPane .wm-sec").length >= 1 && !!q("#svPane [data-sv-foot] .btn-primary"));
-  ok("E no drawer opened", !q("#profileDrawer.open"));
-  var L = q("#svList"); L.scrollTop = 120; var top = L.scrollTop;
-  click(cards[2]);
-  ok("E picking another card switches the pane without closing", cards[2].classList.contains("selected") && !cards[0].classList.contains("selected") && A().AssessPage.state.sel === cards[2].dataset.sv && !!q("#svPane .sv-head"));
-  ok("E the list keeps its scroll", Math.abs(q("#svList").scrollTop - top) < 2, q("#svList").scrollTop + " vs " + top);
-  key("j"); ok("E J = next", A().AssessPage.state.sel === qa("#svList [data-sv]")[3].dataset.sv);
-  key("k"); ok("E K = previous", A().AssessPage.state.sel === qa("#svList [data-sv]")[2].dataset.sv);
-  click(q('#asCards [data-card="overdue"]'));
-  ok("E filter (card Overdue) narrows the list and keeps the open pane", Array.prototype.every.call(qa("#svList [data-sv]"), function (c) { return /Overdue/.test(c.innerText); }) && !!q("#svPane .sv-head"));
-  click(q('#asCards [data-card="overdue"]'));
-  ok("E back button hidden on desktop (the list is visible)", W().getComputedStyle(q("#svPane .dm-back")).display === "none");
-  ok("no bad text", !badText(), badText());
-});
-J(SV, 1280, "MXM", function () {
-  var c = Array.prototype.find.call(qa("#svList [data-sv]"), function (x) { var r = A().byId(D().assessments, x.dataset.sv); return r.status === "Due" && !A().Assessment.overdue(r); });
-  click(c);
-  var s = q("#asWzTrainer"); s.value = s.querySelector('option[value]:not([value=""])').value; s.dispatchEvent(new (W().Event)("change", { bubbles: true }));
-  click(q('#svPane [data-asw="next"]'));
-  var r = A().byId(D().assessments, c.dataset.sv);
-  ok("E assign in the pane: status In progress, pane stays on it, list updated", r.status === "InProgress" && A().AssessPage.state.sel === r.id && /In progress/.test(text('#svList [data-sv="' + r.id + '"]')) && !!q("#svPane .sv-head"), [r.status, A().AssessPage.state.sel === r.id, text('#svList [data-sv="' + r.id + '"]').replace(/\s+/g, " "), !!q("#svPane .sv-head"), text("#svPane .error")].join(" | "));
-});
-J(SV, 712, "MXM", function () {
-  ok("E tablet: list only until one is picked", W().getComputedStyle(q("#svList")).display !== "none" && W().getComputedStyle(q("#svPane")).display === "none");
-  click(q("#svList [data-sv]"));
-  ok("E tablet: picked -> list hides, pane with '← Back to Assessments'", W().getComputedStyle(q("#svList")).display === "none" && W().getComputedStyle(q("#svPane")).display !== "none" && W().getComputedStyle(q("#svPane .dm-back")).display !== "none" && /Back to Assessments/.test(text("#svPane .dm-back")));
-  click(q("#svPane [data-sv-back]"));
-  ok("E tablet: Back shows the list again", W().getComputedStyle(q("#svList")).display !== "none");
-  ok("E tablet: nothing wider than the screen", Dc().documentElement.scrollWidth <= Dc().documentElement.clientWidth);
-});
-J(SV, 1024, "MXM", function () {
-  ok("E 1024: list + pane side by side, nothing wider than the screen", rect(q("#svList")).right <= rect(q("#svPane")).left + 1 && Dc().documentElement.scrollWidth <= Dc().documentElement.clientWidth);
+  ok("#178 no 'Split view' tab; tabs = List + Effort report", !/Split view/.test(text("#asTabs")) && /List/.test(text("#asTabs")) && /Effort report/.test(text("#asTabs")));
+  ok("#178 old ?tab=split link falls back to the List", !!q("#asTable") && !q("#svList") && !q("#svPane"));
+  ok("#178 no split CSS left", !Array.prototype.some.call(Dc().styleSheets, function (sh) { try { return Array.prototype.some.call(sh.cssRules, function (r) { return /\.sv-(list|pane|card)/.test(r.selectorText || ""); }); } catch (e) { return false; } }));
 });
 run();
 </script></body></html>

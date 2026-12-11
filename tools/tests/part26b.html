@@ -56,23 +56,20 @@ J(CL, 1280, "CEO", function () {
 // B1 Assessment: Q49 back label, header, context panel, next free slot, date chips, footer in the column, success card
 J(AL, 1280, "MXM", function () {
   click(q('#asTable [data-act="work"][data-id="as1"]'));
-  ok("Q49 opened from the list -> 'Back to Assessments'", /^Back to Assessments$/.test(text("#asMode [data-dm-back-label]")), text("#asMode [data-dm-back-label]"));
-  ok("b header: back · avatar · name › title on one line", !!q("#asMode .dm-head .dm-av") && rect(q("#asMode .dm-back")).top < rect(q("#asMode .dm-title")).bottom && rect(q("#asMode .dm-title")).top < rect(q("#asMode .dm-back")).bottom);
-  var mode = q("#asMode");
-  ok("a body = light neutral token, content in section cards", cs(mode, "background-color") !== W().getComputedStyle(q("#asMode .wm-card")).backgroundColor && !!q("#asMode .wm-main > .wm-card"));
-  var pn = q("#asMode [data-wm-panel]");
-  ok("A1 context panel on the right: client card (plan, PT / no PT, last assessment, health)", !!pn && rect(pn).left > rect(q("#asMode .wm-main")).right && /Plan/.test(pn.innerText) && /PT/.test(pn.innerText) && /Last assessment/.test(pn.textContent) && /Health/.test(pn.textContent));
-  ok("B1 'This assessment' card: due + finish by", /Due/.test(text("[data-as-this]")) && /Finish by/.test(text("[data-as-this]")));
+  // #178: Start / Continue opens the client profile on the Assessment tab with the form open (no separate work-mode drawer)
+  ok("#178 opened from the list: profile drawer, Assessment tab, header 'Back to Assessments'", q("#profileDrawer").classList.contains("open") && !!q('#profileDrawer .pd-tabs .tab.active[data-tab-k="assessment"]') && text("[data-pd-back-label]") === "Back to Assessments" && !!q("#asMode [data-as-wizard]"));
+  ok("#178 sub-header: '← Back to assessment list' · 'Assessment #n · Open' · chip · due / finish by / trainer", /Back to assessment list/.test(text("#asMode .as-subhead .dm-back")) && /Assessment #\d+ · Open/.test(text("#asMode [data-as-subtitle]")) && !!q("#asMode .as-subhead .badge") && /Due .* finish by .* trainer/.test(text("#asMode [data-as-meta]")));
+  ok("a content in section cards side by side (Trainer | Date)", qa("#asMode .as-tab-main > .wm-sec").length === 2 && Math.abs(rect(qa("#asMode .as-tab-main > .wm-sec")[0]).top - rect(qa("#asMode .as-tab-main > .wm-sec")[1]).top) < 2);
+  ok("#178 no duplicate client card in the tab (the left column shows the client)", !q("#asMode [data-client-card]") && !q("#asMode [data-wm-panel]"));
   var opts = Array.prototype.map.call(qa("#asWzTrainer option[value]:not([value=''])"), function (o) { return o.textContent; });
   ok("B1 every trainer shows the next free slot", opts.length > 0 && opts.every(function (t) { return /next free/.test(t); }), opts.join(" | "));
   ok("B1 date chips Today / Tomorrow / Pick date", /Today/.test(text(".as-date-chips")) && /Tomorrow/.test(text(".as-date-chips")) && /Pick date/.test(text(".as-date-chips")));
   click(Array.prototype.filter.call(qa('.as-date-chips [data-asw="date"]'), function (b) { return /Tomorrow/.test(b.textContent); })[0]);
-  ok("B1 Tomorrow chip sets the date", q("#asDate").value === A().addDaysIso ? true : q("#asDate").value > A().todayIso());
+  ok("B1 Tomorrow chip sets the date", q("#asDate").value > A().todayIso());
   var s = q("#asWzTrainer"); s.value = s.querySelector("option[value]:not([value=''])").value; s.dispatchEvent(new (W().Event)("change", { bubbles: true }));
   ok("B1 picked trainer -> 'Next free slot: …' line", /Next free slot/.test(text("#asMode")) && !!q("[data-as-nextfree]"));
-  var fb = Array.prototype.slice.call(qa("#asMode > .drawer-foot .btn")), body = q("#asMode .as-wiz");
-  ok("c footer buttons inside the content column (not the far corners)", fb.length && fb.every(function (b) { return rect(b).right <= rect(body).right + 2 && rect(b).left >= rect(body).left - 2; }), fb.map(function (b) { return Math.round(rect(b).left) + "-" + Math.round(rect(b).right); }).join() + " / " + Math.round(rect(body).left) + "-" + Math.round(rect(body).right));
-  ok("c primary button = theme blue", W().getComputedStyle(q("#asMode .drawer-foot .btn-primary")).backgroundColor === W().getComputedStyle(Dc().querySelector(".topbar .btn-primary") || q("#asMode .drawer-foot .btn-primary")).backgroundColor);
+  ok("#178 footer: Cancel + primary action", /Cancel/.test(text('#asMode .as-tab-foot [data-asw="cancel"]')) && !!q("#asMode .as-tab-foot .btn-primary"));
+  ok("c primary button = theme blue", W().getComputedStyle(q("#asMode .as-tab-foot .btn-primary")).backgroundColor === W().getComputedStyle(Dc().querySelector(".topbar .btn-primary")).backgroundColor);
   ok("no bad text", !badText(), badText());
   // walk to close
   var c = function (sel) { var e = q(sel); if (e) click(e); };
@@ -82,17 +79,17 @@ J(AL, 1280, "MXM", function () {
   c('#asMode [data-asw="close"]');
   var sc = q("#asMode [data-success-card]");
   ok("A2 closed = success card: large tick, bold headline, key values", !!sc && !!sc.querySelector(".ok-tick") && /Assessment closed/.test(text("[data-ok-title]")) && W().getComputedStyle(sc.querySelector(".ok-facts dd")).fontWeight >= 600);
-  ok("A2 tick in theme colour (primary)", W().getComputedStyle(sc.querySelector(".ok-tick")).color === W().getComputedStyle(q("#asMode [data-ok-back]")).color || /rgb/.test(W().getComputedStyle(sc.querySelector(".ok-tick")).color));
-  ok("Q49 success: 'Back to Assessments'", /Back to Assessments/.test(text("#asMode [data-ok-back]")));
-  click(q("#asMode [data-ok-back]"));
-  ok("Back -> the Assessments list, drawer closed", !q("#profileDrawer.open") && !!q("#asTable"));
+  ok("#178 success: 'Back to assessment list'", /Back to assessment list/.test(text("#asMode .as-tab-foot [data-as-back]")));
+  click(q("#asMode .as-tab-foot [data-as-back]"));
+  ok("#178 Back -> the tab's list (drawer stays open, page underneath unchanged)", q("#profileDrawer").classList.contains("open") && !!q('[data-as-tab="list"]') && !!q("#asTable"));
+  A().closeAll();
 });
 J(AL, 1000, "MXM", function () {
   A().openProfile("p61", { state: "normal" }); click(q('#profileDrawer [data-work="assessment"]'));
-  ok("Q49 opened from the profile -> 'Back to profile'", /^Back to profile$/.test(text("#asMode [data-dm-back-label]")));
-  var pn = q("#asMode [data-wm-panel]"), mn = q("#asMode .wm-main");
-  ok("A1 tablet (1000): context panel moves under the form", !!pn && rect(pn).top >= rect(mn).bottom - 1, Math.round(rect(pn).top) + " / " + Math.round(rect(mn).bottom));
-  A().closeAll(); A().closeAll();
+  ok("#178 'Work for this client' Assessment row -> the Assessment tab with the form open", !!q('#profileDrawer .pd-tabs .tab.active[data-tab-k="assessment"]') && !!q("#asMode [data-as-wizard]"));
+  click(q("#asMode .as-subhead [data-as-back]"));
+  ok("#178 sub-header Back -> the tab's list", !!q('[data-as-tab="list"]') && !q("#asMode"));
+  A().closeAll();
 });
 // Health flag privacy: Sales Executive cannot see health
 J(CL, 1280, "CEO", function () {

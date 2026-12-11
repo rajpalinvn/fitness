@@ -91,13 +91,13 @@ J(AL, 1280, "MXM", function () {
   ok("B1 NOW tag = primary background", !!tag && W().getComputedStyle(tag).backgroundColor === W().getComputedStyle(Dc().querySelector(".btn-primary")).backgroundColor);
   var done = q("#asMode .as-stage.as-done");
   ok("B1 done stage = calm surface (green only on the small tick)", !!done && W().getComputedStyle(done).backgroundColor === W().getComputedStyle(Dc().querySelector(".pd-right") || Dc().body).backgroundColor || (done && W().getComputedStyle(done).backgroundColor === "rgb(255, 255, 255)"));
-  ok("B1 wizard form column max 760 px (+ context panel, #171)", rect(q("#asMode .wm-main")).width <= 761, rect(q("#asMode .wm-main")).width);
-  ok("B1 detail line names the finish-by date", /finish by \d{1,2} \w{3}/.test(text("[data-as-detail]")), text("[data-as-detail]"));
+  ok("B1 (#178) form fills the tab width", rect(q("#asMode .wm-main")).width > 400, rect(q("#asMode .wm-main")).width);
+  ok("B1 (#178) the sub-header names the finish-by date (no duplicate detail line in the cards)", /finish by \d{1,2} \w{3}/.test(text("[data-as-meta]")) && !q("#asMode [data-as-detail]"), text("[data-as-meta]"));
   ok("B1 no bad text", !badText(), badText());
   // B4 Back from a work mode opened on the Assessments list = the Assessments list
   var path = W().location.pathname + W().location.search, hash = W().location.hash;
-  click(q("#asMode [data-dm-back]"));
-  ok("B4 Back -> drawer closed, still on the Assessments list, URL unchanged", !q("#profileDrawer.open") && /assessments\/index\.html$/.test(W().location.pathname) && !!q("#asTable") && W().location.pathname + W().location.search === path && W().location.hash === hash, W().location.href);
+  click(q("#profileDrawer [data-pd-back]"));   // #178: the drawer header says "Back to Assessments"
+  ok("B4 Back -> drawer closed, still on the Assessments list, URL unchanged", !q("#profileDrawer.open") && /assessments\/index\.html$/.test(W().location.pathname) && !!q("#asTable") && W().location.pathname + W().location.search === path && W().location.hash === "", [!q("#profileDrawer.open"), !!q("#asTable"), W().location.pathname + W().location.search === path, JSON.stringify(W().location.hash), JSON.stringify(hash)].join(" | "));
   click(q('#asTable [data-act="work"][data-id="as2"]')); key("Escape");
   ok("B4 Esc -> same list, no profile left open", !q("#profileDrawer.open") && !!q("#asTable"));
 });
@@ -105,9 +105,9 @@ J(AL, 1280, "MXM", function () {
   // B4: from inside the profile, Back returns to the profile
   A().openProfile("p61", { state: "normal" });
   click(q('#profileDrawer [data-work="assessment"]'));
-  ok("B4 opened from the profile: mode origin = profile", !!q('#asMode[data-origin="profile"]'));
-  click(q("#asMode [data-dm-back]"));
-  ok("B4 Back -> the profile (still open, no mode)", !!q("#profileDrawer.open") && !q("#asMode") && !!q("#profileDrawer [data-work-list]"));
+  ok("B4 (#178) opened from the profile: the form opens in the profile's Assessment tab", !!q('#profileDrawer .tab.active[data-tab-k="assessment"]') && !!q("#asMode [data-as-wizard]"));
+  click(q("#asMode .as-subhead [data-as-back]"));
+  ok("B4 (#178) Back -> the tab's assessment list (profile still open)", !!q("#profileDrawer.open") && !q("#asMode") && !!q('[data-as-tab="list"]') && !!q("#profileDrawer [data-work-list]"));
   A().closeAll();
   // B6 Sent for review chip + filter
   var c = q('#asCards [data-card="review"]');

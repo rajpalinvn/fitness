@@ -1389,3 +1389,21 @@ can open, title "Settings". (b) You › Display gets "Settings view: Menu / Card
 Menu on desktop; below 1024 px always Cards. (c) Display page in the new design: a short description with its two actions
 next to it, then section cards Drawers · Text and spacing · Top bar and sidebar · Settings view (same preference rows and
 keys). In Cards view Display sits inside the "You" group.
+
+178. Part 26h (2026-12-11), Assessment tab (design approved on the canvas board "Client profile · Assessment tab").
+(a) The split-view pilot (#175) is removed completely (rule: never two pages / views for one job). (b) Client profile:
+new tab "Assessment" right after Items (clients only), red dot when an assessment is due / overdue. (c) Tab list: a white
+bar under the tabs "Every 45 days · this client's assessments", then white cards: the current one on top ("Assessment #N
+· due …", "Finish by … · trainer … · overdue N days", status chip, Start / Continue), past ones below newest first
+("Assessment #N · date", "trainer · weight a → b kg · body fat a → b%", outcome chip, ›). Numbers count per client.
+(d) Start / Continue opens the same step form INSIDE the tab: sub-header bar attached under the tabs ("← Back to
+assessment list" · "Assessment #N · Open" · chip · due / finish by / trainer on the right), stage boxes, step message, section
+cards side by side, footer bar fixed at the bottom (Cancel + primary); only the middle scrolls; one full width. No client
+card on the right (the left column shows the client); no duplicated due line in the Trainer card. Back = the tab's list.
+(e) Past assessment = read-only view in the same area (sub-header + "Read only", Numbers card + Forms and notes card);
+its final design follows Rajpal's review. (f) One entry everywhere: Assessments row = the profile on the Assessment tab;
+Start / Continue, "Work for this client", Tasks and Today open it with the form already open. The separate assessment
+work-mode drawer is gone (the trainer app keeps its own modal). The drawer header keeps "← Back to <page>". (g) Page title
+only once (top bar + icon); no breadcrumb + big title on top-level pages; breadcrumb only on nested pages; page help in an
+(i) tooltip next to the top-bar title. (h) Timeline polish: the People filter has the chips' size and opens below its
+button; no colour legend line (chips carry the colour dot, each entry icon names its type in the tooltip); 16 px gaps.

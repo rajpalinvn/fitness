@@ -116,8 +116,8 @@ J(TK, 1280, "Club Manager", function () {
   click(q('[data-tk-view="team"]'));
   var at = q('#rows tr[data-kind="assessment"] [data-tk-open]');
   click(at);
-  ok("D2 assessment task opens the assessment work mode over the Tasks page", !!q("#asMode") && /tasks/.test(W().location.pathname) && /Back to Tasks/.test(text("#asMode [data-dm-back-label]")), text("#asMode [data-dm-back-label]"));
-  click(q("#asMode [data-dm-back]")); ok("D2 Back = the Tasks page, drawer closed", !q("#profileDrawer").classList.contains("open"));
+  ok("D2 (#178) assessment task opens the profile on the Assessment tab with the form, over the Tasks page", !!q("#asMode [data-as-wizard]") && /tasks/.test(W().location.pathname) && text("[data-pd-back-label]") === "Back to Tasks", text("[data-pd-back-label]"));
+  click(q("[data-pd-back]")); ok("D2 Back = the Tasks page, drawer closed", !q("#profileDrawer").classList.contains("open"));
   ok("no bad text", !badText(), badText());
 });
 J(TK, 1280, "Sales Executive", function () {

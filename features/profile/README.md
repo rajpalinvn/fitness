@@ -329,3 +329,14 @@ Status: Ready for review.
 - Disabled actions: the reason in the shared tooltip (title + text).
 
 Status: Ready for review.
+
+
+## Part 26h (#178): Assessment tab (clients)
+| View | What it shows |
+|---|---|
+| List | Bar "Every 45 days · this client's assessments"; current assessment card (title, finish-by / trainer / overdue line, chip, Start / Continue); past cards newest first (date, trainer + weight / body fat change, outcome chip, ›). One card when there is no history. |
+| Form | Sub-header bar (Back to assessment list · Assessment #N · status · chip · due / finish by / trainer), stage boxes, step message, section cards side by side, footer bar Cancel + primary. Same fields as the assessment steps (see features/assessments/README.md). |
+| Past (read only) | Sub-header (Back · Assessment #N · date · outcome · Read only), Numbers card, Forms and notes card. |
+
+Flow: Assessments row → this tab (list); Start / Continue / Work list / Tasks / Today → this tab with the form open; Back in the sub-header → the list; the drawer header Back → the page.
+States: no assessments → "No assessments yet"; not mine → "View" (read only). Red dot on the tab when one is due / overdue.
