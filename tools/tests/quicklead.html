@@ -59,7 +59,7 @@ load(LEADS, function () {
       ok("email must be unique", /already used/.test(text("#quickLeadDrawer")) && qOpen());
       type("#qlEmail", "tanvi.desai@example.com");
       click(q('[data-qltemp="Hot"]'));
-      ok("width follows the drawer setting (70%)", Math.abs(width("quickLeadDrawer") - W().innerWidth * 0.7) < 3, width("quickLeadDrawer"));
+      ok("width follows the drawer setting (#172 default 90%)", Math.abs(width("quickLeadDrawer") - W().innerWidth * W().App.drawerPct() / 100) < 3, width("quickLeadDrawer"));
       var before = D().people.length, badgeBefore = text('.nav-item[data-tip="Today"] .nav-badge');
       click(q('[data-ql="save"]'));
       var p = D().people[D().people.length - 1];
@@ -141,7 +141,7 @@ load(LEADS, function () {
       A.Followup.openAdd("p14"); ok("openAdd refused on an unassigned lead", !q("#fuAddModal.open") && D().followUps.length === fu0);
       A.openProfile("p14", { state: "normal" });
       var b = q('#profileDrawer .pd-actions [data-pd="follow"]');
-      ok("profile: Follow-up disabled, reason only in the tooltip + one amber No-owner box (#137 F)", b.disabled && /Take or assign this lead first/.test(b.title) && !/Take or assign this lead first/.test(text(".pd-actions")) && !!q("[data-no-owner]") && q('[data-mode="follow"]').disabled && !q("[data-fu-why]"));
+      ok("profile: Follow-up disabled, reason only in the tooltip + one amber No-owner box (#137 F)", b.disabled && /Take or assign this lead first/.test(b.dataset.tip) && !/Take or assign this lead first/.test(text(".pd-actions")) && !!q("[data-no-owner]") && !q("[data-composer]") && !q("[data-fu-why]"));
       A.closeProfile();
       ok("follow-up types: admin list (#137 A), staff types for Add follow-up", D().lists.followUpTypes.join() === "Call,WhatsApp,Visit,Trial visit" && D().fuTypes.length === 7 && D().fuOutcomes.length === 7);
       ok("release schedule shown: daily 02:00 India time", /02:00 India time/.test(D().settingDefs.filter(function (d) { return d.key === "inactivityReleaseDays"; })[0].hint));

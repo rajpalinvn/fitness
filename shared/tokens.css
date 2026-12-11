@@ -74,7 +74,7 @@
   --modal-width-lg: 820px;
   --bill-width: 320px;            /* #171: narrower so the form column fits a payment row on one line */
   --sell-main-max: 760px;
-  --field-max: 480px;
+  --field-max: var(--input-md);   /* #172: no 4th input size (was 480px) */
   --mode-content-max: 1040px;
   --palette-width: 600px;
   --icon-size: 20px;
@@ -90,6 +90,10 @@
   --bp-small: 600px;              /* < this = small phone (trainer / client app modals) */
   --bp-tiny: 420px;               /* < this = very small phone (app header back label hidden) */
   --form-max: 760px;              /* form / step content max width */
+  --tip-max: 280px;               /* #172 shared tooltip */
+  --chip-max: 220px;              /* #172: top-bar "Viewing as" chip (role is cut with …, full name in its tooltip) */
+  --chip-max-tablet: 200px;
+  --control-h: 38px;             /* #172: every input / select / date has this height */
   --input-sm: 140px;              /* numbers, PIN, units */
   --input-md: 320px;              /* name, phone, select */
   --help-max: 80ch;               /* help text line length */
@@ -136,7 +140,7 @@ html { background: var(--color-bg); }
 
 /* ---------- Display preferences (decision #35) ----------
    Set by shell.js as data attributes on <html>; presets only. */
-:root { --search-w: 440px; --search-w-open: calc(var(--search-w) + 220px); }
+:root { --search-w-open: calc(var(--search-w) + 220px); }
 /* #170: drawer width = the setting (slider 50-95 %, step 1); shell.js writes --drawer-pct. EVERY drawer and work mode uses it. */
 :root { --drawer-pct: 70; --drawer-width: calc(var(--drawer-pct) * 1vw); }
 :root.scr-tablet { --drawer-width: 92vw; }   /* tablet: 92% */
@@ -146,9 +150,10 @@ html { background: var(--color-bg); }
 :root[data-density="compact"]  { --space-1: 3px; --space-2: 6px; --space-3: 8px;  --space-4: 12px; --space-5: 16px; --space-6: 24px; }
 :root[data-density="spacious"] { --space-1: 5px; --space-2: 10px; --space-3: 16px; --space-4: 20px; --space-5: 32px; --space-6: 40px; }
 
-:root[data-text="small"] { --font-size-xs: 11px; --font-size-sm: 12px; --font-size-md: 13px; --font-size-lg: 15px; --font-size-xl: 18px; --font-size-xxl: 22px; }
-:root[data-text="large"] { --font-size-xs: 13px; --font-size-sm: 14px; --font-size-md: 16px; --font-size-lg: 18px; --font-size-xl: 22px; --font-size-xxl: 26px; }
+/* #172: Text size = slider 90-120 % (shell.js writes --text-scale); every text size token follows it. */
+:root { --text-scale: 1; }
+:root { --font-size-xs: calc(12px * var(--text-scale)); --font-size-sm: calc(13px * var(--text-scale)); --font-size-md: calc(14px * var(--text-scale));
+        --font-size-lg: calc(16px * var(--text-scale)); --font-size-xl: calc(20px * var(--text-scale)); --font-size-xxl: calc(24px * var(--text-scale)); }
 
-:root[data-search="narrow"] { --search-w: 300px; }
-:root[data-search="medium"] { --search-w: 440px; }
-:root[data-search="wide"]   { --search-w: 580px; }
+/* #172: Search bar width = slider 200-480 px (shell.js writes --search-px, a plain number). */
+:root { --search-px: 400; --search-w: calc(var(--search-px) * 1px); }

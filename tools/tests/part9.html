@@ -86,8 +86,8 @@ part(function (done) {
   load(STAFF, function () {
     step("D: staff role column", function () {
       var tags = qa("[data-role-tag]");
-      ok("role column = short tag with the full name in a tooltip", tags.length > 5 && Array.prototype.every.call(tags, function (t) { return t.textContent.length <= 4 && t.title.length >= t.textContent.length && !!t.title; }) &&
-        Array.prototype.some.call(tags, function (t) { return t.textContent === "SE" && t.title === "Sales Executive"; }), Array.prototype.map.call(tags, function (t) { return t.textContent + "/" + t.title; }).join());
+      ok("role column = short tag with the full name in a tooltip", tags.length > 5 && Array.prototype.every.call(tags, function (t) { return var tt = t.dataset.tip || t.title; return t.textContent.length <= 4 && tt.length >= t.textContent.length && !!tt; }) &&
+        Array.prototype.some.call(tags, function (t) { return t.textContent === "SE" && (t.dataset.tip || t.title) === "Sales Executive"; }), Array.prototype.map.call(tags, function (t) { return t.textContent + "/" + t.dataset.tip; }).join());
     });
     done();
   });

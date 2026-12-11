@@ -25,7 +25,7 @@
   // ---------- Display preferences (decision #35) ----------
   // Per user in the real app; session storage in the mockup. Applied as data attributes
   // on <html>; tokens.css switches token values, so pages need no changes.
-  var PREF_DEFAULTS = { drawer: "70", density: "comfortable", text: "medium", search: "medium", sidebar: "expanded" };
+  var PREF_DEFAULTS = { drawer: "90", density: "comfortable", text: "100", search: "400", sidebar: "expanded" };   // #172: drawer 90 %, text / search are numbers (sliders)
   App.PREF_DEFAULTS = PREF_DEFAULTS;
   App.prefs = (function () {
     var saved = {}; try { saved = JSON.parse(App.sessionGet("prefs") || "{}") || {}; } catch (e) {}
@@ -35,9 +35,23 @@
     var r = document.documentElement;
     ["drawer", "density", "text", "search"].forEach(function (k) { r.setAttribute("data-" + k, App.prefs[k]); });
     r.style.setProperty("--drawer-pct", App.drawerPct());   // #170: any 50-95 % (slider), every drawer uses it
+    r.style.setProperty("--text-scale", App.textPct() / 100);   // #172: text size 90-120 % (slider)
+    r.style.setProperty("--search-px", App.searchPx());   // #172: search bar 200-480 px (slider)
   };
   App.DRAWER_MIN = 50; App.DRAWER_MAX = 95; App.DRAWER_QUICK = [60, 70, 80, 92];
   App.drawerPct = function (v) { var n = Math.round(+(v == null ? App.prefs.drawer : v)); return isFinite(n) && n ? Math.min(App.DRAWER_MAX, Math.max(App.DRAWER_MIN, n)) : +PREF_DEFAULTS.drawer; };
+  // #172: one helper per slider pref: clamp to its range; old preset words (small / medium / large, narrow / medium / wide) still read.
+  App.RANGES = {
+    drawer: { min: 50, max: 95, unit: "%", quick: [["60", "60%"], ["70", "70%"], ["80", "80%"], ["90", "90%"]] },
+    text: { min: 90, max: 120, unit: "%", quick: [["92", "Small"], ["100", "Medium"], ["112", "Large"]], old: { small: 92, medium: 100, large: 112 } },
+    search: { min: 200, max: 480, unit: "px", quick: [["300", "Narrow"], ["400", "Medium"], ["480", "Wide"]], old: { narrow: 300, medium: 400, wide: 480 } }
+  };
+  App.rangeVal = function (k, v) {
+    var R = App.RANGES[k], x = v == null ? App.prefs[k] : v; if (R.old && R.old[x] != null) x = R.old[x];
+    var n = Math.round(+x); return isFinite(n) && n ? Math.min(R.max, Math.max(R.min, n)) : +PREF_DEFAULTS[k];
+  };
+  App.textPct = function (v) { return App.rangeVal("text", v); };
+  App.searchPx = function (v) { return App.rangeVal("search", v); };
   App.setPref = function (k, v) {
     App.prefs[k] = v; App.sessionSet("prefs", JSON.stringify(App.prefs)); App.applyPrefs();
     if (k === "sidebar" && app) { App.sessionSet("sidebar", ""); if (!isTablet.matches) setCollapsed(v === "collapsed", false); }
@@ -310,6 +324,28 @@
     var nm = $("[data-dd-nomatch]", menu); if (nm) nm.hidden = shown > 0;
   };
 
+  // #172 add-on 3: View as Role -> Branch -> Person. One person in the role (CEO) = switch at once; else a small modal.
+  App.viewAs = function (role) {
+    var ppl = App.viewAsPeople(role);
+    if (ppl.length <= 1) { App.setViewAs(role, ppl[0] ? ppl[0].id : null); return; }
+    var cur = App.demoUser(), st = { role: role, branch: null, person: null };
+    var brs = App.viewAsBranches(role);
+    st.branch = cur && cur.role === role ? (brs.filter(function (b) { return cur.branchIds.indexOf(b.id) > -1; })[0] || brs[0]).id : brs[0].id;
+    st.person = cur && cur.role === role ? cur.id : null;
+    var m = App.makeModal("viewAsModal");
+    function chip(k, v, label, on, sub) { return '<button type="button" class="chip' + (on ? " selected" : "") + '" role="radio" aria-checked="' + on + '" data-va="' + k + '" data-v="' + v + '">' + esc(label) + (sub ? ' <span class="muted">' + esc(sub) + "</span>" : "") + "</button>"; }
+    function draw() {
+      var list = App.viewAsPeople(st.role, st.branch); if (!list.some(function (u) { return u.id === st.person; })) st.person = list.length === 1 ? list[0].id : null;
+      m.title.textContent = "View as · " + st.role;
+      m.body.innerHTML = '<p class="help">Demo tool. Every page then shows this person\'s own leads and clients, their branch and their permissions. Kept until the tab closes.</p>' +
+        '<div class="field"><label>Branch</label><div class="chips" role="radiogroup" aria-label="Branch" data-va-branches>' + App.viewAsBranches(st.role).map(function (b) { return chip("branch", b.id, b.name, b.id === st.branch, App.viewAsPeople(st.role, b.id).length + " " + (App.viewAsPeople(st.role, b.id).length === 1 ? "person" : "people")); }).join("") + "</div></div>" +
+        '<div class="field"><label>Person <span class="req">*</span></label><div class="chips" role="radiogroup" aria-label="Person" data-va-people>' + list.map(function (u) { return chip("person", u.id, u.name, u.id === st.person, u.branchIds.length > 1 ? u.branchIds.map(App.branchName).join(", ") : ""); }).join("") + '</div><span class="error" data-va-err hidden>Choose the person.</span></div>';
+    }
+    m.body.onclick = function (e) { var c = e.target.closest("[data-va]"); if (!c) return; st[c.dataset.va] = c.dataset.v; draw(); };
+    m.foot.innerHTML = '<button class="btn" data-close>Cancel</button><button class="btn btn-primary" data-save>View as this person</button>';
+    m.foot.querySelector("[data-save]").onclick = function () { if (!st.person) { m.body.querySelector("[data-va-err]").hidden = false; return; } App.close(m.el); App.setViewAs(st.role, st.person); };
+    draw(); App.openModal("viewAsModal");
+  };
   function renderTopbar() {
     var counts = App.counts(), u = App.demoUser(), role = App.state.role, br = App.state.branchId;
     var title = app.dataset.title || (GROUPS.concat([{ items: [SETTINGS] }]).reduce(function (a, g) { return a.concat(g.items); }, [])
@@ -318,8 +354,9 @@
     var tmp = document.createElement("div");
     tmp.innerHTML =
       '<div class="tb-right">' +
-        '<button class="demo-chip" data-dd="user" aria-haspopup="menu" title="Demo tool: change the role you are viewing as">' + App.icon("eye") +
-          '<span class="dc-long">Demo · Viewing as:</span><span class="dc-short">Demo:</span><strong>' + esc(role) + "</strong></button>" +
+        // #172 add-on 3: "Viewing as: Priya · SE · Sec 31" (cut with … when narrow; full text in the shared tooltip)
+        '<button class="demo-chip" data-dd="user" aria-haspopup="menu" data-tip-title="Viewing as ' + esc(u.name) + '" data-tip="' + esc(role + " · " + (u.branchIds.length >= DUMMY.branches.length ? "All branches" : u.branchIds.map(App.branchName).join(", ") || "No branch") + ". Demo tool: pick a role, branch and person to see the app as them.") + '">' + App.icon("eye") +
+          '<span class="dc-long">Viewing as:</span><span class="dc-short">As:</span><strong class="dc-role">' + esc(App.viewAsLabel()) + "</strong></button>" +
         '<button class="btn btn-primary" data-new-lead>' + App.icon("plus") + "Lead</button>" +
         '<button class="btn btn-ghost icon-btn" data-report-bug title="Report a bug" aria-label="Report a bug">' + App.icon("bug") + "</button>" +   // #155
         '<div class="dd">' +
@@ -387,6 +424,30 @@
     openDD = null; return true;
   }
   function items(menu) { return $all(".dd-item:not([hidden]), [data-mark-read], [data-branch-search], [data-dd-search]", menu).filter(function (x) { return !x.closest("[hidden]"); }); }
+  // #172 add-on 2: a form dropdown (App.enhanceSelect) opens as a fixed layer under its input: at least as wide as the input,
+  // left-aligned to it, flipped up / shifted left so it is never cut off by a drawer, modal or the screen edge.
+  function placeMenu(menu, trigger) {
+    var wrap = menu.closest(".dd-select"); if (!wrap) return;
+    var btn = trigger && wrap.contains(trigger) ? trigger : wrap.querySelector(".select-btn"); if (!btn) return;
+    menu.classList.add("dd-fixed"); menu.style.left = menu.style.top = menu.style.bottom = ""; menu.style.minWidth = "";
+    var r = btn.getBoundingClientRect(), box = (btn.closest(".drawer, .modal") || document.documentElement).getBoundingClientRect();
+    var vw = document.documentElement.clientWidth, vh = window.innerHeight, gap = 4;
+    var lo = Math.max(0, box.left), hi = Math.min(vw, box.right || vw);
+    menu.style.minWidth = r.width + "px"; menu.style.maxWidth = Math.max(r.width, hi - lo - 2 * gap) + "px";
+    var w = menu.offsetWidth, h = menu.offsetHeight, x = r.left;
+    if (x + w > hi - gap) x = Math.max(lo + gap, hi - gap - w);
+    var below = vh - r.bottom - gap, above = r.top - gap;
+    menu.style.left = x + "px";
+    if (h > below && above > below) { menu.style.top = "auto"; menu.style.bottom = (vh - r.top + gap) + "px"; menu.style.maxHeight = above - gap + "px"; }
+    else { menu.style.top = (r.bottom + gap) + "px"; menu.style.maxHeight = Math.max(160, below - gap) + "px"; }
+    // a transformed ancestor (drawer slide-in) moves "fixed" boxes: correct by the measured offset
+    var m2 = menu.getBoundingClientRect(), dx = m2.left - x, wantTop = menu.style.top !== "auto" ? r.bottom + gap : null;
+    if (Math.abs(dx) > 0.5) menu.style.left = (x - dx) + "px";
+    if (wantTop != null && Math.abs(m2.top - wantTop) > 0.5) menu.style.top = (wantTop - (m2.top - wantTop)) + "px";
+  }
+  App.placeMenu = placeMenu;
+  window.addEventListener("scroll", function (e) { if (openDD && openDD.menu.classList.contains("dd-fixed") && !(e.target.nodeType === 1 && openDD.menu.contains(e.target))) closeDD(false); }, true);
+  window.addEventListener("resize", function () { if (openDD && openDD.menu.classList.contains("dd-fixed")) closeDD(false); });
   function openMenu(name, trigger) {
     collapseSearch();
     closeDD(false);
@@ -394,6 +455,7 @@
     menu.hidden = false;
     $all('[data-dd="' + name + '"]').forEach(function (b) { b.setAttribute("aria-expanded", "true"); });
     openDD = { name: name, menu: menu, trigger: trigger };
+    placeMenu(menu, trigger);
     var list = items(menu), sel = menu.querySelector('[aria-checked="true"]') || list[0], srch = menu.querySelector("[data-dd-search]");
     if (srch) { srch.value = ""; App.filterMenu(menu, ""); srch.focus(); }   // searchable list: type right away (#128)
     else if (sel) sel.focus();
@@ -499,7 +561,7 @@
     if ((t = e.target.closest("[data-branch]"))) { closeDD(true); App.setBranch(t.dataset.branch); return; }
     if ((t = e.target.closest("[data-report-bug]"))) { closeDD(true); App.reportBug(); return; }
     if ((t = e.target.closest("[data-demo-app]"))) { if (t.dataset.demoApp === "bugs") { closeDD(true); try { sessionStorage.setItem("mock.platform", "1"); } catch (x) {} location.href = root + "features/platform/bug-reports.html"; return; } closeDD(true); location.href = root + App.demoAppUrl(t.dataset.demoApp); return; }
-    if ((t = e.target.closest("[data-role]"))) { closeDD(true); App.setRole(t.dataset.role); return; }
+    if ((t = e.target.closest("[data-role]"))) { closeDD(true); App.viewAs(t.dataset.role); return; }
     if ((t = e.target.closest("[data-whats-new]"))) { App.WhatsNew.open(); return; }
     if ((t = e.target.closest("[data-mark-read]"))) {   // "Mark all read" (#120)
       DUMMY.notifications.forEach(function (n) { n.unread = false; });

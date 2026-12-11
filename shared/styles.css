@@ -284,12 +284,7 @@ h3 { font-size: var(--font-size-lg); margin: 0 0 var(--space-2); }
 .sb-collapsed .nav-item .nav-badge {
   top: -8px; right: -10px; transform: none; min-width: 16px; height: 16px; padding: 0 4px; font-size: var(--badge-font);
 }
-/* Tooltip with the item name, collapsed only */
-.sb-collapsed [data-tip]:hover::after, .sb-collapsed [data-tip]:focus-visible::after {
-  content: attr(data-tip); position: absolute; left: calc(100% + var(--space-3)); top: 50%; transform: translateY(-50%);
-  background: var(--color-tooltip-bg); color: var(--color-text-inverse); font-size: var(--font-size-xs); font-weight: var(--font-weight-medium);
-  padding: var(--space-1) var(--space-2); border-radius: var(--radius-sm); white-space: nowrap; pointer-events: none; z-index: var(--z-dropdown);
-}
+/* Collapsed sidebar: the item name shows in the shared tooltip (App.tip, #172). */
 
 /* Top bar */
 .topbar {
@@ -319,6 +314,11 @@ kbd {
 }
 .demo-chip .ico { width: 16px; height: 16px; }
 .demo-chip .dc-short { display: none; }
+/* #172 B8: the chip never widens the top bar: capped, the role cut with an ellipsis (full role in the tooltip) */
+.demo-chip { max-width: var(--chip-max); min-width: 0; flex-shrink: 1; }
+.demo-chip .dc-role { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.tb-right { min-width: 0; flex-shrink: 1; }
+:root.scr-tablet .demo-chip, :root.lt-compact .demo-chip { max-width: var(--chip-max-tablet); }
 .pill {
   display: inline-flex; align-items: center; gap: var(--space-2); height: 36px; padding: 0 var(--space-3);
   border: 1px solid var(--color-border); border-radius: var(--radius-pill); background: var(--color-surface);
@@ -1558,3 +1558,86 @@ a.set-hit:hover, a.set-hit:focus { background: var(--color-primary-soft); }
 :root.lt-desktop .table-a3 .col-low { display: none; }
 /* settings list tables (Onboarding, Document types, Assessment): first + last column stay visible while the middle scrolls */
 .set-a3 .input[data-r2name] { min-width: 16ch; }
+
+/* ---------- #172 C5: shared tooltip (App.tip) ---------- */
+.tip {
+  position: fixed; z-index: var(--z-toast); max-width: var(--tip-max); padding: var(--space-2) var(--space-3);
+  background: var(--color-surface); color: var(--color-text); border: 1px solid var(--color-border); border-radius: var(--radius-md);
+  box-shadow: var(--shadow-lg); font-size: var(--font-size-xs); line-height: 1.45; pointer-events: none;
+}
+.tip.tip-live { pointer-events: auto; }
+.tip-title { font-weight: var(--font-weight-bold); font-size: var(--font-size-sm); margin-bottom: var(--space-1); }
+.tip-text { color: var(--color-text-muted); }
+.tip-title + .tip-text { margin-top: 0; }
+.tip-list { margin: var(--space-1) 0 0; padding-left: var(--space-4); color: var(--color-text); }
+.tip-link { display: inline-block; margin-top: var(--space-1); color: var(--color-primary); font-weight: var(--font-weight-medium); }
+
+/* ---------- #172 Part 26c: one profile ---------- */
+.pd-head-title { align-items: center; }
+.pd-head .pd-kind { font-size: var(--font-size-lg); font-weight: var(--font-weight-bold); }
+.dm-chip { flex: none; }
+.pd-head .pd-pos { flex: none; white-space: nowrap; }
+.pd-actions { grid-template-columns: repeat(3, 1fr); }   /* Email · Follow-up · Note */
+.pd-ro-note { margin: var(--space-2) 0; }
+.tl-filters { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.tl-people { display: inline-flex; }
+.tl-people .pill { height: 32px; }
+.tl-people .pill-text { max-width: var(--input-sm); overflow: hidden; text-overflow: ellipsis; }
+/* Onboarding rows never break "Due 9 Dec" or the status chip; the buttons wrap under the text when narrow */
+.ob-item { flex-wrap: wrap; }
+.ob-item > div { flex: 1 1 var(--input-sm); }
+.ob-item .badge, .ob-item .cell-sub { white-space: nowrap; }
+.ob-item .cell-sub { overflow: hidden; text-overflow: ellipsis; }
+.ob-item > .stack { flex: none; margin-left: auto; }
+.pd-crumb { display: flex; align-items: center; gap: var(--space-2); min-width: 0; flex-wrap: nowrap; }
+.pd-actions .qa { white-space: nowrap; padding-left: var(--space-2); padding-right: var(--space-2); gap: var(--space-1); min-width: 0; }
+.pd-actions .qa .qa-label { overflow: hidden; text-overflow: ellipsis; }
+/* #172 C7: work-mode body = section cards; panel cards keep ONE gap; footer ends at the form column */
+.wm-sec { padding: var(--space-3) var(--space-4); }
+.wm-main > .wm-sec + .wm-sec, .wm-main > .callout + .wm-sec { margin-top: var(--space-3); }
+.wm-sec-title { margin: 0 0 var(--space-2); font-size: var(--font-size-md); font-weight: var(--font-weight-bold); }
+.wm-sec-sub { margin: 0 0 var(--space-2); font-size: var(--font-size-sm); }
+.wm-sec > .field:last-child { margin-bottom: 0; }
+.wm-panel > .wm-card + .wm-card { margin-top: 0; }
+.wm-panel { gap: var(--space-3); }
+:root:not(.scr-tablet) .dmode[data-dmode="assessment"] > .drawer-foot { padding-right: calc(max(var(--space-5), calc((100% - var(--work-max)) / 2)) + var(--panel-w) + var(--space-6)); }
+:root.lt-compact .demo-chip .dc-long { display: none; }
+:root.lt-compact .demo-chip .dc-short { display: inline; }
+
+/* #172 add-on 2: form dropdown menu = a fixed layer placed by shell.js (never cut off by a drawer / modal edge) */
+.dd-menu.dd-fixed { position: fixed; right: auto; min-width: 0; z-index: var(--z-toast); }
+
+/* ---------- #172 add-on 2: ONE input system (rule 4): Small / Medium / Full, one height, label above ----------
+   A form field without a size class gets its size from its kind: text, select, date, phone = Medium; number = Small;
+   text area = Full (form width). Table cells, filter bars and the top-bar search keep their own widths. */
+.input:not(textarea) { height: var(--control-h); }
+.field > input.input:not(.in-sm):not(.in-md):not(.in-full):not([type="number"]):not(.input-num):not(.input-xs):not(.grow),
+.field > select.input:not(.in-sm):not(.in-full),
+.field > .dd-select.block:not(.in-full) { width: 100%; max-width: var(--input-md); }
+.field > input.input[type="number"]:not(.in-md):not(.in-full), .field > .input-num, .input-num { width: var(--input-sm); max-width: 100%; }
+.field > textarea.input:not(.in-sm):not(.in-md) { width: 100%; max-width: var(--form-max); }
+.field > .dd-select.block .select-btn, .dd-select .select-btn.pill { height: var(--control-h); }
+.field > label { color: var(--color-text-muted); }
+.input.input-sm { height: var(--control-h); }
+.cv-card textarea.input { max-width: var(--form-max); }
+/* #172 add-on 2 A: one header for the profile and every work mode */
+.pd-head, .dm-head { min-height: var(--topbar-height); }
+.hd-ico { display: inline-grid; place-items: center; flex: none; color: var(--color-primary); }
+.hd-ico .ico { width: 20px; height: 20px; }
+.hd-pos { font-size: var(--font-size-xs); white-space: nowrap; flex: none; }
+.hd-nav { display: flex; gap: var(--space-2); flex: none; }
+.hd-navbtn { width: 34px; height: 34px; display: inline-grid; place-items: center; border-radius: var(--radius-md); border: 1px solid var(--color-border);
+  background: var(--color-surface-alt); color: var(--color-text); cursor: pointer; }
+.hd-navbtn:hover:not(:disabled) { background: var(--color-primary-soft); border-color: var(--color-primary); color: var(--color-primary); }
+.hd-navbtn:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
+.hd-navbtn:disabled { opacity: .45; cursor: default; }
+:root.scr-tablet .pd-head .dm-name, :root.scr-tablet .dm-head .dm-name { max-width: var(--input-sm); }
+.pd-actions { grid-template-columns: 1fr 1.35fr 1fr; }
+/* #172 add-on 2 B: context panel = sticky, scrolls inside itself; under the form below --bp-desktop (1280) */
+.wm-panel { max-height: calc(100vh - var(--topbar-height) * 3); overflow: auto; }
+:root.lt-desktop .wm-grid { grid-template-columns: minmax(0, var(--form-max)); }
+:root.lt-desktop .wm-panel { position: static; max-height: none; overflow: visible; }
+.wm-more { margin-top: var(--space-2); font-size: var(--font-size-sm); }
+.wm-more > summary { cursor: pointer; color: var(--color-primary); font-weight: var(--font-weight-medium); }
+.wm-more > .wm-kv { margin-top: var(--space-2); }
+.wm-viewall { margin-top: var(--space-2); font-size: var(--font-size-sm); }

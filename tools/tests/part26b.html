@@ -61,7 +61,7 @@ J(AL, 1280, "MXM", function () {
   var mode = q("#asMode");
   ok("a body = light neutral token, content in section cards", cs(mode, "background-color") !== W().getComputedStyle(q("#asMode .wm-card")).backgroundColor && !!q("#asMode .wm-main > .wm-card"));
   var pn = q("#asMode [data-wm-panel]");
-  ok("A1 context panel on the right: client card (plan, PT / no PT, last assessment, health)", !!pn && rect(pn).left > rect(q("#asMode .wm-main")).right && /Plan/.test(pn.innerText) && /PT/.test(pn.innerText) && /Last assessment/.test(pn.innerText) && /Health/.test(pn.innerText));
+  ok("A1 context panel on the right: client card (plan, PT / no PT, last assessment, health)", !!pn && rect(pn).left > rect(q("#asMode .wm-main")).right && /Plan/.test(pn.innerText) && /PT/.test(pn.innerText) && /Last assessment/.test(pn.textContent) && /Health/.test(pn.textContent));
   ok("B1 'This assessment' card: due + finish by", /Due/.test(text("[data-as-this]")) && /Finish by/.test(text("[data-as-this]")));
   var opts = Array.prototype.map.call(qa("#asWzTrainer option[value]:not([value=''])"), function (o) { return o.textContent; });
   ok("B1 every trainer shows the next free slot", opts.length > 0 && opts.every(function (t) { return /next free/.test(t); }), opts.join(" | "));

@@ -90,7 +90,7 @@ load(LEADS, function () {
             step("3: Plans tab two-column cards kept", function () {
               A().openProfile("p24", { state: "normal", tab: "membership" });
               var g = q("#profileDrawer .pkg-grid"), cols = g ? W().getComputedStyle(g).gridTemplateColumns.split(" ").length : 0;
-              ok("pkg-grid has 2 columns at 1280", cols === 2, cols);
+              ok("pkg-grid has 2+ columns at 1280 (#172: 3 with the 90% drawer)", cols >= 2, cols);
             });
             document.getElementById("out").textContent = out.join("\n");
           });

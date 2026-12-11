@@ -105,11 +105,31 @@ f. Typography: one font, 3–4 sizes. Headings larger + bold, labels small +
    muted grey, numbers (₹, dates, counts) bold. Bold key words, not whole
    sentences.
 
+## Shared parts (#172, every part follows them)
+1. Header: the profile and every work mode use ONE header: "← Back to <where I came from>" · icon + bold
+   title (+ "1 of 14") · avatar + name + status chip · square previous / next icon buttons (tooltip
+   "Previous client" / "Next client", keys J / K). No ✕; Esc = Back.
+2. Tooltip: only the shared tooltip (`data-tip`, `data-tip-title`, `data-tip-list`, `data-tip-link`;
+   `App.tipAttrs({...})`). Never a browser `title=""` (old ones are moved automatically).
+3. Dropdowns: only `App.enhanceSelect`; the open list is at least as wide as its input, aligned to it,
+   never cut off at a drawer / modal / screen edge (fixed layer placed by shell.js).
+4. Inputs: three sizes only (S `.in-sm`, M `.in-md`, Full `.in-full`); no class = size by kind (text /
+   select / date = M, number = S, text area = Full). One height `--control-h`; label above, small, muted.
+5. Context panel: sticky, scrolls inside itself; each card shows 3-4 lines, the rest behind "Show more";
+   long items = short summary + "View all" (opens the profile on the right tab). Under the form below 1280.
+6. One fact in one place: a value shows once per screen area (e.g. a lead's stage on the photo badge,
+   not also as a tag). Badge / chip rules: docs/badges.md.
+7. Consistency: 4 text sizes only (page title, section title, label, body); one icon set at 16 / 20 px
+   with an icon next to every page / section title; one card style (border, radius, padding); section
+   gaps 16 / 24 px only (`--space-4` / `--space-6`).
+8. View as (demo): Role -> Branch -> Person from data.js; every page uses that person's data and scope;
+   sessionStorage only.
+
 ## Design principles
 - List-first: the user stays on the list. Opening a record opens a side
   DRAWER; small actions open MODALS. Avoid full page changes.
-- One profile for one person. Badge shows Lead or Client. Lead shows 4 tabs
-  (Timeline, Tasks, Details, Docs); a Client adds Membership.
+- One profile for one person and ONE layout for lead, client and view-only (#172). Lead shows 4 tabs
+  (Timeline, Tasks, Details, Docs); a Client adds Plans, Transactions, Items.
 - Every profile shows a NEXT STEP box at the top: green = follow-up scheduled,
   amber = due today, red = overdue or no follow-up set. Client: days left on
   membership.

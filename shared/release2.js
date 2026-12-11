@@ -174,50 +174,52 @@
         return '<div class="as-msg" data-as-msg>' + icon("info", "ico-sm") + "<div><strong>" + esc(x[0]) + "</strong><span>" + esc(x[1]) + "</span></div></div>"; }
       function statusText() { return closed ? "Closed" : r.status === "Due" ? "Open" : step === 5 || AS.inReview(r) ? "In progress · Sent for review" : "In progress"; }   // #170 Q47: label, not a status
       function fld(label, req, inner, e, hint) { return '<div class="field"><label>' + label + (req ? ' <span class="req">*</span>' : "") + "</label>" + inner + (e ? '<span class="error">' + esc(e) + "</span>" : "") + (hint ? '<span class="hint">' + hint + "</span>" : "") + "</div>"; }
+      // #172 C7: the body is section cards (border, small padding, equal gaps), never one big empty card.
+      function sec(title, html, attr) { return '<section class="wm-card wm-sec"' + (attr ? " " + attr : "") + '><h4 class="wm-sec-title">' + esc(title) + "</h4>" + html + "</section>"; }
       function body() {
         if (closed) return stepper() + msg() + summary();
-        var h = msg() + '<p class="muted" data-as-detail>' + esc(AS.detail(r, closed ? null : step)) + "</p>";
+        var det = '<p class="muted wm-sec-sub" data-as-detail>' + esc(AS.detail(r, closed ? null : step)) + "</p>", h = msg();
         if (step === 1) {
-          if (!mgr) return h + '<p class="hint">MXM / CM picks the trainer and the date.</p>';
+          if (!mgr) return h + sec("Trainer and date", det + '<p class="hint">MXM / CM picks the trainer and the date.</p>');
           // #171: each trainer shows the next free slot; the date has quick chips Today / Tomorrow / Pick date
           var nf = C.trainer && AS.nextFree(C.trainer), td = today(), tm = addDays(td, 1);
-          h += fld("Trainer", true, '<select class="input in-md" id="asWzTrainer"><option value="">Choose a trainer</option>' + trainersAt(p.branchId).map(function (u) { return '<option value="' + u.id + '"' + (u.id === C.trainer ? " selected" : "") + ">" + esc(u.name) + " · next free " + esc(AS.nextFreeText(u.id)) + "</option>"; }).join("") + "</select>", err.trainer,
-              C.trainer ? 'Next free slot: <strong data-as-nextfree>' + esc(AS.nextFreeText(C.trainer)) + "</strong>" + (nf && nf.date !== C.date ? ' · <button type="button" class="link-btn" data-asw="date" data-v="' + nf.date + '">Use this day</button>' : "") + " · the trainer gets notified" : "The trainer gets notified") +
+          var s1 = fld("Trainer", true, '<select class="input in-md" id="asWzTrainer"><option value="">Choose a trainer</option>' + trainersAt(p.branchId).map(function (u) { return '<option value="' + u.id + '"' + (u.id === C.trainer ? " selected" : "") + ">" + esc(u.name) + " · next free " + esc(AS.nextFreeText(u.id)) + "</option>"; }).join("") + "</select>", err.trainer,
+              C.trainer ? 'Next free slot: <strong data-as-nextfree>' + esc(AS.nextFreeText(C.trainer)) + "</strong>" + (nf && nf.date !== C.date ? ' · <button type="button" class="link-btn" data-asw="date" data-v="' + nf.date + '">Use this day</button>' : "") + " · the trainer gets notified" : "The trainer gets notified"), s2 =
             fld("Assessment date", true, '<div class="chips as-date-chips" role="radiogroup" aria-label="Quick date">' + [[td, "Today"], [tm, "Tomorrow"]].map(function (x) { var on = C.date === x[0]; return '<button type="button" class="chip' + (on ? " selected" : "") + '" role="radio" aria-checked="' + on + '" data-asw="date" data-v="' + x[0] + '">' + x[1] + "</button>"; }).join("") +
               '<button type="button" class="chip' + (C.date !== td && C.date !== tm ? " selected" : "") + '" data-asw="pickdate">Pick date</button></div>' +
               '<input class="input in-md" type="date" id="asDate" value="' + esc(C.date) + '">', err.date, "Trainer must complete it within " + (setNum("assessWindowDays") || 7) + " days");
-          if (r.status === "InProgress") h += '<button class="btn btn-sm" data-asw="resched">' + icon("calendar", "ico-sm") + "Reschedule</button>" + (r.resched.length ? ' <span class="muted">Rescheduled ' + r.resched.length + "×</span>" : "");
-          return h;
+          if (r.status === "InProgress") s2 += '<button class="btn btn-sm" data-asw="resched">' + icon("calendar", "ico-sm") + "Reschedule</button>" + (r.resched.length ? ' <span class="muted">Rescheduled ' + r.resched.length + "×</span>" : "");
+          return h + sec("Trainer", det + s1, "data-as-sec=\"trainer\"") + sec("Date", s2, "data-as-sec=\"date\"");
         }
         if (step === 2) {
-          if (!(tr || AS.canSeeForms(r))) return h + '<p class="hint" data-as-noforms>Health forms are private: only CEO, CM, MXM and the assigned trainer see them.</p>';
-          return h + '<p class="hint">Upload the forms the gym uses. Files are private health data.</p>' + forms().map(function (f) {
+          if (!(tr || AS.canSeeForms(r))) return h + sec("Forms", det + '<p class="hint" data-as-noforms>Health forms are private: only CEO, CM, MXM and the assigned trainer see them.</p>');
+          return h + sec("Forms", det + '<p class="hint">Files are private health data.</p>' + forms().map(function (f) {
             var have = C.forms[f.id];
             return '<div class="as-form" data-as-form="' + f.id + '"><div class="as-form-name"><strong>' + esc(f.name) + "</strong>" + (f.required ? ' <span class="req">*</span>' : ' <span class="muted">(optional)</span>') + '<div class="cell-sub">' + (f.when === "first" ? "First time only" : "Every time") + "</div></div>" +
               (have ? '<span class="badge badge-success" data-as-uploaded>' + icon("check", "ico-sm") + esc(have) + '</span> <button class="btn btn-ghost btn-sm" data-asw="unfile" data-f="' + f.id + '">Replace</button>'
                 : '<label class="btn btn-sm">' + icon("upload", "ico-sm") + 'Upload<input type="file" hidden data-as-file="' + f.id + '"></label>') +
               (err["f" + f.id] ? '<span class="error as-form-err">' + esc(err["f" + f.id]) + "</span>" : "") + "</div>";
-          }).join("") + (first ? fld("Doctor clearance needed?", false, '<div class="seg" role="radiogroup">' + ["Yes", "No"].map(function (v) { return '<button type="button" class="seg-btn' + (C.doctor === v ? " active" : "") + '" role="radio" aria-checked="' + (C.doctor === v) + '" data-asw="doctor" data-v="' + v + '">' + v + "</button>"; }).join("") + "</div>") +
-            fld("Note", false, '<input class="input in-full" id="asDocNote" value="' + esc(C.doctorNote || "") + '" placeholder="e.g. knee surgery 2023, cleared">') : "");
+          }).join(""), 'data-as-sec="forms"') + (first ? sec("Doctor clearance", fld("Doctor clearance needed?", false, '<div class="seg" role="radiogroup">' + ["Yes", "No"].map(function (v) { return '<button type="button" class="seg-btn' + (C.doctor === v ? " active" : "") + '" role="radio" aria-checked="' + (C.doctor === v) + '" data-asw="doctor" data-v="' + v + '">' + v + "</button>"; }).join("") + "</div>") +
+            fld("Note", false, '<input class="input in-full" id="asDocNote" value="' + esc(C.doctorNote || "") + '" placeholder="e.g. knee surgery 2023, cleared">'), 'data-as-sec="doctor"') : "");
         }
         if (step === 3) {
           var n = C.numbers, b = AS.bmi(n), prev = AS.lastClosed(p);
           function num(k, l, u) { return '<div class="field"><label for="asN' + k + '">' + l + '</label><div class="row row-tight"><input class="input input-num in-sm" type="number" step="0.1" min="0" id="asN' + k + '" data-as-num="' + k + '" value="' + esc(n[k] == null ? "" : n[k]) + '"><span>' + u + "</span></div>" + (prev && prev !== r && prev.numbers[k] != null ? '<span class="hint">Last time ' + prev.numbers[k] + " " + u + "</span>" : "") + "</div>"; }
-          return h + '<p class="hint">All optional. They build the progress graph on the profile.</p><div class="as-nums">' + num("height", "Height", "cm") + num("weight", "Weight", "kg") + num("fat", "Body fat", "%") + num("muscle", "Muscle / lean mass", "kg") + num("visceral", "Visceral fat", "level") + num("waist", "Waist", "cm") +
-            '<div class="field"><label>BMI</label><strong data-as-bmi>' + (b ? b : "—") + '</strong><span class="hint">Worked out from height + weight</span></div></div>';
+          return h + sec("Body numbers", det + '<p class="hint">All optional. They build the progress graph on the profile.</p><div class="as-nums">' + num("height", "Height", "cm") + num("weight", "Weight", "kg") + num("fat", "Body fat", "%") + num("muscle", "Muscle / lean mass", "kg") + num("visceral", "Visceral fat", "level") + num("waist", "Waist", "cm") +
+            '<div class="field"><label>BMI</label><strong data-as-bmi>' + (b ? b : "—") + '</strong><span class="hint">Worked out from height + weight</span></div></div>', 'data-as-sec="numbers"');
         }
-        if (step === 4) return h + fld("Goal", false, '<input class="input in-full" id="asGoal" value="' + esc(C.goal) + '" placeholder="One line, e.g. Lose 5 kg by March">') + fld("Strengths", false, '<textarea class="input in-full" rows="3" id="asStr">' + esc(C.strengths) + "</textarea>") + fld("Weak points", false, '<textarea class="input in-full" rows="3" id="asWeak">' + esc(C.weak) + "</textarea>");
+        if (step === 4) return h + sec("Goal and notes", det + fld("Goal", false, '<input class="input in-full" id="asGoal" value="' + esc(C.goal) + '" placeholder="One line, e.g. Lose 5 kg by March">') + fld("Strengths", false, '<textarea class="input in-full" rows="3" id="asStr">' + esc(C.strengths) + "</textarea>") + fld("Weak points", false, '<textarea class="input in-full" rows="3" id="asWeak">' + esc(C.weak) + "</textarea>"), 'data-as-sec="goal"');
         // step 5
-        if (!mgr) return h + '<p class="hint" data-as-mgronly>MXM / CM chooses the outcome and closes the assessment. Your forms, numbers and notes are saved.</p>';
-        var o = AS.outcome(C.outcome);
-        h += fld("Outcome", true, '<div class="chips" role="radiogroup">' + AS.outcomesFor(p).map(function (x) { var on = x.id === C.outcome; return '<button type="button" class="chip' + (on ? " selected" : "") + '" role="radio" aria-checked="' + on + '" data-asw="outcome" data-v="' + x.id + '">' + esc(x.name) + "</button>"; }).join("") + "</div>", err.outcome,
+        if (!mgr) return h + sec("Outcome", det + '<p class="hint" data-as-mgronly>MXM / CM chooses the outcome and closes the assessment. Your forms, numbers and notes are saved.</p>');
+        var o = AS.outcome(C.outcome), s5 = det;
+        s5 += fld("Outcome", true, '<div class="chips" role="radiogroup">' + AS.outcomesFor(p).map(function (x) { var on = x.id === C.outcome; return '<button type="button" class="chip' + (on ? " selected" : "") + '" role="radio" aria-checked="' + on + '" data-asw="outcome" data-v="' + x.id + '">' + esc(x.name) + "</button>"; }).join("") + "</div>", err.outcome,
           App.hasRunningPt(p) ? "Client with PT: outcomes about the trainer and PT renewal." : "Client without PT: outcomes that move towards PT.");
         if (o) {
-          h += '<p class="muted" data-as-next>Opens next: ' + esc(AS.NEXT[o.next]) + "</p>";
-          if (o.next === "followup") h += fld("Follow-up date", true, '<input class="input in-md" type="date" id="asFu" min="' + today() + '" value="' + esc(C.followUpDate) + '">', err.fu);
-          h += fld(o.next === "reason" ? "Reason" : o.next === "change" ? "Next action" : "Note", o.next === "reason" || o.next === "change", '<input class="input in-full" id="asOutNote" value="' + esc(C.outcomeNote) + '">', err.note);
+          s5 += '<p class="muted" data-as-next>Opens next: ' + esc(AS.NEXT[o.next]) + "</p>";
+          if (o.next === "followup") s5 += fld("Follow-up date", true, '<input class="input in-md" type="date" id="asFu" min="' + today() + '" value="' + esc(C.followUpDate) + '">', err.fu);
+          s5 += fld(o.next === "reason" ? "Reason" : o.next === "change" ? "Next action" : "Note", o.next === "reason" || o.next === "change", '<input class="input in-full" id="asOutNote" value="' + esc(C.outcomeNote) + '">', err.note);
         }
-        return h;
+        return h + sec("Outcome", s5, 'data-as-sec="outcome"');
       }
       function foot() {
         if (closed) { var o = AS.outcome(r.outcome), nx = o && !opts.modal && (o.next === "quote" ? ["quote", "Create quote"] : o.next === "trial" ? ["trial", "Book PT trial"] : null);
@@ -258,7 +260,7 @@
       function draw() {
         box.title.textContent = "Assessment" + (opts.modal ? " · " + p.name : "") + " · " + statusText();
         if (closed && box.success) { done(); return; }
-        var inner = closed ? body() : opts.modal ? stepper() + body() : stepper() + App.workLayout(body(), panel());
+        var inner = closed ? body() : opts.modal ? stepper() + body() : stepper() + App.workLayout(body(), panel(), { cards: true });
         box.body.innerHTML = '<div class="as-wiz" data-as-wizard="' + r.id + '" data-step="' + (closed ? "done" : step) + '">' + inner + "</div>"; foot(); var s = box.body.querySelector("#asWzTrainer"); if (s) App.enhanceSelect(s); var dt = box.body.querySelector("#asDate"); if (dt && App.enhanceDate) App.enhanceDate(dt); }
       function read() {
         var g = function (q) { var e = box.body.querySelector(q); return e ? e.value : null; };

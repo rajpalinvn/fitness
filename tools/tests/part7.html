@@ -55,7 +55,7 @@ part(function (done) {
     step("A: card states + ONE action", function () {
       role("MXM"); openP("p42", "timeline");
       ok("Trial running card: title, pill, trial line, Create quote (MXM)", /PT trial/.test(card()) && /PT trial #1/.test(text("[data-assess-head]")) && /Trial running/.test(text("[data-assess-head]")) && /Sanjay Pillai/.test(text('[data-step="trial"]')) && act() === "quoteNew" && !!q('#profileDrawer [data-assess-act="ptNoSale"]'));
-      A().closeAll(); role("Sales Executive"); openP("p43", "timeline");
+      A().closeAll(); role("Sales Executive"); openP("p43", "tasks");
       ok("Quote sent card: quote line (package, price, valid till), earlier round, Bill quote (owner SE)", /Quote sent/.test(text("[data-assess-head]")) && /PT trial #2/.test(text("[data-assess-head]")) && /Quarterly \+ 12 PT/.test(text('[data-step="quote"]')) && /valid till/.test(text('[data-step="quote"]')) && /No trial/.test(text('[data-step="trial"]')) && /Earlier: PT trial #1 · No sale/.test(text("[data-assess-past]")) && act() === "quoteBill");
       A().closeAll(); role("MXM"); openP("p24", "timeline");
       ok("Converted card: Billed line with date + by Pooja, no action", /Converted/.test(text("[data-assess-head]")) && /Pooja Khanna/.test(text('[data-step="billed"]')) && !act());
@@ -125,7 +125,7 @@ part(function (done) {
       click(q('#sellMode [data-cv="done"]')); A().closeAll();
     });
     step("1: lead 'Bill quote' opens Convert with the quote preselected", function () {
-      role("Sales Executive"); openP("p43", "timeline");
+      role("Sales Executive"); openP("p43", "tasks");
       click(q('#profileDrawer [data-assess-act="quoteBill"]'));
       ok("Convert opened with quote q1", /Convert to client/.test(text("#sellMode")));
       var g = q("#cvGender"); if (g && !g.value) setVal(g, "Male");
@@ -200,8 +200,8 @@ part(function (done) {
       var z = person("p24");
       z.trials.push({ id: "trz", type: "PT", kind: "free", packageId: "pk19", package: "PT Trial Session", from: new Date().toISOString(), to: new Date().toISOString(), price: 0, paid: 0, branchId: "b3", bookedByUserId: "u9", bookedAt: new Date().toISOString(), comment: "Re-check", trainerUserId: "u13", approverUserId: null, approval: "Not needed" });
       A().openProfile("p24", { state: "normal", tab: "timeline" });   // #169: the composer is on the Timeline tab
-      var h = text("#profileDrawer [data-fu-why]");
-      ok("composer: not 'need an owner'; names Pooja (owner)", !/need an owner/.test(text("#profileDrawer [data-composer]")) && /Pooja/.test(h), h);
+      var fb = q('#profileDrawer .pd-actions [data-pd="follow"]'), h = fb ? (fb.dataset.tipTitle || "") + " " + (fb.dataset.tip || "") : "";
+      ok("#172: Follow-up tooltip names Pooja (owner), not 'need an owner'", !/need an owner/.test(h) && /Pooja/.test(h), h);
       A().openProfile("p24", { state: "normal", tab: "tasks" }); var ln = text("#profileDrawer [data-trial-line]");   // #169 Next step card in Tasks
       ok("NEXT STEP 'PT trial · ends today · PT trial #2' (no 'Not needed')", /PT trial · ends today · PT trial #2/.test(ln) && !/Not needed/.test(text("#profileDrawer")), ln);
       A().closeAll();

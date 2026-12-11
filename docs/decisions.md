@@ -1301,3 +1301,34 @@ never deleted; "Medical form" = health data: only roles with Health forms (view)
 note). (j) Onboarding: new rule "Document of type uploaded" with one or more types; the default "Documents / ID photo" ticks
 only when BOTH an ID proof and a Photo are uploaded; "N days" input on one line. (k) Sidebar Tasks toast: "Tasks page comes
 in Release 2". The Clients list is unchanged.
+
+172. Part 26c (2026-12-11), one profile + shared parts (Rajpal's review of 26b). (a) ONE profile layout for lead, client and
+view-only: photo with the status badge, name, mobile / email (copy), tags, facts + owner line, money boxes (only when there is
+money), action row Email · Follow-up · Note, "Work for this lead / client" list (first row = next step: follow-up status, no
+follow-up = red "Not set", lost = grey), lead buttons Convert / Book trial / More in the same place as the client's Renew. A
+lead has 4 tabs (no Plans / Transactions / Items). The PT trial card and the Next step card live in the Tasks tab for leads
+too. View-only / read-only (PT quote view, other branch's lead) = the same layout + a small "View only" / "Read only" note and
+only the actions the viewer may use; the PT quote card stays in the left column there (no Tasks tab). (b) The profile looks the
+same from every page; the old left cards are gone; onboarding rows never break "Due 9 Dec" or the status chip. (c) Note =
+a third button next to Email and Follow-up; it opens a small modal (one required text box). The composer and its Note /
+Follow-up tabs under the timeline are removed; the timeline gets the full height. (d) Timeline "Filter by role" chips ->
+ONE searchable "People" dropdown next to Milestones: only the people who made entries on THIS profile, "Name · ROLE", plus
+Everyone / System. (e) ONE shared tooltip (App.tip): theme surface, hover + keyboard focus + tap, Esc closes; title, text,
+small list, optional link (data-tip, data-tip-title, data-tip-list, data-tip-link). Every old title="" is moved to it
+automatically; no browser tooltips. Disabled buttons say why ("Follow-up is not available" + the reason, naming the owner).
+(f) Display: drawer width default 90 %; Text size (90-120 %) and Search bar width (200-480 px) get a slider + preset buttons
+like Drawer width; Density and Sidebar stay buttons. (g) Assessment work mode: section cards (Trainer, Date, Forms, Doctor
+clearance, Body numbers, Goal and notes, Outcome), smaller padding, the info box above them; panel top = form top; footer
+ends at the form column. (h) ONE header for the profile and every work mode: "← Back to <where I came from>" · icon + bold
+title (+ "1 of 14") · avatar + name + status chip; no ✕ (Esc = Back); previous / next = square icon buttons with the shared
+tooltip "Previous client / Next client", keys J / K. (i) Context panel: sticky, scrolls inside itself, 4 lines per card +
+"Show more", "View all in the profile" opens the profile on its Tasks tab; below 1280 it moves under the form. (j) Top bar at
+1024: the "Viewing as" chip is capped (cut with …, full text in the tooltip); no role widens the page. (k) View as (demo) =
+Role -> Branch -> Person from the dummy staff list: branches that have active people in that role, then the person; a role
+with one person (CEO) switches at once. Every page then uses that person's own data and scope. Kept in sessionStorage only
+(mock.person). Chip: "Viewing as: Priya · SE · Sec 31". Left out (simple version): no "View as" for platform SuperAdmin
+(stays a separate demo app) and no history of recent people. (l) Inputs: three sizes only. A field without a size class
+gets one from its kind (text / select / date / phone = Medium, number = Small, text area = Full); one height (--control-h);
+labels above, small and muted; the old 480 px field width is now Medium. Form dropdowns (App.enhanceSelect) open as a fixed
+layer under their input, at least as wide, flipped / shifted so they are never cut by a drawer, modal or screen edge.
+(m) One fact in one place: a lead's stage shows on the photo badge only (no second stage tag).

@@ -1,0 +1,244 @@
+<!doctype html>
+<html><head><meta charset="utf-8"></head><body><pre id="out">running</pre>
+<iframe id="f" style="width:1280px;height:900px"></iframe>
+<script>
+// Part 26c (#172): one profile for lead / client / view only, same from every page, Note button, People dropdown,
+// shared tooltip, display sliders, assessment section cards + shared header, top bar fits at 1024,
+// add-ons: View as Role -> Branch -> Person, form dropdown placement, input sizes.
+var out = [], fr = document.getElementById("f");
+function ok(name, cond, extra) { out.push((cond ? "PASS " : "FAIL ") + name + (extra != null && !cond ? "  [" + extra + "]" : "")); }
+function W() { return fr.contentWindow; } function Dc() { return W().document; } function A() { return W().App; } function D() { return W().DUMMY; }
+function q(s) { return Dc().querySelector(s); } function qa(s) { return Dc().querySelectorAll(s); }
+function text(s) { var e = q(s); return e ? e.innerText : ""; }
+function click(el) { if (!el) throw new Error("missing element"); el.dispatchEvent(new (W().MouseEvent)("click", { bubbles: true })); }
+function key(k) { Dc().dispatchEvent(new (W().KeyboardEvent)("keydown", { key: k, bubbles: true })); }
+function badText() { return /\bnull\b|\bundefined\b|Jan 0001|\[object Object\]|NaN|Invalid Date/.exec(Dc().body.innerText); }
+function rect(e) { return e.getBoundingClientRect(); }
+function modalOpen(id) { var m = q("#" + id); return !!m && m.classList.contains("open"); }
+var jobs = [];
+function J(url, w, role, fn, person) { jobs.push([url, w, role, fn, person || ""]); }
+function run() {
+  if (!jobs.length) { document.getElementById("out").textContent = out.join("\n"); return; }
+  var j = jobs.shift(); fr.style.width = j[1] + "px";
+  fr.onload = function () {
+    fr.onload = null;
+    var ss = W().sessionStorage;
+    if (ss.getItem("mock.role") !== j[2] || (ss.getItem("mock.person") || "") !== j[4]) { ss.setItem("mock.role", j[2]); ss.setItem("mock.branch", "all"); ss.setItem("mock.person", j[4]); ss.setItem("mock.prefs", "{}"); fr.onload = function () { fr.onload = null; setTimeout(go, 600); }; fr.src = j[0] + (j[0].indexOf("?") > -1 ? "&" : "?") + "r=" + Date.now(); return; }
+    setTimeout(go, 600);
+  };
+  function go() { try { j[3](j[1], j[2]); } catch (e) { ok(j[2] + " @" + j[1] + " threw", false, e.message); } run(); }
+  fr.src = j[0];
+}
+var R = "../../features/", CL = R + "clients/index.html", LL = R + "leads/index.html", AL = R + "assessments/index.html", PL = R + "pt-clients/index.html", TL = R + "today/index.html", SET = R + "settings/index.html";
+
+// C1 / C2: ONE profile layout for lead and client, the same from every page
+function layout(tag) {
+  var L = q("#profileDrawer .pd-left");
+  return { head: !!L.querySelector(".pc-head [data-photo-status]"), work: !!L.querySelector("[data-work-list]"), acts: Array.prototype.map.call(L.querySelectorAll(".pd-actions [data-pd]"), function (b) { return b.dataset.pd; }).join(","),
+    bottom: !!L.querySelector(".pd-bottom"), composer: !!q("#profileDrawer [data-composer]"), oldCards: !!L.querySelector("[data-ob-card], [data-assess-card], .next-step:not(.wl-row)") };
+}
+[[CL, "Clients"], [LL, "Leads"], [AL, "Assessments"], [PL, "PT clients"], [TL, "Today"]].forEach(function (pg) {
+  J(pg[0], 1280, "CEO", function () {
+    ["p1", "p19", "p60"].forEach(function (id) {
+      A().openProfile(id, { state: "normal" });
+      var l = layout();
+      ok("C1/C2 " + pg[1] + " · " + id + ": photo badge + work list + Email · Follow-up · Note + bottom actions, no composer, no old left cards",
+        l.head && l.work && l.acts === "email,follow,note" && l.bottom && !l.composer && !l.oldCards, JSON.stringify(l));
+      ok("C7 " + pg[1] + " · " + id + ": header Back to " + pg[1] + " · avatar · name · status chip › title", text("#profileDrawer [data-pd-back-label]") === "Back to " + pg[1] && !!q("#profileDrawer .pd-head [data-head-status]") && text("#profileDrawer [data-pd-name]") === A().byId(D().people, id).name, text("#profileDrawer [data-pd-back-label]"));
+    });
+    ok("C1 " + pg[1] + ": lead list says 'Work for this lead', client 'Work for this client'", (A().openProfile("p1", { state: "normal" }), /Work for this lead/.test(text("#profileDrawer [data-work-list]"))) && (A().openProfile("p19", { state: "normal" }), /Work for this client/.test(text("#profileDrawer [data-work-list]"))));
+    ok("no bad text · " + pg[1], !badText(), badText());
+    A().closeAll();
+  });
+});
+J(AL, 1280, "MXM", function () {
+  click(q("#asTable tr[data-id] td")); A().openProfile(A().profileId(), { state: "normal" });
+  var l = layout();
+  ok("C2 Assessments row (MXM) opens the same profile layout (no old Onboarding / Assessment cards, no owner block)", l.head && l.work && !l.oldCards && !q("#profileDrawer .pd-left .pd-kv:not(.pc-meta)"), JSON.stringify(l));
+  A().closeAll();
+});
+// C1 lead: fewer tabs, no money boxes when empty; lead actions in the Renew place
+J(LL, 1280, "CEO", function () {
+  A().openProfile("p1", { state: "normal" });
+  ok("C1 lead tabs: Timeline, Tasks, Details, Docs (no Plans / Transactions / Items)", Array.prototype.map.call(qa("#profileDrawer .pd-tabs .tab"), function (t) { return t.firstChild.textContent.trim(); }).join(",") === "Timeline,Tasks,Details,Docs");
+  ok("C1 lead without payments: no money boxes", !q("#profileDrawer [data-money-strip]"));
+  ok("C1 lead actions Convert / Book trial / More sit in .pd-bottom like Renew", !!q('#profileDrawer .pd-bottom [data-pd="convert"]') && !!q('#profileDrawer .pd-bottom [data-dd="pdmore"]'));
+  ok("C1 lead first work row = next step (Overdue since …)", /Overdue since/.test(text('#profileDrawer [data-work="next"]')));
+  ok("add-on 1: the stage shows on the photo badge only, not again as a tag", /Contacted|Negotiation|New|Trial/.test(text("#profileDrawer [data-photo-status]")) && !new RegExp("^" + text("#profileDrawer [data-photo-status]") + "$", "m").test(Array.prototype.map.call(qa("#profileDrawer .pd-badges .badge"), function (b) { return b.innerText.trim(); }).join("\n")));
+  A().openProfile("p19", { state: "normal" });
+  ok("C1 client keeps Plans / Transactions / Items + money boxes", /Plans/.test(text("#profileDrawer .pd-tabs")) && /Transactions/.test(text("#profileDrawer .pd-tabs")) && !!q("#profileDrawer [data-money-strip]"));
+  A().closeAll();
+});
+// C1 view only (Tanvi Shah, PT quote view): same layout + small "View only" note
+J(PL, 1280, "MXM", function () {
+  A().openProfile("p42", { state: "normal" });
+  ok("C1 view-only lead: same photo head + header + 'View only' note + PT quote card", !!q("#profileDrawer .pc-head [data-photo-status]") && /View only/.test(text("#profileDrawer [data-ro-box]")) && !!q("#profileDrawer [data-assess-card]") && !!q("#profileDrawer .pd-head [data-head-status]"));
+  ok("C1 view-only: no Email / Follow-up / Note, no Convert", !q("#profileDrawer .pd-actions") && !q('#profileDrawer [data-pd="convert"]'));
+  A().closeAll();
+});
+// C2 Intro session row: "Due 9 Dec" and "To do" never break
+J(CL, 1280, "CEO", function () {
+  A().openProfile("p50", { state: "normal", tab: "tasks" });
+  var d = q("#profileDrawer [data-ob-task]"); if (d) d.open = true;
+  var li = q('#profileDrawer [data-ob-item="ob5"]');
+  ok("C2 Intro session row: status chip on one line", !!li && Array.prototype.every.call(li.querySelectorAll(".badge"), function (b) { return rect(b).height < 30; }));
+  ok("C2 Intro session row: 'Due …' text on one line", !!li && rect(li.querySelector(".cell-sub")).height < 24, li && rect(li.querySelector(".cell-sub")).height);
+  A().closeAll();
+});
+// C3 Note button + modal, no composer; C4 People dropdown
+J(LL, 1280, "Sales Executive", function () {
+  A().openProfile("p1", { state: "normal" });
+  ok("C3 no Note / Follow-up tabs under the timeline", !q("#profileDrawer [data-composer]") && !q('#profileDrawer [data-mode]'));
+  ok("C3 timeline panel reaches the drawer bottom (full height)", Math.abs(rect(q("#profileDrawer .pd-scroll")).bottom - rect(q("#profileDrawer")).bottom) < 4, rect(q("#profileDrawer .pd-scroll")).bottom + " / " + rect(q("#profileDrawer")).bottom);
+  click(q('#profileDrawer .pd-actions [data-pd="note"]'));
+  ok("C3 Note opens a small box", modalOpen("noteModal") && !!q("#noteText"));
+  click(q("#noteModal [data-save]")); ok("C3 note required", !q("#noteModal [data-note-err]").hidden);
+  q("#noteText").value = "Wants a locker"; click(q("#noteModal [data-save]"));
+  ok("C3 saved to the timeline, box closed", !modalOpen("noteModal") && /noted\s+Wants a locker/.test(text("#profileDrawer .pd-scroll")));
+  var sel = q("#profileDrawer [data-tl-person]");
+  ok("C4 one People dropdown inside the filter row (next to Milestones)", !!sel && !!sel.closest(".tl-filters") && !q("#profileDrawer .tl-roles"));
+  var opts = Array.prototype.map.call(sel.options, function (o) { return o.text; });
+  ok("C4 lists only people with entries on this profile, as name · role", opts[0] === "Everyone" && opts.slice(1).every(function (t) { return / · [A-Z]+$/.test(t) || t === "System"; }) && opts.indexOf("Priya Sharma · SE") > -1, opts.join("|"));
+  ok("C4 searchable", A().isSearchSelect(sel));
+  sel.value = "u6"; sel.dispatchEvent(new (W().Event)("change", { bubbles: true }));
+  var rows = Array.prototype.map.call(qa("#profileDrawer .tl2-item .tl-name"), function (n) { return n.textContent; });
+  ok("C4 filter shows only Priya's entries", rows.length > 0 && rows.every(function (n) { return n === "Priya"; }), rows.join());
+  A().closeAll();
+});
+// C5 shared tooltip
+J(CL, 1280, "MXM", function () {
+  A().openProfile("p60", { state: "normal" });
+  setTimeout(function () {}, 0);
+  var b = q('#profileDrawer .pd-actions [data-pd="follow"]');
+  ok("C5 disabled Follow-up explains why in data-tip (title + reason), no browser title", !!b && b.disabled && !!b.dataset.tip && !!b.dataset.tipTitle && !b.hasAttribute("title"));
+  A().tip.show(b);
+  var t = q("#appTip");
+  ok("C5 shared tooltip shows title + text, theme surface (no black block)", !!t && !t.hidden && /not available/.test(text("#appTip .tip-title")) && /follow-ups/i.test(text("#appTip .tip-text")) && W().getComputedStyle(t).backgroundColor !== "rgb(0, 0, 0)");
+  key("Escape"); ok("C5 Esc closes the tooltip", t.hidden);
+  var x = Dc().createElement("button"); x.setAttribute("data-tip", "Text"); x.setAttribute("data-tip-title", "Title"); x.setAttribute("data-tip-list", "One|Two"); x.setAttribute("data-tip-link", "#more"); x.setAttribute("data-tip-link-text", "More info"); Dc().body.appendChild(x);
+  A().tip.show(x);
+  ok("C5 extendable: title, text, small list, optional link", text("#appTip .tip-title") === "Title" && qa("#appTip .tip-list li").length === 2 && text("#appTip .tip-link") === "More info");
+  x.focus(); ok("C5 keyboard: focus shows it", !q("#appTip").hidden);
+  x.dispatchEvent(new (W().PointerEvent)("pointerdown", { bubbles: true, pointerType: "touch" }));
+  ok("C5 touch: tap toggles it", q("#appTip").hidden);
+  x.remove(); A().tip.hide(); A().closeAll();
+});
+J(CL, 1280, "CEO", function () {
+  var left = Array.prototype.filter.call(qa("[title]"), function (e) { return !e.ownerSVGElement && e.tagName !== "svg" && e.tagName !== "IFRAME"; });
+  ok("C5 no browser title tooltips left on the page (all moved to the shared tooltip)", left.length === 0, left.slice(0, 3).map(function (e) { return e.outerHTML.slice(0, 80); }).join(" | "));
+});
+// C6 Display: drawer 90 %, sliders for text size and search bar width
+J(SET, 1280, "CEO", function () {
+  ok("C6 drawer width default 90 %", A().PREF_DEFAULTS.drawer === "90" && A().drawerPct() === 90);
+  ok("C6 three sliders: drawer, text size, search bar", !!q('[data-pref-range="drawer"]') && !!q('[data-pref-range="text"]') && !!q('[data-pref-range="search"]'));
+  var t = q('[data-pref-range="text"]'), s = q('[data-pref-range="search"]');
+  ok("C6 text range 90-120 %, search 200-480 px", t.min === "90" && t.max === "120" && s.min === "200" && s.max === "480");
+  ok("C6 preset buttons stay next to the sliders", qa('[data-pref="text"]').length === 3 && qa('[data-pref="search"]').length === 3 && qa('[data-pref="drawer"]').length === 4);
+  ok("C6 Density stays buttons (no slider)", !q('[data-pref-range="density"]') && qa('[data-pref="density"]').length === 3);
+  A().setPref("text", "150"); ok("C6 text clamps to 120", A().textPct() === 120);
+  A().setPref("text", "105"); var d = Dc().createElement("div"); d.style.cssText = "position:absolute;width:var(--font-size-md)"; Dc().body.appendChild(d);
+  ok("C6 text 105 % -> 14.7 px body text", Math.abs(rect(d).width - 14.7) < 0.2, rect(d).width); d.remove();
+  A().setPref("search", "100"); ok("C6 search clamps to 200", A().searchPx() === 200);
+  A().setPref("search", "300"); ok("C6 search bar = 300 px", Math.round(rect(q(".tb-search")).width) <= 300);
+  ok("C6 old preset words still read (large -> 112 %)", A().textPct("large") === 112 && A().searchPx("wide") === 480);
+  A().resetPrefs();
+});
+// C7 assessment: section cards, panel aligned to the form top, shared header with status chip
+J(AL, 1280, "MXM", function () {
+  click(q('#asTable [data-act="work"][data-id="as1"]'));
+  var secs = qa("#asMode .wm-main > .wm-sec");
+  ok("C7 body = section cards (Trainer, Date)", secs.length >= 2 && /Trainer/.test(secs[0].innerText) && /Date/.test(secs[1].innerText), secs.length);
+  ok("C7 right panel top = form top", Math.abs(rect(q("#asMode .wm-panel")).top - rect(q("#asMode .wm-main")).top) < 2);
+  ok("C7 work-mode header: back · avatar · name · status chip › title", !!q("#asMode .dm-head [data-head-status]") && !!q("#asMode .dm-head .dm-av"));
+  var f = q("#asMode > .drawer-foot .btn-primary");
+  ok("C7 footer buttons end at the form column (not the far corner)", rect(f).right <= rect(q("#asMode .wm-main")).right + 2, rect(f).right + " / " + rect(q("#asMode .wm-main")).right);
+  A().closeAll();
+});
+// C8 top bar fits at 1024 for every role
+J(CL, 1024, "CEO", function () {
+  var bad = [];
+  D().roles.forEach(function (r) {
+    if (r.key === "TRAINER") return;
+    A().setRole(r.name);
+    var sw = Dc().documentElement.scrollWidth, cw = Dc().documentElement.clientWidth;
+    if (sw > cw) bad.push(r.short + " +" + (sw - cw));
+    var c = q(".demo-chip"); if (c && rect(c).right > rect(q(".topbar")).right) bad.push(r.short + " chip");
+  });
+  ok("C8 no role widens the page at 1024 (Viewing as chip capped)", bad.length === 0, bad.join(", "));
+  A().setRole("CEO");
+});
+// add-on 3: View as Role -> Branch -> Person
+J(LL, 1280, "Sales Executive", function () {
+  ok("VA branches with people in the role (SE: all 3)", A().viewAsBranches("Sales Executive").length === 3);
+  ok("VA people for SE · Sec 65: Arjun only (Ravi left the company = inactive, not listed)", A().viewAsPeople("Sales Executive", "b2").map(function (u) { return u.id; }).join() === "u7");
+  A().viewAs("Sales Executive");
+  ok("VA more than one person -> picker modal (branch chips + person chips)", modalOpen("viewAsModal") && qa("#viewAsModal [data-va=branch]").length === 3);
+  ok("VA a branch with one person preselects them", (click(q('#viewAsModal [data-va="branch"][data-v="b1"]')), !!q('#viewAsModal [data-va="person"][data-v="u6"].selected')));
+  click(q('#viewAsModal [data-va="branch"][data-v="b2"]')); click(q("#viewAsModal [data-save]"));
+  ok("VA picked Arjun: App.me = Arjun, branch = Sec 65, stored in sessionStorage only", A().me().id === "u7" && A().state.branchId === "b2" && W().sessionStorage.getItem("mock.person") === "u7" && W().localStorage.getItem("mock.person") === null);
+  ok("VA chip: 'Arjun · SE · Sec 65', full text in its tooltip", text(".demo-chip .dc-role") === "Arjun · SE · Sec 65" && /Arjun Nair/.test(q(".demo-chip").dataset.tipTitle));
+  var vis = A().visibleLeads("all");
+  ok("VA Leads now use Arjun's scope: his own leads, not Priya's (only a cross-branch match)", vis.some(function (p) { return p.ownerUserId === "u7"; }) && vis.filter(function (p) { return p.ownerUserId === "u6"; }).length < D().people.filter(function (p) { return p.kind === "Lead" && p.ownerUserId === "u6"; }).length / 2, vis.filter(function (p) { return p.ownerUserId === "u6"; }).map(function (p) { return p.id + "/" + p.branchId; }).join());
+  A().viewAs("CEO");
+  ok("VA single-person role (CEO) switches at once (no picker)", !modalOpen("viewAsModal") && A().me().id === "u2");
+  A().setRole("Sales Executive");
+  ok("VA plain role switch clears the person (back to the role's demo user)", A().me().id === "u6");
+});
+// add-on 2: form dropdown opens under its input, at least as wide, never cut at the drawer edge
+J(LL, 1280, "CEO", function () {
+  A().openProfile("p1", { state: "normal" });
+  var sel = q("#profileDrawer [data-tl-person]"), btn = sel._dd.btn;
+  click(btn);
+  var m = sel._dd.menu, d = rect(q("#profileDrawer"));
+  ok("DD menu visible, fixed layer", !m.hidden && m.classList.contains("dd-fixed"));
+  ok("DD menu at least as wide as its input, under it, inside the drawer", rect(m).width >= rect(btn).width - 1 && rect(m).left <= rect(btn).left + 1 && rect(m).right >= rect(btn).right - 1, rect(m).width + " / " + rect(btn).width);
+  ok("DD menu inside the drawer", rect(m).right <= d.right + 1 && rect(m).left >= d.left - 1, JSON.stringify([rect(m).left, rect(m).right, rect(btn).left, d.left, d.right]));
+  key("Escape"); A().closeAll();
+});
+// add-on 2: inputs = 3 sizes, one height
+J(CL, 1280, "CEO", function () {
+  A().openProfile("p19", { state: "normal" }); A().Renew.open("p19");
+  var bad = [];
+  Array.prototype.forEach.call(qa("#profileDrawer .field > .input:not(textarea), #profileDrawer .field > .dd-select .select-btn"), function (i) {
+    if (!i.offsetWidth) return;
+    var h = Math.round(rect(i).height); if (Math.abs(h - 38) > 1) bad.push((i.id || i.className) + " h" + h);
+  });
+  ok("Inputs: one height (38 px) in the Renew form", bad.length === 0, bad.join(", "));
+  var w = []; Array.prototype.forEach.call(qa("#profileDrawer .field > .input:not(textarea)"), function (i) { if (i.offsetWidth) w.push(Math.round(rect(i).width)); });
+  ok("Inputs: no field wider than Medium (320) unless Full", w.every(function (x) { return x <= 322; }), w.join());
+  A().closeAll();
+});
+// add-on 2 A: ONE header, no X, prev / next icon buttons with tooltips, J / K, Esc = Back
+J(CL, 1280, "CEO", function () {
+  var ids = D().people.filter(function (p) { return p.kind === "Client"; }).slice(0, 5).map(function (p) { return p.id; });
+  A().openProfile(ids[1], { state: "normal", list: ids });
+  ok("H no close X in the header; Back is the way out", !q('#profileDrawer .drawer-head [data-close][aria-label="Close profile"]') && !!q("#profileDrawer .drawer-head .dm-back"));
+  ok("H icon + bold title + '2 of 5'", !!q("#profileDrawer .pd-head .hd-ico") && text("#profileDrawer #pdTitle") === "Client profile" && text("#profileDrawer .hd-pos") === "2 of 5");
+  var pb = q('#profileDrawer [data-pd="prev"]'), nb = q('#profileDrawer [data-pd="next"]');
+  ok("H prev / next = square icon buttons, shared tooltip 'Previous client' / 'Next client'", pb.classList.contains("hd-navbtn") && /^Previous client/.test(pb.dataset.tip) && /^Next client/.test(nb.dataset.tip) && Math.abs(rect(pb).width - rect(pb).height) < 2);
+  key("j"); ok("H J = next", A().profileId() === ids[2]);
+  key("k"); key("k"); ok("H K = previous", A().profileId() === ids[0]);
+  key("Escape"); ok("H Esc = Back (drawer closed, page stays)", !q("#profileDrawer").classList.contains("open") && /clients/.test(W().location.pathname));
+  A().openProfile("p19", { state: "normal" }); A().Renew.open("p19");
+  var h1 = rect(q("#profileDrawer .dmode .drawer-head")).height;
+  ok("H work-mode header: same parts (back · icon · title · person) and height", !!q("#profileDrawer .dmode .dm-head .hd-ico") && !!q("#profileDrawer .dmode [data-head-status]") && Math.abs(h1 - parseFloat(W().getComputedStyle(Dc().documentElement).getPropertyValue("--topbar-height"))) < 2, h1);
+  A().closeAll();
+});
+// add-on 2 B: context panel sticky + scrolls inside, 4 lines + Show more, View all, under the form below 1280
+J(AL, 1280, "MXM", function () {
+  click(q('#asTable [data-act="work"][data-id="as1"]'));
+  var pn = q("#asMode .wm-panel");
+  ok("B panel sticky and scrolls inside itself", W().getComputedStyle(pn).position === "sticky" && W().getComputedStyle(pn).overflowY === "auto");
+  var card = q("#asMode [data-client-card]");
+  ok("B client card: 4 lines visible, the rest behind 'Show more'", card.querySelectorAll(":scope > .wm-kv dt").length === 4 && /Show more/.test(text("#asMode [data-wm-more] summary")));
+  click(q("#asMode [data-wm-viewall]"));
+  ok("B 'View all' opens the profile on its Tasks tab", !q("#asMode") && !!q('#profileDrawer .pd-tabs .tab.active[data-tab-k="tasks"]'));
+  A().closeAll();
+});
+J(AL, 1138, "MXM", function () {
+  click(q('#asTable [data-act="work"][data-id="as1"]'));
+  ok("B below 1280 the panel moves under the form", rect(q("#asMode .wm-panel")).top >= rect(q("#asMode .wm-main")).bottom - 1);
+  A().closeAll();
+});
+run();
+</script></body></html>

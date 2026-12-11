@@ -53,9 +53,9 @@ load(LEADS, function () {
         ok("no bad text in drawer", !badText(q("#profileDrawer")), badText(q("#profileDrawer")));
       });
       step("log outcome -> next follow-up", function () {
-        ok("CEO is not the assignee: no Log outcome in NEXT STEP (#137 C)", !q('.next-step [data-pd="outcome"]'));
+        ok("CEO is not the assignee: no Log outcome in NEXT STEP (#137 C)", !q('.pd-left .next-step[data-pd="outcome"]'));
         W().App.setRole("Sales Executive"); openP("p1");
-        click(q('.next-step [data-pd="outcome"]'));
+        click(q('.pd-left .next-step[data-pd="outcome"]'));
         ok("outcome modal opens", modalOpen("fuOutcomeModal"));
         click(q('#fuOutcomeModal [data-save]'));
         ok("talked? required", vis(q("#fuOutcomeModal [data-terr]")));
@@ -70,10 +70,12 @@ load(LEADS, function () {
         ok("badge == card after outcome", badge("Today") === attn(), badge("Today") + " vs " + attn());
       });
       step("composer note", function () {
-        q("[data-ctext]").value = "Prefers 7 am batch"; click(q('[data-pd="saveNote"]'));
+        click(q('.pd-actions [data-pd="note"]')); ok("#172 Note opens a small box", modalOpen("noteModal"));
+        click(q("#noteModal [data-save]")); ok("#172 note required", vis(q("#noteModal [data-note-err]")));
+        q("#noteText").value = "Prefers 7 am batch"; click(q("#noteModal [data-save]"));
+        ok("#172 note box closes", !modalOpen("noteModal"));
         ok("note in timeline", /SE noted\s+Prefers 7 am batch/.test(text(".pd-scroll")), text(".pd-scroll").slice(0, 300));
-        click(q('[data-mode="follow"]'));
-        ok("composer follow-up uses shared form", !!q("[data-composer] .ff"));
+        ok("#172 no composer under the timeline", !q("[data-composer]") && !q('[data-mode="follow"]'));
       });
       step("esc order: modal before drawer", function () {
         click(q('.pd-actions [data-pd="follow"]')); ok("add follow-up modal from quick action", modalOpen("fuAddModal"));
@@ -81,7 +83,7 @@ load(LEADS, function () {
       });
       step("not interested -> lost -> reopen (Kavya)", function () {
         openP("p4");
-        click(q('.next-step [data-pd="outcome"]'));
+        click(q('.pd-left .next-step[data-pd="outcome"]'));
         click(q('#fuOutcomeModal [data-talk="yes"]')); click(chip(q("#fuOutcomeModal"), "Not interested")); q("#fuONote").value = "Moving away"; click(q('#fuOutcomeModal [data-save]'));
         ok("asks Mark as Lost?", /Mark as Lost\?/.test(text("#fuOutcomeModal [data-m-title]")));
         click(q("#fuOutcomeModal [data-lost]"));
@@ -91,7 +93,7 @@ load(LEADS, function () {
         ok("marked lost with reason", person("p4").stage === "Lost" && person("p4").lostReason === "Other: Moved to Pune", person("p4").stage + "/" + person("p4").lostReason);
         ok("open follow-ups cancelled", !D().followUps.some(function (f) { return f.personId === "p4" && f.status === "Open"; }));
         ok("NEXT STEP grey + Re-open button", q(".pd-left .next-step").classList.contains("grey") && !!q('[data-pd="reopen"]'));
-        ok("composer follow-up disabled on lost", q('[data-mode="follow"]').disabled);
+
         ok("quick follow-up disabled on lost", q('.pd-actions [data-pd="follow"]').disabled);
         click(q('[data-pd="reopen"]')); click(q("#reopenModal [data-save]"));
         ok("re-open restores stage, clears reason", person("p4").stage === "Contacted" && !person("p4").lostReason, person("p4").stage);
@@ -114,7 +116,7 @@ load(LEADS, function () {
         ok("no Convert on client", !q('[data-pd="convert"]'));
         click(q('[data-tab-k="items"]'));
         ok("fob assigned shown", /KF-S31-0021/.test(text(".pd-scroll")));
-        openP("p6"); ok("Ananya is a lead on a paid trial: Convert available, NEXT STEP trial line", !!q('[data-pd="convert"]') && /Paid membership trial · ends in/.test(text(".next-step")));
+        openP("p6"); ok("Ananya is a lead on a paid trial: Convert available, NEXT STEP trial line", !!q('[data-pd="convert"]') && /Paid membership trial · ends in/.test(left()));
         openP("p7"); click(q('[data-tab-k="items"]'));
         ok("Vivaan green + fob actions", q(".pd-left .next-step").classList.contains("green") && !!q('[data-pd="fobReturn"]') && !!q('[data-pd="fobLost"]') && !!q('[data-pd="fobReplace"]'));
         var before = D().keyFobs.filter(function (k) { return k.branchId === "b1" && k.status === "In stock"; }).length;

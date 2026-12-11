@@ -19,12 +19,15 @@
     drawer.className = "drawer profile-drawer"; drawer.id = "profileDrawer";
     drawer.setAttribute("role", "dialog"); drawer.setAttribute("aria-modal", "true"); drawer.setAttribute("aria-labelledby", "pdTitle");
     drawer.innerHTML =
-      '<div class="drawer-head">' +
-        '<div class="pd-head-title"><span class="pd-kind" id="pdTitle"></span><span class="muted pd-pos"></span></div>' +
-        '<div class="pd-head-actions">' +
-          '<button class="btn btn-ghost icon-btn" data-pd="prev" aria-label="Previous person" title="Previous">' + icon("chevron-left") + "</button>" +
-          '<button class="btn btn-ghost icon-btn" data-pd="next" aria-label="Next person" title="Next">' + icon("chevron-right") + "</button>" +
-          '<button class="btn btn-ghost icon-btn" data-close aria-label="Close profile">' + icon("x") + "</button>" +
+      // #172 C7: one header for the profile and every work mode: "← Back to <page>" · avatar · name · status chip › title
+      '<div class="drawer-head pd-head">' +
+        // #172 add-on 2 A: ONE header: "← Back to …" · icon + bold title + "1 of 14" · person (avatar, name, status) · ‹ › (no ✕; Esc = Back)
+        '<div class="pd-crumb pd-head-title"><button class="btn btn-sm dm-back" data-close data-pd-back>' + icon("chevron-left", "ico-sm") + '<span data-pd-back-label>Back</span></button>' +
+          '<span class="dm-sep" aria-hidden="true"></span><span class="hd-ico" aria-hidden="true">' + icon("user") + '</span><span class="pd-kind dm-title" id="pdTitle"></span><span class="muted pd-pos hd-pos"></span>' +
+          '<span class="dm-sep" aria-hidden="true"></span><span class="avatar avatar-sm dm-av" aria-hidden="true" data-pd-av></span><span class="dm-name" data-pd-name></span><span data-pd-chip></span></div>' +
+        '<div class="pd-head-actions hd-nav">' +
+          '<button class="hd-navbtn" data-pd="prev" aria-label="Previous" data-tip="Previous" data-tip-keys="K">' + icon("chevron-left") + "</button>" +
+          '<button class="hd-navbtn" data-pd="next" aria-label="Next" data-tip="Next" data-tip-keys="J">' + icon("chevron-right") + "</button>" +
         "</div></div>" +
       '<div class="pd-body"></div>';
     document.body.appendChild(drawer);
@@ -58,7 +61,8 @@
       // #171 header: "← Back to …" · small avatar · client name › task title, on one line
       root.innerHTML = '<div class="drawer-head dm-head">' +
           '<div class="dm-crumb"><button class="btn btn-sm dm-back" data-dm-back>' + icon("chevron-left", "ico-sm") + '<span data-dm-back-label>' + esc(backLabel) + "</span></button>" +
-          '<span class="dm-sep" aria-hidden="true"></span><span class="avatar avatar-sm dm-av" aria-hidden="true">' + esc(App.initials(p.name)) + '</span><span class="dm-name">' + esc(p.name) + '</span><span class="muted" aria-hidden="true">›</span><h2 class="dm-title" id="dmTitle" data-dm-title>' + esc(opts.title || "") + "</h2></div></div>" +
+          '<span class="dm-sep" aria-hidden="true"></span><span class="hd-ico" aria-hidden="true">' + icon(opts.icon || { assessment: "assessments", convert: "card", pttrial: "calendar", trial: "calendar", upgrade: "refresh" }[opts.key] || "tasks") + '</span><h2 class="dm-title" id="dmTitle" data-dm-title>' + esc(opts.title || "") + "</h2>" +
+          '<span class="dm-sep" aria-hidden="true"></span><span class="avatar avatar-sm dm-av" aria-hidden="true">' + esc(App.initials(p.name)) + '</span><span class="dm-name">' + esc(p.name) + "</span>" + App.statusChip(p) + "</div></div>" +
         '<div class="dm-body" data-dm-body></div><div class="drawer-foot" data-dm-foot></div>';
       drawer.appendChild(root);
       drawer.classList.add("mode-wide", "in-mode");
@@ -122,8 +126,19 @@
       '<dl class="wm-kv"><dt>Plan</dt><dd>' + esc(ms ? ms.package : "Not set yet") + "</dd>" +
       (st ? '<dt>Status</dt><dd><span class="badge ' + st.badge + '">' + esc(st.text) + "</span></dd>" : "") +
       "<dt>PT</dt><dd>" + (pt ? '<span class="badge badge-info">PT client</span>' : '<span class="badge">No PT</span>') + "</dd>" +
-      (rows || []).filter(function (r) { return r; }).map(function (r) { return "<dt>" + esc(r[0]) + "</dt><dd>" + (r[2] ? r[1] : esc(r[1])) + "</dd>"; }).join("") + "</dl></section>";
+      // #172 add-on 2 B: 4 lines show; the rest sits behind "Show more"; long items get "View all" (opens the profile on its tab)
+      (function () {
+        var rr = (rows || []).filter(function (r) { return r; }), cut = Math.max(0, 1), vis = rr.slice(0, cut), more = rr.slice(cut);
+        function kvr(r) { return "<dt>" + esc(r[0]) + "</dt><dd>" + (r[2] ? r[1] : esc(r[1])) + "</dd>"; }
+        return vis.map(kvr).join("") + "</dl>" + (more.length ? '<details class="wm-more" data-wm-more><summary>Show more (' + more.length + ')</summary><dl class="wm-kv">' + more.map(kvr).join("") + "</dl></details>" : "");
+      })() +
+      '<button type="button" class="link-btn wm-viewall" data-wm-viewall="' + p.id + '">View all in the profile</button></section>';
   };
+  document.addEventListener("click", function (e) {   // "View all" -> the profile (Tasks tab: assessments, onboarding, health notes)
+    var b = e.target.closest && e.target.closest("[data-wm-viewall]"); if (!b) return;
+    if (MODE) MODE.exit(true);
+    App.openProfile(b.dataset.wmViewall, { state: "normal", tab: "tasks" });
+  });
 
   // ---------- open ----------
   App.openProfile = function (id, opts) {
@@ -172,7 +187,14 @@
     var p = P(), body = drawer.querySelector(".pd-body");
     var i = S.list.indexOf(S.id);
     drawer.querySelector("#pdTitle").textContent = p ? (isClient(p) ? "Client profile" : "Lead profile") : "Profile";
+    drawer.querySelector("[data-pd-back-label]").textContent = "Back to " + App.pageLabel();   // #171 Q49 / #172: says where it goes
+    drawer.querySelector("[data-pd-av]").textContent = p ? App.initials(p.name) : "";
+    drawer.querySelector("[data-pd-name]").textContent = p ? p.name : "";
+    drawer.querySelector("[data-pd-chip]").innerHTML = p && S.state !== "loading" && S.state !== "error" ? App.statusChip(p) : "";
     drawer.querySelector(".pd-pos").textContent = S.list.length > 1 ? (i + 1) + " of " + S.list.length : "";
+    var kindWord = p && isClient(p) ? "client" : "lead", nb = drawer.querySelector('[data-pd="next"]'), pb = drawer.querySelector('[data-pd="prev"]');
+    pb.dataset.tip = "Previous " + kindWord + " (K)"; nb.dataset.tip = "Next " + kindWord + " (J)"; pb.setAttribute("aria-label", "Previous " + kindWord); nb.setAttribute("aria-label", "Next " + kindWord);
+    drawer.querySelector(".hd-nav").hidden = S.list.length < 2;
     drawer.querySelector('[data-pd="prev"]').disabled = i <= 0;
     drawer.querySelector('[data-pd="next"]').disabled = i < 0 || i >= S.list.length - 1;
     if (S.state === "loading") {
@@ -185,9 +207,9 @@
       return;
     }
     var ro = App.Cross.readOnly(p) || App.Quote.viewOnly(p);   // other branch (#105) or quote access only (#110)
-    body.innerHTML = '<div class="pd-grid"><div class="pd-left">' + (ro ? roLeft(p) : left(p)) + '</div><div class="pd-right">' + right(p, ro) + "</div></div>";
+    // #172 C1/C2: ONE layout for lead, client and view-only (roLeft kept only as the old reference, not used).
+    body.innerHTML = '<div class="pd-grid"><div class="pd-left">' + left(p, ro) + '</div><div class="pd-right">' + right(p, ro) + "</div></div>";
     App.fillIcons(body);
-    if (S.tab === "timeline" && !ro) mountComposer(p);
     body.querySelectorAll("select").forEach(function (s) { App.enhanceSelect(s); });
     body.querySelectorAll('input[type="date"]').forEach(App.enhanceDate);
   }
@@ -244,6 +266,23 @@
           : App.Cross.myOwnPending(p) ? '<span class="badge badge-warning" data-own-pending>Asked to own · waiting for approval</span>' : "") + "</div>";
   }
 
+  // #172 C1: view-only / read-only = the same layout + this small note; actions = the ones the viewer may use.
+  function roNote(p) {
+    var owner = p.ownerUserId ? App.userName(p.ownerUserId) + " (" + App.branchName(p.branchId) + ")" : "Unassigned (" + App.branchName(p.branchId) + ")";
+    var fu = App.Cross.canFollowUp(p), qv = App.Quote.viewOnly(p);
+    return '<div class="callout pd-ro-note" data-ro-box>' + icon("lock") + "<div><strong>" + (qv ? "View only" : "Read only") + "</strong> · Owner: <span data-ro-owner>" + esc(owner) + "</span>" +
+      '<div class="cell-sub" data-ro-why>' + (qv ? "You see this lead because of a PT quote (request to you or your open quote): view + quote actions only."
+        : "This lead belongs to " + esc(App.branchName(p.branchId)) + ". You can see it because the full mobile number matched." +
+      (fu ? " Add a follow-up for yourself to work on it (walk-in / inquiry)." : App.Cross.isOpenLead(p) ? " Your role can't add follow-ups on other branches' leads." : "")) + "</div></div></div>";
+  }
+  function roActions(p) {
+    return (App.Cross.canSellHere(p) ? '<button class="btn btn-primary btn-block" data-pd="sellHere">Sell here</button>' : "") +
+      (App.Cross.canFollowUp(p) ? '<button class="btn btn-block" data-pd="crossFu">' + icon("plus") + "Add a follow-up for myself</button>" : "") +
+      (App.Cross.canTrialHere(p) ? '<button class="btn btn-block" data-cross-act="trial" data-id="' + p.id + '">Trial at my branch</button>' : "") +
+      (App.Cross.canAskOwn(p) ? '<button class="btn btn-block btn-ghost" data-cross-act="own" data-id="' + p.id + '">Ask to own</button>'
+        : App.Cross.myOwnPending(p) ? '<span class="badge badge-warning" data-own-pending>Asked to own · waiting for approval</span>' : "");
+  }
+
   // ---------- #156 summary strip under the name: Due · Lifetime · PT sessions left (no wallet) ----------
   function moneyStrip(p, client) {
     var m = App.moneyOf(p); if (!client && !m.hasPayments) return "";
@@ -266,6 +305,11 @@
     var ms = App.clientStatus(p); if (!ms) return { t: "Client", cls: "green" };
     return ms.key === "ex" ? { t: "Ex-client", cls: "grey" } : ms.key === "expired" ? { t: "Expired", cls: "red" } : { t: "Active", cls: "green" };
   }
+  // #172: the key status as a chip (header of the profile and of every work mode): colour + words.
+  App.statusChip = function (p) {
+    var ps = photoStatus(p), b = { green: "badge-success", red: "badge-danger", blue: "badge-info", grey: "" }[ps.cls] || "";
+    return '<span class="badge ' + b + ' dm-chip" data-head-status>' + esc((isClient(p) ? "" : "Lead · ") + ps.t) + "</span>";
+  };
   function idHead(p) {
     var ps = photoStatus(p);
     return '<div class="pc-head pd-id"><div class="pc-photo pc-' + ps.cls + '"><span class="pc-initials" aria-hidden="true">' + esc(App.initials(p.name)) + "</span>" +
@@ -281,13 +325,14 @@
     return '<div class="pd-kv pc-meta" data-pc-meta><span class="pc-own" title="Owner">' + ownerRow(p, owner) + '</span><span class="pc-dot" aria-hidden="true">·</span>' +
       '<span title="Source">' + esc(p.source) + (p.synced ? " · Meta" : "") + '</span><span class="pc-dot" aria-hidden="true">·</span><span title="Last activity">Active ' + esc(App.fmtShortWhen(p.lastActivityAt)) + "</span></div>";
   }
-  function left(p) {
+  function left(p, ro) {
     var lost = isLost(p), client = isClient(p);
     var stageCls = lost ? "badge-danger" : p.stage === "Trial" ? "badge-info" : "";
     var tags = client
       ? '<span class="badge badge-success">Client</span>' + (App.hasRunningPt && App.hasRunningPt(p) ? '<span class="badge badge-info" data-tag-pt>PT</span>' : "") + clientTag(p)
-      : '<span class="badge badge-info">Lead</span>' + (App.Trial.running(p).length ? '<span class="badge badge-info" data-trial-badge>Trial · ' + esc(App.Trial.running(p).map(function (t) { return t.type; }).join(" + ")) + "</span>" : '<span class="badge ' + stageCls + '">' + esc(p.stage) + "</span>") +
-        (leadFlag(p) || '<span class="badge badge-' + p.temperature.toLowerCase() + '">' + esc(p.temperature) + "</span>");
+      : '<span class="badge badge-info">Lead</span>' + (App.Trial.running(p).length ? '<span class="badge badge-info" data-trial-badge>Trial · ' + esc(App.Trial.running(p).map(function (t) { return t.type; }).join(" + ")) + "</span>" : "") +   // #172 add-on 1: the stage is on the photo badge only (one fact in one place)
+        (ro ? "" : leadFlag(p) || '<span class="badge badge-' + p.temperature.toLowerCase() + '">' + esc(p.temperature) + "</span>");
+    if (ro) tags += '<span class="badge" data-ro>' + (App.Quote.viewOnly(p) ? "View only · PT quote" : "Read only · " + esc(App.Cross.label(p))) + "</span>";
     return (
       idHead(p) +
       '<div class="stack pd-badges">' + tags + "</div>" +
@@ -296,14 +341,23 @@
           (p.campaign ? " · " + esc(p.campaign) : "") + "</div>" +
         metaLine(p) + "</div>" +
       moneyStrip(p, client) +
+      (ro ? roNote(p) :
       '<div class="pd-actions">' +
         (App.PHONE_ACTIONS ? qa("call", "phone", "Call", false) + qa("wa", "message", "WhatsApp", false) : "") +   // #158: hidden until the phone app integration
         qa("email", "mail", "Email", !p.email, "No email yet") +
-        qa("follow", "plus", "Follow-up", !!App.Followup.blockReason(p), App.Followup.blockReason(p)) +
-      "</div>" +
-      (client ? workList(p) : (noOwner(p) ? noOwnerBox(p) : nextStep(p)) + transferBox(p) + App.QuoteUI.box(p)) +
-      '<div class="pd-bottom">' + bottomActions(p) + "</div>"
+        qa("follow", "plus", "Follow-up", !!App.Followup.blockReason(p), fuWhy(p)) +
+        qa("note", "note", "Note", false) +   // #172 C3: notes open a small box (no composer under the timeline)
+      "</div>") +
+      (!client && !ro && noOwner(p) ? noOwnerBox(p) : "") + (ro ? "" : transferBox(p)) + (ro ? App.QuoteUI.box(p) : workList(p)) +   // view only: no Tasks tab, so the PT quote card stays here
+      '<div class="pd-bottom">' + (ro ? roActions(p) : bottomActions(p)) + "</div>"
     );
+  }
+  // #172: the Follow-up tooltip says who can (the composer hint used to say it)
+  function fuWhy(p) {
+    var r = App.Followup.blockReason(p); if (!r) return "";
+    if (p.kind === "Client" && !isLost(p)) return r + ". Client follow-ups are for " + (p.ownerUserId ? App.firstName(App.byId(D.users, p.ownerUserId)) + " (owner)" : "the owner") +
+      " and roles with “Edit client details + client follow-ups”. You can add a note.";
+    return r + ".";
   }
   // Tag next to Client / PT: renewal due or PT on hold (Active / Expired / Ex-client sit on the photo corner).
   function clientTag(p) {
@@ -317,8 +371,10 @@
     return '<button type="button" class="wl-row' + (cls ? " " + cls : "") + '" data-work="' + k + '" ' + attrs + '><span class="wl-main"><span class="wl-title">' + esc(title) + "</span>" +
       (sub ? '<span class="wl-sub">' + sub + "</span>" : "") + '</span><span class="badge ' + chipCls + '">' + esc(chip) + "</span>" + icon("chevron-right", "ico-sm wl-chev") + "</button>";
   }
-  function workItems(p) {
-    var rows = [], ms = App.clientStatus(p), f = App.nextFollowUp(p.id), tasks = 'data-tab-k="tasks"';
+  function workItems(p, ro) {
+    var rows = [], ms = isClient(p) && App.clientStatus(p), f = App.nextFollowUp(p.id), tasks = 'data-tab-k="tasks"';
+    if (ro) return [];   // view only: the PT quote card shows under the list
+    if (!isClient(p)) return leadItems(p, f, tasks);
     if (ms) {
       var urgent = App.renewalsDue(p).sort(function (a, b) { return a.st.left - b.st.left; })[0], m = p.membership, mline = m ? esc(m.package) + " · ends " + esc(App.fmtDate(m.end)) : "";
       var renew = App.Renew.can(p) ? 'data-pd="renew"' : tasks;
@@ -345,21 +401,39 @@
     var AS = App.Assessment, r = AS && AS.open(p);
     if (r) rows.push(workRow("assessment", "Assessment", esc(AS.detail(r)), AS.overdue(r) ? "Overdue" : r.status === "Due" ? "Due" : AS.inReview(r) ? "Sent for review" : "In progress",
       AS.overdue(r) ? "badge-danger" : r.status === "Due" ? "badge-warning" : "badge-info", AS.canWork(r) ? 'data-r2="asWork" data-id="' + r.id + '"' : tasks));
-    if (App.QuoteUI.box(p)) {
-      var as = App.Assess.list(p), last = as[as.length - 1] || null, act = (App.QuoteUI.actions(p, last) || [])[0];
-      rows.push(workRow("pttrial", "PT trial", last ? esc(last.label) + " · " + esc(App.Assess.STATUS[last.status][1]) : "No PT trial yet" + (act ? " · " + esc(act.t.toLowerCase()) : ""), last ? App.Assess.STATUS[last.status][1] : "—", "",
-        act ? 'data-pd="' + act.k + '"' + (act.id ? ' data-id="' + act.id + '"' : "") : tasks));
-    }
+    var pr = ptRow(p); if (pr) rows.push(pr);
     return rows;
   }
-  function workList(p) {
-    var rows = workItems(p), open = rows.filter(function (r) { return !/data-work="next"/.test(r) || !/next-step green/.test(r); }).length;
-    return '<section class="pd-card wl" data-work-list aria-label="Work for this client"><div class="pd-card-head"><strong>Work for this client</strong><span class="badge" data-work-count>' + (open ? open + " open" : "Nothing open") + "</span></div>" +
-      (rows.length ? rows.join("") : '<p class="muted wl-empty">Nothing open for this client.</p>') + "</section>";
+  function ptRow(p) {
+    if (!App.QuoteUI.box(p)) return "";
+    var as = App.Assess.list(p), last = as[as.length - 1] || null, act = (App.QuoteUI.actions(p, last) || [])[0];
+    return workRow("pttrial", "PT trial", last ? esc(last.label) + " · " + esc(App.Assess.STATUS[last.status][1]) : "No PT trial yet" + (act ? " · " + esc(act.t.toLowerCase()) : ""), last ? App.Assess.STATUS[last.status][1] : "Not started", "",
+      act ? 'data-pd="' + act.k + '"' + (act.id ? ' data-id="' + act.id + '"' : "") : 'data-tab-k="tasks"');
+  }
+  // #172 C1: a lead's work list = the same rows as a client's: next step (follow-up / none / lost) · running trials · PT trial.
+  function leadItems(p, f, tasks) {
+    var rows = [];
+    if (isLost(p)) rows.push(workRow("next", "Lost · " + App.empty(p.lostReason), "Re-open the lead to follow up again.", "Lost", "badge-danger", App.scopeAllows("leads.reopen", p) ? 'data-pd="reopen"' : tasks, "next-step grey"));
+    else if (!noOwner(p)) {
+      if (!f) { var why = App.Followup.blockReason(p);
+        rows.push(workRow("next", "No follow-up set", "Add one so this lead isn't forgotten.", "Not set", "badge-danger", why ? tasks : 'data-pd="follow"', "next-step red")); }
+      else { var st = App.followUpStatus(App.dueIso(f)), head = st.cls === "red" ? "Overdue since " + App.fmtDay(App.dueIso(f)) : st.cls === "amber" ? "Due today · " + App.dueTimeText(f) : "Next: " + App.fmtDue(f);
+        rows.push(workRow("next", head, esc(f.type) + (f.note ? " · " + esc(f.note) : "") + " · " + esc(App.userTag(App.fuAssignee(f))), st.cls === "red" ? "Overdue" : st.cls === "amber" ? "Due today" : "Scheduled",
+          st.cls === "red" ? "badge-danger" : st.cls === "amber" ? "badge-warning" : "badge-success", App.Followup.isAssignee(f) ? 'data-pd="outcome" data-f="' + f.id + '"' : tasks, "next-step " + st.cls)); }
+    }
+    App.Trial.lines(p).forEach(function (l) {
+      rows.push(workRow("trial", l.running ? l.t.type + " trial" : "Trial", esc(l.text) + (l.running && trialTag(p, l.t) ? " · " + esc(trialTag(p, l.t)) : ""), l.running ? "Running" : "Ended", l.running ? "badge-info" : "badge-warning", tasks));
+    });
+    var pr = ptRow(p); if (pr) rows.push(pr);
+    return rows;
+  }
+  function workList(p, ro) {
+    var rows = workItems(p, ro), who = isClient(p) ? "client" : "lead", open = rows.filter(function (r) { return !/data-work="next"/.test(r) || !/next-step (green|grey)/.test(r); }).length;
+    return '<section class="pd-card wl" data-work-list aria-label="Work for this ' + who + '"><div class="pd-card-head"><strong>Work for this ' + who + '</strong><span class="badge" data-work-count>' + (open ? open + " open" : "Nothing open") + "</span></div>" +
+      (rows.length ? rows.join("") : '<p class="muted wl-empty">Nothing open for this ' + who + ".</p>") + "</section>";
   }
   // Tasks tab (#169): the full cards that used to sit in the left column.
-  function workCards(p) {
-    if (!isClient(p)) return "";
+  function workCards(p) {   // #172: leads too (Next step + PT trial)
     return '<div class="work-cards" data-work-cards>' + nextStep(p) + App.QuoteUI.box(p) + (App.Assessment ? App.Assessment.card(p) : "") + "</div>";
   }
   // #170 (replaces part of #169): "Corporate entry" = the FF ID + key fob section, NOT tied to a package. Same label for every client.
@@ -447,8 +521,9 @@
     });
     return h;
   }
+  // #172 C5: disabled buttons explain why in the shared tooltip (title + reason); enabled ones need no tooltip (the label is visible).
   function qa(act, ic, label, disabled, why) {
-    return '<button class="btn qa" data-pd="' + act + '"' + (disabled ? ' disabled title="' + esc(why) + '" aria-label="' + label + " (" + esc(why) + ')"' : ' title="' + label + '"') + ">" +
+    return '<button class="btn qa" data-pd="' + act + '"' + (disabled ? " disabled" + App.tipAttrs({ title: label + " is not available", text: why }) + ' aria-label="' + label + " (" + esc(why) + ')"' : "") + ">" +
       icon(ic) + '<span class="qa-label">' + label + "</span></button>";
   }
   function renewButton(p) { return App.Renew.can(p) ? '<button class="btn btn-primary btn-block" data-pd="renew">' + icon("refresh") + esc(App.Renew.label(p)) + "</button>" : ""; }
@@ -670,7 +745,7 @@
         t.t + (t.n ? ' <span class="tab-count">' + t.n + "</span>" : "") + "</button>";
     }).join("") + "</div>";
     var panel = { timeline: timelinePanel, tasks: tasksPanel, details: detailsPanel, docs: docsPanel, membership: membershipPanel, txn: txnPanel, items: itemsPanel }[S.tab](p);
-    return html + '<div class="pd-scroll" role="tabpanel">' + panel + "</div>" + (S.tab === "timeline" && !ro ? '<div class="composer" data-composer></div>' : "");
+    return html + '<div class="pd-scroll" role="tabpanel">' + panel + "</div>";   // #172 C3: no composer; the timeline gets the full height
   }
 
   // ---------- Timeline (#137 D) ----------
@@ -725,6 +800,7 @@
     return { c: "grey", ic: "flag", f: "milestones" };
   }
   function roleOf(e) { var u = e.by && App.byId(D.users, e.by); return u ? App.roleShort(u) : "System"; }
+  function byKey(e) { var u = e.by && App.byId(D.users, e.by); return u ? u.id : "system"; }
   function who(by) {
     var u = by && App.byId(D.users, by);
     return u ? '<strong class="tl-name">' + esc(App.firstName(u)) + '</strong> <span class="role-tag">' + esc(App.roleShort(u)) + "</span>"
@@ -782,17 +858,19 @@
       .sort(function (a, b) { return new Date(App.dueIso(a)) - new Date(App.dueIso(b)); })
       .forEach(function (f, i) { S.fuNo[f.id] = i + 1; });
     var count = function (k) { return all.filter(function (e) { return k === "all" || cat(e).f === k; }).length + (k === "all" || k === "followups" ? upcoming.length : 0); };
+    // #172 C4: ONE searchable "People" dropdown next to Milestones: the people who made entries on THIS profile (name · role).
+    var ppl = [], seen = {};
+    all.forEach(function (e) { var k = byKey(e); if (!seen[k]) { seen[k] = 1; ppl.push(k); } });
+    if (S.role && ppl.indexOf(S.role) < 0) S.role = "";
     var html = '<div class="chips tl-filters" role="group" aria-label="Filter timeline">' + FILTERS.map(function (f) {
       return '<button class="chip' + (S.filter === f[0] ? " selected" : "") + '" aria-pressed="' + (S.filter === f[0]) + '" data-tl-filter="' + f[0] + '">' + f[1] +
         ' <span class="chip-count">' + count(f[0]) + "</span></button>";
-    }).join("") + "</div>";
-    var roles = ROLE_ORDER.filter(function (r) { return all.some(function (e) { return roleOf(e) === r; }); });
-    if (S.role && roles.indexOf(S.role) < 0) S.role = "";
-    html += '<div class="tl-roles" role="group" aria-label="Filter by role"><span class="muted">Filter by role</span>' +
-      ["", "SE", "MXM", "CM", "RM", "CEO", "System"].concat(roles.filter(function (r) { return ["SE", "MXM", "CM", "RM", "CEO", "System"].indexOf(r) < 0; })).map(function (r) {
-        var on = (S.role || "") === r, has = !r || roles.indexOf(r) > -1;
-        return '<button class="chip chip-sm' + (on ? " selected" : "") + '" aria-pressed="' + on + '" data-tl-role="' + r + '"' + (has ? "" : ' disabled title="No entries by ' + (r === "System" ? "the system" : r) + '"') + ">" + (r || "All") + "</button>";
-      }).join("") + "</div>";
+    }).join("") +
+      '<span class="tl-people" data-tl-people><select class="input" data-tl-person data-search aria-label="Entries by"><option value="">Everyone</option>' +
+        ppl.sort(function (a, b) { return a === "system" ? 1 : b === "system" ? -1 : App.userName(a).localeCompare(App.userName(b)); }).map(function (k) {
+          var u = k !== "system" && App.byId(D.users, k);
+          return '<option value="' + k + '"' + (S.role === k ? " selected" : "") + ">" + esc(u ? u.name + " · " + App.roleShort(u) : "System") + "</option>";
+        }).join("") + "</select></span></div>";
     // Open follow-ups pinned on top: assignee = Log outcome + Cancel; CM / RM / CEO on someone else's = Close. No overdue badge here.
     if (upcoming.length && (S.filter === "all" || S.filter === "followups") && !S.role) {
       html += '<div class="tl-group-label">Open follow-ups</div>' + upcoming.map(function (f) {
@@ -805,8 +883,8 @@
             (close ? '<button class="btn btn-sm" data-pd="closefu" data-f="' + f.id + '">Close</button>' : "") + "</div></div>";
       }).join("");
     }
-    var list = all.filter(function (e) { return (S.filter === "all" || cat(e).f === S.filter) && (!S.role || roleOf(e) === S.role); });
-    if (!list.length) return html + '<div class="state">' + (S.filter === "all" && !S.role ? "No history yet." : "Nothing here yet.") + " Add a note below.</div>" + legend();
+    var list = all.filter(function (e) { return (S.filter === "all" || cat(e).f === S.filter) && (!S.role || byKey(e) === S.role); });
+    if (!list.length) return html + '<div class="state">' + (S.filter === "all" && !S.role ? "No history yet." : "Nothing here yet.") + " Use Note above to add one.</div>" + legend();
     var last = "", rows = "";
     list.forEach(function (e) {
       var lab = dayLabel(e.at), k = cat(e);
@@ -831,37 +909,7 @@
     return t.approval === "Not needed" ? "" : t.approval === "Approved" ? "Approved" : t.approval === "Rejected" ? "Rejected" : t.approval === "No approver available" ? "No approver available" : "Approval pending";
   }
 
-  // ---------- Composer (Note / Follow-up / WhatsApp) ----------
-  function composerWhy(p, lost) {
-    if (lost) return "Follow-ups need the lead re-opened.";
-    if (p.kind === "Lead" && !p.ownerUserId) return "Follow-ups need an owner: take or assign this lead first.";
-    if (p.kind === "Client") return "Client follow-ups are for " + (p.ownerUserId ? App.firstName(App.byId(D.users, p.ownerUserId)) + " (owner)" : "the owner") +
-      " and roles with \u201cEdit client details + client follow-ups\u201d. You can add a note.";
-    return App.Followup.blockReason(p) + ".";
-  }
-  function mountComposer(p) {
-    var box = drawer.querySelector("[data-composer]"); if (!box) return;
-    var lost = isLost(p), fuBlock = App.Followup.blockReason(p);   // #119: lost or unassigned lead
-    if (fuBlock && S.mode === "follow") S.mode = "note";
-    var modes = [["note", "Note", "note"], ["follow", "Follow-up", "clock"]].concat(App.PHONE_ACTIONS ? [["wa", "WhatsApp", "message"]] : []);   // #158
-    box.innerHTML = '<div class="seg" role="tablist" aria-label="Add to timeline">' + modes.map(function (m) {
-      var dis = m[0] === "follow" && !!fuBlock;
-      return '<button class="seg-btn' + (S.mode === m[0] ? " active" : "") + '" role="tab" aria-selected="' + (S.mode === m[0]) + '" data-mode="' + m[0] + '"' +
-        (dis ? ' disabled title="' + esc(fuBlock) + '"' : "") + ">" + icon(m[2], "ico-sm") + m[1] + "</button>";
-    }).join("") + (fuBlock && !noOwner(p) ? '<span class="hint" data-fu-why>' + esc(composerWhy(p, lost)) + "</span>" : "") + '</div><div class="composer-body"></div>';
-    var b = box.querySelector(".composer-body");
-    form = null;
-    if (S.mode === "follow") {
-      b.innerHTML = '<div data-ff></div><div class="composer-foot"><button class="btn btn-primary" data-pd="saveFollow">Save follow-up</button></div>';
-      form = App.Followup.mountForm(b.querySelector("[data-ff]"), p.id);
-    } else {
-      var wa = S.mode === "wa";
-      b.innerHTML = '<textarea class="input" rows="2" data-ctext aria-label="' + (wa ? "WhatsApp message" : "Note") + '" placeholder="' +
-        (wa ? "Type a WhatsApp message to " + esc(p.name.split(" ")[0]) + "…" : "Add a note for the team…") + '"></textarea>' +
-        '<div class="composer-foot"><span class="hint">' + (wa ? "Opens WhatsApp and logs the message here." : "Visible to everyone who can see this profile.") + "</span>" +
-        '<button class="btn btn-primary" data-pd="' + (wa ? "sendWa" : "saveNote") + '">' + (wa ? icon("send") + "Send" : "Save note") + "</button></div>";
-    }
-  }
+  // #172 C3: the composer under the timeline is gone: Note / Follow-up are buttons in the action row (App.addNote, App.Followup.openAdd).
 
   // ---------- Tasks ----------
   function tasksOf(p) { return D.workTasks.filter(function (t) { return t.personId === p.id; }); }
@@ -1334,7 +1382,7 @@
     if (t.dataset.tabK) { S.tab = t.dataset.tabK; S.editing = false; render(); var ps = drawer.querySelector(".pd-scroll"); if (ps) ps.classList.add("fx-fade"); var nt = drawer.querySelector('[data-tab-k="' + S.tab + '"]'); if (nt) nt.focus(); return; }
     if (t.dataset.tlFilter) { S.filter = t.dataset.tlFilter; render(); return; }
     if (t.dataset.tlRole !== undefined) { S.role = t.dataset.tlRole; render(); return; }
-    if (t.dataset.mode) { S.mode = t.dataset.mode; mountComposer(p); App.fillIcons(drawer); var c = drawer.querySelector("[data-composer] textarea, [data-composer] .chip"); if (c) c.focus(); return; }
+
     var a = t.dataset.pd, me = App.firstName(App.me());
     switch (a) {
       case "prev": case "next":
@@ -1343,7 +1391,8 @@
       case "copy": try { navigator.clipboard.writeText(p.cc + " " + p.mobile); } catch (x) {} App.toast("Mobile copied", ""); break;
       case "copyEmail": try { navigator.clipboard.writeText(p.email); } catch (x) {} App.toast("Email copied", ""); break;
       case "call": App.toast("Calling " + p.name + " · " + p.cc + " " + p.mobile, ""); App.addTimeline(p.id, "call", me + " called (no outcome logged)"); App.dataChanged(); break;
-      case "wa": S.tab = "timeline"; S.mode = "wa"; render(); var ta = drawer.querySelector("[data-ctext]"); if (ta) ta.focus(); break;
+      case "wa": App.addNote(p.id, { wa: true }); break;
+      case "note": App.addNote(p.id); break;
       case "email": App.toast("Opening email to " + p.email, ""); break;
       case "follow": App.Followup.openAdd(p.id); break;
       case "outcome": App.Followup.openOutcome(t.dataset.f); break;
@@ -1367,7 +1416,7 @@
       case "obDoc": App.uploadDoc(p.id, t.dataset.obI); break;
       case "issue": App.issueItem(p.id, t.dataset.item); break;
       case "pay": App.collectPayment(p.id, t.dataset.item); break;
-      case "task": App.toast("Task form comes with the Tasks screen", ""); break;
+      case "task": if (App.Tasks && App.Tasks.openNew) App.Tasks.openNew({ personId: p.id }); else App.toast("Task form comes with the Tasks screen", ""); break;
       case "edit": if (App.canEditDetails(p)) { S.editing = true; render(); } break;
       case "renew": App.Renew.open(p.id); break;
       case "quoteBill": App.QuoteUI.bill(p.id); break;   // #136: lead -> Convert (quote locked), client -> Buy PT
@@ -1405,7 +1454,35 @@
       case "fobAssign": fobAction("assign"); break;
     }
   }
-  function onChange() { /* details form reads values on save */ }
+  // #172 add-on 2 A: J / K = next / previous person while the profile is open (not while typing or in a work mode / modal)
+  document.addEventListener("keydown", function (e) {
+    if (!drawer || !drawer.classList.contains("open") || MODE || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.target.closest && e.target.closest("input, textarea, select, [contenteditable], .modal.open")) return;
+    if (document.querySelector(".modal.open")) return;
+    var k = e.key.toLowerCase(); if (k !== "j" && k !== "k") return;
+    var b = drawer.querySelector('[data-pd="' + (k === "j" ? "next" : "prev") + '"]'); if (b && !b.disabled) { e.preventDefault(); b.click(); }
+  });
+  function onChange(e) {   // details form reads values on save
+    var s2 = e.target.closest && e.target.closest("[data-tl-person]"); if (s2) { S.role = s2.value; render(); }
+  }
+  // #172 C3: Note = a small modal (one text box). WhatsApp (when the phone app is on) uses the same box.
+  App.addNote = function (pid, o) {
+    o = o || {}; var p = App.byId(D.people, pid), wa = !!o.wa, m = App.makeModal("noteModal"), me = App.firstName(App.me());
+    m.title.textContent = (wa ? "WhatsApp · " : "Note · ") + p.name;
+    m.body.innerHTML = '<div class="field"><label for="noteText">' + (wa ? "Message" : "Note") + ' <span class="req">*</span></label>' +
+      '<textarea class="input in-full" rows="4" id="noteText" data-ctext placeholder="' + (wa ? "Type a WhatsApp message to " + esc(p.name.split(" ")[0]) + "…" : "Add a note for the team…") + '"></textarea>' +
+      '<span class="error" data-note-err hidden>' + (wa ? "Type a message." : "Write the note first.") + '</span><p class="help">' + (wa ? "Opens WhatsApp and logs the message in the timeline." : "Visible to everyone who can see this profile. Shows in the timeline.") + "</p></div>";
+    m.foot.innerHTML = '<button class="btn" data-close>Cancel</button><button class="btn btn-primary" data-save>' + (wa ? "Send" : "Save note") + "</button>";
+    m.foot.querySelector("[data-save]").onclick = function () {
+      var ta = m.body.querySelector("#noteText"), v = ta.value.trim(); m.body.querySelector("[data-note-err]").hidden = !!v; ta.classList.toggle("invalid", !v);
+      if (!v) { ta.focus(); return; }
+      if (wa) { App.toast("Opening WhatsApp for " + p.name, ""); App.addTimeline(p.id, "whatsapp", me + " sent WhatsApp · " + v); }
+      else { App.addTimeline(p.id, "note", me + " noted: " + v); App.toast("Note saved", "success"); }
+      App.close(m.el); App.dataChanged();
+    };
+    App.openModal("noteModal");
+    setTimeout(function () { var ta = m.body.querySelector("#noteText"); if (ta) ta.focus(); }, 30);
+  };
 
   // ---------- Quick lead (app brief screen 4; decisions #5, #11, #19, #38) ----------
   //   App.QuickLead.open({ mobile })   opens in a drawer (not a modal). Top-bar "+ Lead" and search "Create lead with this number".

@@ -94,7 +94,8 @@ queue.push(function (nx) { start(LEADS, "Sales Executive", function () {
     type("#piRemark", "Wants PT for back pain"); click(q('#ptInterestModal [data-save]'));
     var r = A().PT.openInterest("p28");
     ok("interest saved, event PtInterest, Meera notified", r && r.toUserId === "u9" && A().Event.of("p28", "PtInterest").length === 1 && D().notifications.some(function (n) { return n.event === "quoteRequested" && n.toUserIds.indexOf("u9") > -1; }));
-    ok("only ONE open interest: the button is gone, the card shows it", !q('[data-pd="ptInterest"]') && /PT interest from Priya to Meera/.test(text("[data-pt-interest]")));
+    A().openProfile("p28", { state: "normal", tab: "tasks" });
+    ok("only ONE open interest: the button is gone, the card shows it (#172 card on the Tasks tab)", !q('[data-pd="ptInterest"]') && /PT interest from Priya to Meera/.test(text("[data-pt-interest]")));
     A().closeProfile();
   });
   nx();

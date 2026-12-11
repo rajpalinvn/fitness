@@ -91,7 +91,7 @@ J(CL, 1280, "Sales Executive", function () {
   var b = q('[data-pd="upgrade"][data-which="m"]');
   ok("B Upgrade button on the running membership card (SE)", !!b && !b.disabled);
   var bp = q('[data-pd="upgrade"][data-which="pt"]');
-  ok("B PT upgrade: SE sees why (MXM / CM, PT quote flow)", !!bp && bp.disabled && /MXM \/ CM/.test(bp.title));
+  ok("B PT upgrade: SE sees why (MXM / CM, PT quote flow)", !!bp && bp.disabled && /MXM \/ CM/.test(bp.dataset.tip || bp.title));
   click(b);
   ok("B opens in the drawer work mode, 3 steps", !!q("#upMode [data-up-wizard]") && qa("#upMode .stepper .step").length === 3);
   ok("B step 1: only higher-priced memberships, with amount to pay", qa("#upMode [data-up-pkg]").length >= 2 && !q('#upMode [data-up-pkg="pk4"]') && !q('#upMode [data-up-pkg="pk14"]') && /To pay ₹5,000/.test(text('#upMode [data-up-pkg="pk5"]')));

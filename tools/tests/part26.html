@@ -79,7 +79,7 @@ J(AL, 1280, "MXM", function () {
     if (st === 4) {
       var ta = q("#asStr"), msg = q("#asMode [data-as-msg]");
       ok("B1 notes box = the form card width, never wider than 760 (not full screen)", rect(ta).width <= 762 && rect(ta).width >= rect(ta.closest(".wm-card")).width - 40, rect(ta).width);
-      ok("B1 info box and form share one width", Math.abs(rect(msg).width - rect(ta).width) < 2, rect(msg).width + " / " + rect(ta).width);
+      ok("B1 info box and the section cards share one width (#172)", Math.abs(rect(msg).width - rect(ta.closest(".wm-card")).width) < 2, rect(msg).width + " / " + rect(ta.closest(".wm-card")).width);
     }
     var nx = q('#asMode [data-asw="next"]'); if (!nx) break; click(nx);
   }
@@ -157,7 +157,7 @@ J(CL, 1280, "CEO", function () {
 J("../../features/settings/index.html", 1280, "CEO", function () {
   var r = q('[data-pref-range="drawer"]');
   ok("B3 Display: slider 50-95 step 1", !!r && r.min === "50" && r.max === "95" && r.step === "1");
-  ok("B3 Display: quick buttons 60 / 70 / 80 / 92", ["60", "70", "80", "92"].every(function (v) { return !!q('[data-pref="drawer"][data-val="' + v + '"]'); }));
+  ok("B3 Display: quick buttons 60 / 70 / 80 / 90 (#172)", ["60", "70", "80", "90"].every(function (v) { return !!q('[data-pref="drawer"][data-val="' + v + '"]'); }));
   ok("B3 Display: no 'at least 80%' text", !/at least 80/i.test(Dc().body.innerText));
   r.value = "77"; r.dispatchEvent(new (W().Event)("input", { bubbles: true })); r.dispatchEvent(new (W().Event)("change", { bubbles: true }));
   ok("B3 slider 77 -> saved + shown", A().prefs.drawer === "77" && /77%/.test(text('[data-pref-out="drawer"]')));

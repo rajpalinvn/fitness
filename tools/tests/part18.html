@@ -61,7 +61,7 @@ S(C + "?as=p24", 390, "CEO", function () { ok("2 client app 390: no horizontal s
 // ---------- 3. Clients cleanup (#151) ----------
 S(CLI, 1280, "CEO", function () {
   ok("3 no status / branch / rep dropdowns in the row", !q("#fStatus") && !q("#fBranch") && !q("#mBranch") && !q("#fRep"));
-  ok("3 row: search + Owner (who follows up) + Pending; More filters: Sales rep (who sold), Joined from / to", !!q(".filter-bar #fOwner") && /who follows up/i.test(q("#fOwner").title) && !!q(".filter-bar #fPending") && /who sold/i.test(text("#moreFilters")) && !!q("#moreFilters #mRep") && !!q("#fFrom") && !!q("#fTo") && !q("#fBal") && !q("#fPt"));
+  ok("3 row: search + Owner (who follows up) + Pending; More filters: Sales rep (who sold), Joined from / to", !!q(".filter-bar #fOwner") && /who follows up/i.test(q("#fOwner").dataset.tip) && !!q(".filter-bar #fPending") && /who sold/i.test(text("#moreFilters")) && !!q("#moreFilters #mRep") && !!q("#fFrom") && !!q("#fTo") && !q("#fBal") && !q("#fPt"));
   ok("3 one Pending filter: Any · Key fob · Payment due · Pending issue · FF ID", Array.prototype.map.call(q("#fPending").options, function (o) { return o.text; }).join("|") === "Pending: any|Key fob pending|Payment due|Pending issue|FF ID pending|Onboarding pending");
   ok("3 Needs attention on its own row; 4 status cards", !!q('#attnRow [data-card="attention"]') && qa("#pipeline [data-card]").length === 4 && /Active[\s\S]*Renewal due[\s\S]*Expired[\s\S]*Ex-client/.test(text("#pipeline")));
   ok("3 PT tag next to the name, no PT column", !!q("#rows [data-pt-tag]") && !/>PT</.test(q("#clientTable thead").innerHTML));

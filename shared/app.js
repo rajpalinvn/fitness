@@ -83,7 +83,29 @@
     branchId: sessionGet("branch") || (window.DUMMY && DUMMY.currentBranchId) || "all"
   };
   function emit() { document.dispatchEvent(new CustomEvent("mock:context", { detail: App.state })); }
-  App.setRole = function (role) { App.state.role = role; sessionSet("role", role); emit(); App.toast("Viewing as " + role, ""); };
+  App.setRole = function (role) { App.state.role = role; sessionSet("role", role); sessionSet("person", ""); emit(); App.toast("Viewing as " + role, ""); };
+  // #172 add-on 3: View as Role -> Branch -> Person. The person is kept in sessionStorage only ("mock.person"; resets with the tab).
+  // Every page then uses THAT person (App.me / App.demoUser): own leads and clients, branch scope, cross-branch search, sales.
+  App.viewAsPeople = function (role, branchId) {
+    return DUMMY.users.filter(function (u) { return u.role === role && !u.platform && u.active !== false && (!branchId || u.branchIds.indexOf(branchId) > -1); });
+  };
+  App.viewAsBranches = function (role) {
+    var ids = {}; App.viewAsPeople(role).forEach(function (u) { u.branchIds.forEach(function (b) { ids[b] = 1; }); });
+    return DUMMY.branches.filter(function (b) { return ids[b.id]; });
+  };
+  App.setViewAs = function (role, personId, opts) {
+    var u = App.byId(DUMMY.users, personId);
+    App.state.role = role; sessionSet("role", role); sessionSet("person", u ? u.id : "");
+    if (u && u.branchIds.length === 1) { App.state.branchId = u.branchIds[0]; sessionSet("branch", u.branchIds[0]); }
+    else if (u && App.state.branchId !== "all" && u.branchIds.indexOf(App.state.branchId) < 0) { App.state.branchId = "all"; sessionSet("branch", "all"); }
+    emit(); if (!(opts && opts.silent)) App.toast("Viewing as " + App.viewAsLabel(), "");
+  };
+  // "Priya · SE · Sec 31" (top-bar chip; the full text is in its tooltip)
+  App.viewAsLabel = function () {
+    var u = App.demoUser(); if (!u) return App.state.role;
+    var multi = u.branchIds.length > 1, all = u.branchIds.length >= DUMMY.branches.length;
+    return App.firstName(u) + " · " + App.roleShort(u) + (all ? " · All branches" : multi ? " · " + u.branchIds.map(App.branchName).join(", ") : u.branchIds.length ? " · " + App.branchName(u.branchIds[0]) : "");
+  };
   App.setBranch = function (id) {
     App.state.branchId = id; sessionSet("branch", id); emit();
     App.toast("Branch: " + App.branchName(id), "");
@@ -283,7 +305,11 @@
   };
 
   // ---------- Shared business helpers (single source for list + shell badges) ----------
-  App.demoUser = function () { return App.byId(DUMMY.users, DUMMY.roleDemoUser[App.state.role]); };
+  App.demoUser = function () {   // #172: the picked person (View as Role -> Branch -> Person) when it matches the role, else the role's demo user
+    var pid = sessionGet("person"), u = pid && App.byId(DUMMY.users, pid);
+    if (u && u.role === App.state.role) return u;
+    return App.byId(DUMMY.users, DUMMY.roleDemoUser[App.state.role]);
+  };
 
   // ---------- Masters: packages, tax, items (decisions #49–#56) ----------
   App.todayIso = function () { var d = new Date(); return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); };
@@ -1762,4 +1788,80 @@
   (DUMMY.people || []).forEach(function (p) { if (p.kind === "Lead" && !p.ownerUserId && p.stage !== "Lost" && !p.unassignedReason) p.unassignedReason = "New"; });
   App.releaseResult = Release.run();
   App.rollMemberships();   // #129: a next membership whose start has come becomes current
+})();
+
+// ---------- #172 C5: ONE shared tooltip (App.tip) ----------
+// Every hint uses it; no browser title tooltips. Any element with data-tip="text" (+ optional data-tip-title, data-tip-list="a|b|c",
+// data-tip-link="url" + data-tip-link-text) shows a theme-styled tip on hover, keyboard focus and tap (touch). Esc closes it.
+// A plain title="" written anywhere is moved to data-tip as soon as it is drawn, so old code gets the shared tip too.
+(function () {
+  var A = window.App, tip = null, cur = null, esc = function (v) { return A.esc ? A.esc(v) : String(v); };
+  A.tipAttrs = function (o) {   // markup helper: App.tipAttrs({ title, text, list: [], link, linkText })
+    o = typeof o === "string" ? { text: o } : (o || {});
+    return (o.text ? ' data-tip="' + esc(o.text) + '"' : "") + (o.title ? ' data-tip-title="' + esc(o.title) + '"' : "") +
+      (o.list && o.list.length ? ' data-tip-list="' + esc(o.list.join("|")) + '"' : "") + (o.link ? ' data-tip-link="' + esc(o.link) + '" data-tip-link-text="' + esc(o.linkText || "More") + '"' : "");
+  };
+  function upgrade(root) {
+    var list = root.querySelectorAll ? root.querySelectorAll("[title]") : [];
+    if (root.hasAttribute && root.hasAttribute("title")) list = [root].concat(Array.prototype.slice.call(list));
+    Array.prototype.forEach.call(list, function (el) {
+      if (el.ownerSVGElement || el.tagName === "IFRAME" || el.tagName === "svg" || el.hasAttribute("data-keep-title")) return;
+      var t = el.getAttribute("title"); el.removeAttribute("title");
+      if (t && !el.hasAttribute("data-tip")) el.setAttribute("data-tip", t);
+    });
+  }
+  A.upgradeTips = upgrade;
+  function box() {
+    if (tip) return tip;
+    tip = document.createElement("div"); tip.className = "tip"; tip.id = "appTip"; tip.setAttribute("role", "tooltip"); tip.hidden = true;
+    document.body.appendChild(tip); return tip;
+  }
+  function target(el) {
+    var t = el && el.closest && el.closest("[data-tip]"); if (!t) return null;
+    if (t.closest(".sidebar") && !t.closest(".sb-collapsed")) return null;   // the expanded sidebar already shows the label
+    return t;
+  }
+  A.tip = {
+    show: function (el) {
+      var b = box(), d = el.dataset, list = d.tipList ? d.tipList.split("|").filter(Boolean) : [];
+      b.innerHTML = (d.tipTitle ? '<div class="tip-title">' + esc(d.tipTitle) + "</div>" : "") + (d.tip ? '<div class="tip-text">' + esc(d.tip) + "</div>" : "") +
+        (list.length ? '<ul class="tip-list">' + list.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul>" : "") +
+        (d.tipLink ? '<a class="tip-link" href="' + esc(d.tipLink) + '">' + esc(d.tipLinkText || "More") + "</a>" : "");
+      b.classList.toggle("tip-live", !!d.tipLink); b.hidden = false; cur = el; el.setAttribute("aria-describedby", "appTip");
+      var r = el.getBoundingClientRect(), w = b.offsetWidth, h = b.offsetHeight, gap = 8, vw = document.documentElement.clientWidth, vh = window.innerHeight;
+      var x = Math.max(gap, Math.min(vw - w - gap, r.left + r.width / 2 - w / 2)), y = r.top - h - gap;
+      var below = y < gap; if (below) y = Math.min(vh - h - gap, r.bottom + gap);
+      b.style.left = x + "px"; b.style.top = y + "px"; b.classList.toggle("tip-below", below);
+    },
+    hide: function () { if (tip) tip.hidden = true; if (cur) cur.removeAttribute("aria-describedby"); cur = null; },
+    current: function () { return cur; }
+  };
+  var touch = false;
+  document.addEventListener("pointerdown", function (e) {
+    touch = e.pointerType === "touch" || e.pointerType === "pen";
+    if (tip && tip.contains(e.target)) return;
+    var t = target(e.target);
+    if (touch && t) { if (cur === t) A.tip.hide(); else A.tip.show(t); return; }   // tap toggles the tip
+    if (!t) A.tip.hide();
+  }, true);
+  document.addEventListener("mouseover", function (e) {
+    if (touch) return; if (tip && tip.contains(e.target)) return;
+    var t = target(e.target); if (t && t !== cur) A.tip.show(t); else if (!t && cur && !(tip && tip.classList.contains("tip-live"))) A.tip.hide();
+  });
+  document.addEventListener("mouseleave", function () { A.tip.hide(); });
+  document.addEventListener("focusin", function (e) { var t = target(e.target); if (t) A.tip.show(t); else if (!(tip && tip.contains(e.target))) A.tip.hide(); });
+  document.addEventListener("focusout", function (e) { if (cur && e.target === cur && !(tip && tip.contains(e.relatedTarget))) A.tip.hide(); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && cur) A.tip.hide(); }, true);
+  window.addEventListener("scroll", function () { A.tip.hide(); }, true);
+  function start() {
+    upgrade(document.body);
+    new MutationObserver(function (ms) {
+      ms.forEach(function (m) {
+        if (m.type === "attributes") { if (m.target.hasAttribute("title")) upgrade(m.target); return; }
+        m.addedNodes.forEach(function (n) { if (n.nodeType === 1) upgrade(n); });
+        if (cur && !document.body.contains(cur)) A.tip.hide();
+      });
+    }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["title"] });
+  }
+  if (document.body) start(); else document.addEventListener("DOMContentLoaded", start);
 })();

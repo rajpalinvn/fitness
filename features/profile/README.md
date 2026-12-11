@@ -272,7 +272,9 @@ Status: Ready for review.
 
 | Field | Type | Required | Unique | Default | Notes |
 |---|---|---|---|---|---|
-| Drawer width (You › Display) | slider 50–95 % step 1 + quick 60 / 70 / 80 / 92 | — | — | 70 % | Per user; tablet always 92 % |
+| Drawer width (You › Display) | slider 50–95 % step 1 + quick 60 / 70 / 80 / 90 | — | — | 90 % (#172) | Per user; tablet always 92 % |
+| Text size (You › Display) | slider 90–120 % + Small 92 / Medium 100 / Large 112 | — | — | 100 % | #172; every text token scales |
+| Search bar width (You › Display) | slider 200–480 px + Narrow 300 / Medium 400 / Wide 480 | — | — | 400 px | #172 |
 
 Status: Ready for review.
 
@@ -294,3 +296,36 @@ Status: Ready for review.
 
 Status: Ready for review.
 
+
+
+## Part 26c (#172): one profile
+
+### Screens
+| Part | What it is for |
+|---|---|
+| Header (profile + every work mode) | "← Back to <page>" · icon + **Client profile / Lead profile / Assessment · Open** + "1 of 14" · avatar, name, status chip · ‹ › (J / K). No ✕, Esc = Back. |
+| Left column (lead, client, view only) | Photo + status badge, name, mobile / email (copy), tags, facts, owner line, money boxes (only with money), **Email · Follow-up · Note**, "Work for this lead / client", bottom actions (Convert · Book trial · More / Renew). View only: small "View only" note + PT quote card, no action row. |
+| Note modal (`App.addNote`) | One text box; saves a note to the timeline. Replaces the composer under the timeline. |
+| Timeline filter | Kind chips (All · Follow-ups · Notes · WhatsApp · Milestones) + one searchable **People** dropdown (name · role, only people with entries here). |
+| View as (demo) modal | Role → Branch → Person (top-bar avatar menu). |
+
+### Flow
+- Any list / Today / search → `App.openProfile(id)` → the same drawer. Back = closes to that page.
+- Note button → Note modal → Save → timeline entry + toast "Note saved".
+- Work list row → its action (Log outcome, Add follow-up, Re-open, Renew, Collect, PT quote …) or the Tasks tab.
+
+### Fields
+| Field | Type | Required | Unique | Default | Notes |
+|---|---|---|---|---|---|
+| Note | text area (Full) | Yes | No | — | "Write the note first." |
+| People (timeline) | searchable select | No | — | Everyone | Users who made entries on this profile + System |
+| View as · Branch | chips | Yes | — | the person's branch | Only branches with active people in the role |
+| View as · Person | chips | Yes | — | the only person, else none | "Choose the person." Kept in sessionStorage (`mock.person`) |
+
+### States
+- Loading: skeleton rows in both columns; the header shows name without the status chip.
+- Error: "Couldn't load this profile" + Retry.
+- Empty timeline (filter): "Nothing here yet. Use Note above to add one."
+- Disabled actions: the reason in the shared tooltip (title + text).
+
+Status: Ready for review.

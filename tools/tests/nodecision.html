@@ -15,7 +15,7 @@ function setSel(sel, v) { var e = q(sel); if (!e) return; e.value = v; e.dispatc
 // Visible text only (hidden templates and debug-only parts excluded); also titles / aria-labels / placeholders.
 function visibleText() {
   var t = Dc().body.innerText;
-  Array.prototype.forEach.call(qa("[title],[aria-label],[placeholder]"), function (e) { t += " " + (e.getAttribute("title") || "") + " " + (e.getAttribute("aria-label") || "") + " " + (e.getAttribute("placeholder") || ""); });
+  Array.prototype.forEach.call(qa("[title],[data-tip],[aria-label],[placeholder]"), function (e) { t += " " + (e.getAttribute("title") || "") + " " + (e.getAttribute("data-tip") || "") + " " + (e.getAttribute("aria-label") || "") + " " + (e.getAttribute("placeholder") || ""); });
   return t;
 }
 function check(where) { var m = RX.exec(visibleText()), ctx = m ? visibleText().substr(Math.max(0, m.index - 50), 100).replace(/\s+/g, " ") : ""; ok("no decision number · " + where, !m, ctx); }

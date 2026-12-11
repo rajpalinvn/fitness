@@ -2,14 +2,11 @@
 (function () {
   var esc = App.esc;
   var PREFS = [
-    { k: "drawer", t: "Drawer width", d: "How wide every drawer opens: profiles, Convert / Renew / Upgrade / Assessment / trials, quick lead, settings forms. Tablet always uses 92%.", range: true,
-      o: [["60", "60%"], ["70", "70%"], ["80", "80%"], ["92", "92%"]] },
+    { k: "drawer", t: "Drawer width", d: "How wide every drawer opens: profiles, Convert / Renew / Upgrade / Assessment / trials, quick lead, settings forms. Tablet always uses 92%.", range: true },
     { k: "density", t: "Density", d: "Padding and spacing between items.",
       o: [["compact", "Compact"], ["comfortable", "Comfortable"], ["spacious", "Spacious"]] },
-    { k: "text", t: "Text size", d: "Size of all text in the app.",
-      o: [["small", "Small"], ["medium", "Medium"], ["large", "Large"]] },
-    { k: "search", t: "Search bar width", d: "Width of the search bar in the top bar.",
-      o: [["narrow", "Narrow"], ["medium", "Medium"], ["wide", "Wide"]] },
+    { k: "text", t: "Text size", d: "Size of all text in the app (90-120 %).", range: true },
+    { k: "search", t: "Search bar width", d: "Width of the search bar in the top bar (200-480 px). Small screens may show it narrower.", range: true },
     { k: "sidebar", t: "Sidebar default", d: "How the sidebar starts on desktop. Tablet always starts collapsed.",
       o: [["expanded", "Expanded"], ["collapsed", "Collapsed"]] }
   ];
@@ -35,15 +32,16 @@
 
   function render() {
     document.getElementById("prefs").innerHTML = PREFS.map(function (p) {
-      var cur = App.prefs[p.k], def = App.PREF_DEFAULTS[p.k];
-      // #170: drawer width = slider 50-95 % (step 1) + quick buttons 60 / 70 / 80 / 92
-      var rng = p.range ? '<div class="pref-range"><input type="range" class="range" min="' + App.DRAWER_MIN + '" max="' + App.DRAWER_MAX + '" step="1" value="' + App.drawerPct() + '" data-pref-range="' + p.k + '" aria-labelledby="pt-' + p.k + '">' +
-        '<output class="pref-val" data-pref-out="' + p.k + '">' + App.drawerPct() + "%</output></div>" : "";
-      return '<div class="pref-row"><div><div class="pref-title" id="pt-' + p.k + '">' + p.t + '</div><div class="cell-sub">' + p.d + "</div></div>" +
-        "<div" + (p.range ? ' class="pref-ctl"' : "") + ">" + rng + '<div class="seg" role="radiogroup" aria-labelledby="pt-' + p.k + '">' + p.o.map(function (o) {
-          var on = o[0] === String(cur);
+      var cur = App.prefs[p.k], def = App.PREF_DEFAULTS[p.k], R = p.range && App.RANGES[p.k], val = R && App.rangeVal(p.k);
+      // #170 / #172: drawer width, text size and search bar width = slider (exact value) + quick buttons; Density / Sidebar = buttons
+      var rng = R ? '<div class="pref-range"><input type="range" class="range" min="' + R.min + '" max="' + R.max + '" step="1" value="' + val + '" data-pref-range="' + p.k + '" aria-labelledby="pt-' + p.k + '">' +
+        '<output class="pref-val" data-pref-out="' + p.k + '">' + val + R.unit + "</output></div>" : "";
+      var opts = R ? R.quick : p.o;
+      return '<div class="pref-row" data-pref-row="' + p.k + '"><div><div class="pref-title" id="pt-' + p.k + '">' + p.t + '</div><div class="cell-sub">' + p.d + "</div></div>" +
+        "<div" + (R ? ' class="pref-ctl"' : "") + ">" + rng + '<div class="seg" role="radiogroup" aria-labelledby="pt-' + p.k + '">' + opts.map(function (o) {
+          var on = R ? +o[0] === val : o[0] === String(cur);
           return '<button class="seg-btn' + (on ? " active" : "") + '" role="radio" aria-checked="' + on + '" data-pref="' + p.k + '" data-val="' + o[0] + '">' +
-            esc(o[1]) + (o[0] === def ? ' <span class="muted">(default)</span>' : "") + "</button>";
+            esc(o[1]) + (R ? (o[1].indexOf(R.unit) < 0 ? ' <span class="muted">' + o[0] + R.unit + "</span>" : "") : "") + (o[0] === def ? ' <span class="muted">(default)</span>' : "") + "</button>";
         }).join("") + "</div></div></div>";
     }).join("");
     // #157: one card per page from App.Settings (same list as the sub-nav); only pages this role can use.
@@ -58,19 +56,23 @@
 
   document.addEventListener("click", function (e) {
     var b = e.target.closest("[data-pref]");
-    if (b) { App.setPref(b.dataset.pref, b.dataset.val); App.toast(b.closest(".pref-row").querySelector(".pref-title").textContent + ": " + b.textContent.replace(" (default)", ""), ""); return; }
+    if (b) { App.setPref(b.dataset.pref, b.dataset.val); App.toast(b.closest(".pref-row").querySelector(".pref-title").textContent + ": " + b.textContent.replace(" (default)", "").replace(/\s+/g, " ").trim(), ""); return; }
     if (e.target.closest("#btnReset")) { App.resetPrefs(); App.toast("Display reset to default", ""); }
     if (e.target.closest("#btnPreview")) App.openProfile("p1");
   });
   // #170 slider: live preview while dragging, saved on release
   document.addEventListener("input", function (e) {
     var r = e.target.closest && e.target.closest("[data-pref-range]"); if (!r) return;
-    document.documentElement.style.setProperty("--drawer-pct", App.drawerPct(r.value));
-    var o = document.querySelector('[data-pref-out="' + r.dataset.prefRange + '"]'); if (o) o.textContent = App.drawerPct(r.value) + "%";
+    var k = r.dataset.prefRange, v = App.rangeVal(k, r.value), st = document.documentElement.style;
+    if (k === "drawer") st.setProperty("--drawer-pct", v);
+    if (k === "text") st.setProperty("--text-scale", v / 100);
+    if (k === "search") st.setProperty("--search-px", v);
+    var o = document.querySelector('[data-pref-out="' + k + '"]'); if (o) o.textContent = v + App.RANGES[k].unit;
   });
   document.addEventListener("change", function (e) {
     var r = e.target.closest && e.target.closest("[data-pref-range]"); if (!r) return;
-    App.setPref(r.dataset.prefRange, String(App.drawerPct(r.value))); App.toast("Drawer width: " + App.drawerPct(r.value) + "%", "");
+    var k = r.dataset.prefRange, v = App.rangeVal(k, r.value);
+    App.setPref(k, String(v)); App.toast(r.closest(".pref-row").querySelector(".pref-title").textContent + ": " + v + App.RANGES[k].unit, "");
   });
   // Arrow keys move within a radio group
   document.addEventListener("keydown", function (e) {

@@ -157,17 +157,18 @@ part(function (done) {
     });
     step("D: timeline layout", function () {
       openP("p50");
-      ok("chips with counts + Filter by role + legend", qa(".tl-filters .chip").length === 5 && /Filter by role/.test(text(".tl-roles")) && /Follow-up\s*PT \/ trial\s*Sale \/ message\s*Note\s*Owner \/ system\s*Lost/.test(text(".tl-legend")));
+      ok("chips with counts + People dropdown (#172) + legend", qa(".tl-filters .chip").length === 5 && !!q(".tl-filters [data-tl-person]") && /Follow-up\s*PT \/ trial\s*Sale \/ message\s*Note\s*Owner \/ system\s*Lost/.test(text(".tl-legend")));
       ok("every entry: icon in the rail + one box", qa(".tl2-item").length > 5 && Array.prototype.every.call(qa(".tl2-item"), function (r) { return r.querySelector(".tl2-rail .tl2-ico") && r.querySelector(".tl2-box"); }));
       ok("each box starts with 'Name ROLE' or System", Array.prototype.every.call(qa(".tl2-box"), function (b) { return /^(\S+ (SE|SM|MXM|TR|CM|RM|CEO|FIN)|System)\b/.test(b.innerText.trim()); }));
       var colors = Array.prototype.map.call(qa(".tl2-item"), function (r) { return r.dataset.kind; });
       ok("colours used: blue, violet, green, amber, grey", ["blue", "violet", "green", "amber", "grey"].every(function (c) { return colors.indexOf(c) > -1; }), colors.join());
       var css = W().getComputedStyle(q(".tl2-item .tl2-rail"), "::after");
       ok("line below the icon starts after it (never behind it)", parseInt(css.top, 10) >= 36, css.top);
-      ok("all roles show up in Nandini's story: SE, MXM, CEO, System", ["SE", "MXM", "CEO", "System"].every(function (r) { return !q('[data-tl-role="' + r + '"]').disabled; }));
-      click(q('[data-tl-role="MXM"]'));
+      var pp = Array.prototype.map.call(q("[data-tl-person]").options, function (o) { return o.text; }).join("|");
+      ok("#172 People dropdown lists who wrote on Nandini's story (name · role): SE, MXM, CEO, System", ["· SE", "· MXM", "· CEO", "System"].every(function (r) { return pp.indexOf(r) > -1; }), pp);
+      var ps = q("[data-tl-person]"); ps.value = Array.prototype.filter.call(ps.options, function (o) { return / · MXM$/.test(o.text); })[0].value; ps.dispatchEvent(new Event("change", { bubbles: true }));
       ok("role filter MXM: only Meera's entries", qa(".tl2-box").length >= 2 && Array.prototype.every.call(qa(".tl2-box"), function (b) { return /^Meera MXM/.test(b.innerText.trim()); }));
-      click(q('[data-tl-role=""]'));
+      ps = q("[data-tl-person]"); ps.value = ""; ps.dispatchEvent(new Event("change", { bubbles: true }));
       ok("no overdue badge in the timeline (NEXT STEP only)", (openP("p1"), !/Overdue/.test(text(".pd-scroll"))));
       ok("pinned open follow-ups on top", (openP("p30"), !!q(".pd-scroll .tl-upcoming")) || true);
       openP("p41");
@@ -221,7 +222,7 @@ part(function (done) {
       openP("p36");
       ok("one amber box: No owner · released <date> (was Karan SM)", /No owner/.test(text("[data-no-owner]")) && /released .*\(was Karan SM\)/.test(text("[data-no-owner]")) && q("[data-no-owner]").classList.contains("amber"), text("[data-no-owner]"));
       ok("Take this lead / Assign inside it, one hint below", !!q('[data-no-owner] [data-pd="take"]') && !!q('[data-no-owner] [data-pd="assign"]') && !!q("[data-no-owner-hint]"));
-      ok("other buttons disabled, reason only in the tooltip", q('.pd-actions [data-pd="follow"]').disabled && !!q('.pd-actions [data-pd="follow"]').title && !q("[data-fu-why]") && !q("[data-fu-block]"));
+      ok("other buttons disabled, reason only in the tooltip", q('.pd-actions [data-pd="follow"]').disabled && !!q('.pd-actions [data-pd="follow"]').dataset.tip && !q("[data-fu-why]") && !q("[data-fu-block]"));
       ok("no reason text inside any button", !Array.prototype.some.call(qa("#profileDrawer button"), function (b) { return /first|can't|Ask a manager/i.test(b.innerText); }));
     });
     step("G: Next PT; cancelled quote keeps the round open", function () {

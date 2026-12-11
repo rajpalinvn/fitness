@@ -14,6 +14,8 @@ function key(k) { (Dc().activeElement || Dc().body).dispatchEvent(new (W().Keybo
 function txt(s) { var e = q(s); return e ? e.innerText : ""; }
 function open() { return q("#profileDrawer") && q("#profileDrawer").classList.contains("open"); }
 function tok(name) { return W().getComputedStyle(Dc().documentElement).getPropertyValue(name).trim(); }
+// #172: text / search tokens are calc() of the slider value -> measure the resolved px
+function fpx(name) { var d = Dc().createElement("div"); d.style.cssText = "position:absolute;visibility:hidden;width:var(" + name + ")"; Dc().body.appendChild(d); var w = d.getBoundingClientRect().width; d.remove(); return Math.round(w); }
 function step(n, fn) { try { fn(); } catch (e) { ok(n + " (threw)", false, e.message); } }
 function bad() { return /\bnull\b|\bundefined\b|Jan 0001|\[object Object\]|NaN|Invalid Date/.exec(Dc().body.innerText); }
 
@@ -45,7 +47,7 @@ load(LEADS, function () {
         W().App.openProfile("p7", { state: "normal" });
         ok("Vivaan: Active badge (#169 on the photo)", /Active/.test(txt("[data-photo-status]")) && !/Converted|Hot/.test(txt(".pd-badges")), txt(".pd-badges"));
         W().App.openProfile("p1", { state: "normal" });
-        ok("lead still shows stage + temperature", /Negotiation/.test(txt(".pd-badges")) && /Hot/.test(txt(".pd-badges")));
+        ok("lead shows stage on the photo badge (#172 one place) + temperature tag", /Negotiation/.test(txt("[data-photo-status]")) && !/Negotiation/.test(txt(".pd-badges")) && /Hot/.test(txt(".pd-badges")));
         ok("timeline heading 'Open follow-ups'", /Open follow-ups/i.test(txt(".pd-scroll")) && !/Upcoming/i.test(txt(".pd-scroll")));
         key("Escape");
       });
@@ -59,14 +61,14 @@ load(LEADS, function () {
             ok("settings is a real page (sidebar link active)", !!q('.nav-item.active[data-tip="Settings"]'));
             ok("5 display rows", qa(".pref-row").length === 5);
             ok("#157 11 page cards (#163 + Assessment, Onboarding; #171 Document types; no duplicate routes) + 3 coming soon", qa("a.soon-card").length === 11 && !!q('a.soon-card[href="assessment.html"]') && !!q('a.soon-card[href="onboarding.html"]') && !!q('a.soon-card[href="pt-sessions.html"]') && !!q('a.soon-card[href="followups.html"]') && !!q('a.soon-card[href="branches.html"]') && qa(".soon-card").length === 14 && !!q('a.soon-card[href="values.html"]') && !q('a.soon-card[href*="tab="]'), qa("a.soon-card").length);
-            ok("defaults applied as attributes", Dc().documentElement.getAttribute("data-drawer") === "70" && Dc().documentElement.getAttribute("data-density") === "comfortable");
-            var sp = tok("--space-4"), fs = tok("--font-size-md");
+            ok("defaults applied as attributes (#172 drawer 90 %)", Dc().documentElement.getAttribute("data-drawer") === "90" && Dc().documentElement.getAttribute("data-density") === "comfortable");
+            var sp = tok("--space-4"), fs = fpx("--font-size-md");
             click(q('[data-pref="density"][data-val="compact"]'));
             ok("density compact switches spacing tokens live", tok("--space-4") === "12px" && sp === "16px", sp + " -> " + tok("--space-4"));
-            click(q('[data-pref="text"][data-val="large"]'));
-            ok("text large switches font tokens live", tok("--font-size-md") === "16px" && fs === "14px", fs + " -> " + tok("--font-size-md"));
-            click(q('[data-pref="search"][data-val="wide"]'));
-            ok("search wide", Math.round(q(".tb-search").getBoundingClientRect().width) <= 580 && tok("--search-w") === "580px", tok("--search-w"));
+            click(q('[data-pref="text"][data-val="112"]'));
+            ok("text Large (112 %) switches font tokens live", fpx("--font-size-md") === 16 && fs === 14, fs + " -> " + fpx("--font-size-md"));
+            click(q('[data-pref="search"][data-val="480"]'));
+            ok("search Wide (480 px)", Math.round(q(".tb-search").getBoundingClientRect().width) <= 480 && fpx("--search-w") === 480, fpx("--search-w"));
             click(q('[data-pref="drawer"][data-val="60"]'));
             click(q("#btnPreview"));
           });
@@ -77,12 +79,12 @@ load(LEADS, function () {
               key("Escape");
               click(q('[data-pref="sidebar"][data-val="collapsed"]'));
               ok("sidebar default collapsed applies live", q(".app").classList.contains("sb-collapsed"));
-              ok("selected preset marked", q('[data-pref="text"][data-val="large"]').getAttribute("aria-checked") === "true");
+              ok("selected preset marked", q('[data-pref="text"][data-val="112"]').getAttribute("aria-checked") === "true");
               ok("no bad text on settings", !bad(), bad() && bad()[0]);
             });
             load(LEADS, function () {
               step("prefs persist across pages", function () {
-                ok("leads page has same prefs", Dc().documentElement.getAttribute("data-text") === "large" && tok("--font-size-md") === "16px");
+                ok("leads page has same prefs", Dc().documentElement.getAttribute("data-text") === "112" && fpx("--font-size-md") === 16);
                 ok("sidebar starts collapsed from pref", q(".app").classList.contains("sb-collapsed"));
               });
               load(SET, function () {
@@ -95,7 +97,7 @@ load(LEADS, function () {
                     ok("tablet (900px) drawer stays 92% even with 60% pref", Math.abs(w - 900 * 0.92) < 3, w);
                     key("Escape");
                     click(q("#btnReset"));
-                    ok("reset restores defaults", Dc().documentElement.getAttribute("data-drawer") === "70" && Dc().documentElement.getAttribute("data-text") === "medium" && tok("--space-4") === "16px");
+                    ok("reset restores defaults", Dc().documentElement.getAttribute("data-drawer") === "90" && Dc().documentElement.getAttribute("data-text") === "100" && tok("--space-4") === "16px");
                   });
                   step("reduced motion rule present", function () {
                     var found = Array.prototype.some.call(Dc().styleSheets, function (ss) {

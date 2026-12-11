@@ -30,7 +30,7 @@ load(LEADS, function () {
   load(LEADS, function () {
     step("who gets the button", function () {
       openP("p1"); ok("open lead: Book trial next to Convert", !!q('[data-pd="trial"]') && !q('[data-pd="trial"]').disabled && !!q('[data-pd="convert"]'));
-      openP("p3"); ok("lost lead: disabled 'Re-open the lead first'", !!q('[data-pd="trial"]') && q('[data-pd="trial"]').disabled && /Re-open the lead first/.test(q('[data-pd="trial"]').title));
+      openP("p3"); ok("lost lead: disabled 'Re-open the lead first'", !!q('[data-pd="trial"]') && q('[data-pd="trial"]').disabled && /Re-open the lead first/.test(q('[data-pd="trial"]').dataset.tip || q('[data-pd="trial"]').title));
       openP("p7"); ok("active client: Book trial = PT trial only (#130, pt.quote users)", !!q('[data-pd="trial"]') && W().App.Trial.packagesFor(person("p7")).every(function (x) { return x.category === "PT"; }));
       W().App.setRole("Sales Executive"); openP("p7"); ok("SE (no pt.quote): no Book trial on an active client", !q('[data-pd="trial"]')); W().App.setRole("CEO");
       openP("p21"); ok("#153 expired client: PT trial (assessment) button", !!q('[data-pd="trial"]') && T().canBook(person("p21")).ptOnly === true);
@@ -79,7 +79,7 @@ load(LEADS, function () {
       ok("timeline 'PT trial #1 started · PT trial with Deepak' (#136); no approval notification", D().timeline.some(function (x) { return x.personId === "p26" && /^PT trial #1 started · PT trial with Deepak · PT Trial Session/.test(x.text); }) && !D().notifications.some(function (n) { return n.trialId === t.id; }));
       ok("done screen: no Approval pending", !/Approval pending/.test(mtext()));
       click(q('#trialMode [data-tr="done"]'));
-      ok("profile: PT trial badge, no approval badge; NEXT STEP trial line", /Trial · PT/.test(text(".pd-badges")) && !/Approval pending/.test(text(".pd-badges")) && /Free PT trial · ends/.test(text(".next-step")));
+      ok("profile: PT trial badge, no approval badge; NEXT STEP trial line", /Trial · PT/.test(text(".pd-badges")) && !/Approval pending/.test(text(".pd-badges")) && /Free PT trial · ends/.test(text(".pd-left [data-work-list]")));
       ok("no bad text", !badText(), badText());
     });
     step("paid trial: full amount, no discount, no items; 2nd-trial warning", function () {
