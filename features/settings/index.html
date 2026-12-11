@@ -22,22 +22,21 @@
 <div class="app" data-shell="settings" data-root="../../">
   <main class="main">
 
-    <section class="settings-section" aria-labelledby="dispTitle">
-      <div class="panel-head">
-        <div>
-          <h2 id="dispTitle">Display</h2>
-          <p class="muted">Your personal preferences. Changes apply right away on every page.
-            Saved for this browser session in the mockup; saved per user in the real app.</p>
-        </div>
+    <!-- #177 Display in the new design: description + actions next to it, then section cards of preferences -->
+    <section class="settings-section" id="dispSection" aria-labelledby="dispTitle">
+      <div class="card set-disp-head">
+        <h2 id="dispTitle" class="sec-title">Your display</h2>
+        <p class="help">Your personal preferences. Changes apply right away on every page.
+          Saved for this browser session in the mockup; saved per user in the real app.</p>
         <div class="stack">
           <button class="btn" id="btnPreview"><span data-icon="user"></span>Preview a profile</button>
           <button class="btn" id="btnReset"><span data-icon="refresh"></span>Reset to default</button>
         </div>
       </div>
-      <div class="card pref-list" id="prefs"></div>
+      <div class="pref-list set-secs" id="prefs"></div>
     </section>
 
-    <section class="settings-section" aria-labelledby="clubTitle">
+    <section class="settings-section" id="clubSection" aria-labelledby="clubTitle">
       <div class="panel-head"><h2 id="clubTitle">Club setup</h2></div>
       <div class="grid grid-3" id="soon"></div>
     </section>

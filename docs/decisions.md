@@ -1381,3 +1381,11 @@ Exceptions: the 10 px count dots on icons and the 40 px PIN digits in the traine
 App.titleIcon, added automatically by App.decorateTitles). (c) One card style: 1 px border, 12 px radius; content cards
 16 px padding, list cards (pipeline, split list, work sections) 12 / 16. (d) Section gaps 16 / 24 only. Checked on 10 pages
 and the profile, Renew and assessment drawers by tools/tests/part26f.html.
+
+177. Part 26g (2026-12-11), Settings home Menu / Cards. (a) Two views of the Settings HOME only, both built from the ONE
+App.Settings list (the inner pages stay single and keep their left menu): Menu = the left menu with Display + Club setup (as
+before); Cards = no left menu, one card per page grouped Selling / Club / System / You (+ Coming soon), only pages the role
+can open, title "Settings". (b) You › Display gets "Settings view: Menu / Cards" (per user, session in the mockup). Default
+Menu on desktop; below 1024 px always Cards. (c) Display page in the new design: a short description with its two actions
+next to it, then section cards Drawers · Text and spacing · Top bar and sidebar · Settings view (same preference rows and
+keys). In Cards view Display sits inside the "You" group.

@@ -1,0 +1,56 @@
+<!doctype html>
+<html><head><meta charset="utf-8"></head><body><pre id="out">running</pre>
+<iframe id="f" style="width:1280px;height:900px"></iframe>
+<script>
+// Part 26g (#177): Settings home Menu / Cards + Display page in the new design.
+var out = [], fr = document.getElementById("f");
+function ok(name, cond, extra) { out.push((cond ? "PASS " : "FAIL ") + name + (extra != null && !cond ? "  [" + extra + "]" : "")); }
+function W() { return fr.contentWindow; } function Dc() { return W().document; } function A() { return W().App; }
+function q(s) { return Dc().querySelector(s); } function qa(s) { return Dc().querySelectorAll(s); }
+function text(s) { var e = q(s); return e ? e.innerText : ""; }
+function click(el) { if (!el) throw new Error("missing element"); el.dispatchEvent(new (W().MouseEvent)("click", { bubbles: true })); }
+function vis(e) { return !!e && W().getComputedStyle(e).display !== "none" && e.offsetWidth > 0; }
+var jobs = [];
+function J(url, w, role, prefs, fn) { jobs.push([url, w, role, prefs, fn]); }
+function run() {
+  if (!jobs.length) { document.getElementById("out").textContent = out.join("\n"); return; }
+  var j = jobs.shift(); fr.style.width = j[1] + "px";
+  fr.onload = function () { fr.onload = null; var ss = W().sessionStorage; ss.setItem("mock.role", j[2]); ss.setItem("mock.branch", "all"); ss.setItem("mock.person", ""); ss.setItem("mock.prefs", JSON.stringify(j[3] || {}));
+    fr.onload = function () { fr.onload = null; setTimeout(go, 900); }; fr.src = j[0] + "?r=" + Date.now(); };
+  function go() { try { j[4](j[1], j[2]); } catch (e) { ok(j[2] + " @" + j[1] + " threw", false, e.message); } run(); }
+  fr.src = j[0];
+}
+var SET = "../../features/settings/index.html", PK = "../../features/settings/packages.html";
+J(SET, 1280, "CEO", {}, function () {
+  ok("G default on desktop = Menu (left menu, Display + Club setup as before)", A().Settings.view() === "menu" && vis(q("[data-set-nav]")) && !q("#setCards") && vis(q("#soon")));
+  ok("G Display option 'Settings view: Menu / Cards' (default Menu)", !!q('[data-pref="settingsView"][data-val="menu"][aria-checked="true"]') && !!q('[data-pref="settingsView"][data-val="cards"]'));
+  ok("G Display in the new design: section cards Drawers · Text and spacing · Top bar and sidebar · Settings view", ["drawer", "text", "search", "settings"].every(function (k) { return !!q('[data-set-sec="' + k + '"].card'); }));
+  ok("G Display: actions sit next to the description (not the far edge)", rect(q("#btnPreview")).left < rect(q(".set-disp-head")).left + 40);
+  click(q('[data-pref="settingsView"][data-val="cards"]'));
+  ok("G switch to Cards: left menu hidden, grouped cards shown", !vis(q("[data-set-nav]")) && !!q("#setCards") && qa("#setCards [data-set-group]").length >= 4);
+  var groups = Array.prototype.map.call(qa("#setCards [data-set-group]"), function (g) { return g.dataset.setGroup; });
+  ok("G groups Selling / Club / System / You (+ Coming soon)", ["Selling", "Club", "System", "You"].every(function (g) { return groups.indexOf(g) > -1; }), groups.join());
+  var cards = Array.prototype.map.call(qa("#setCards a[data-set-card]"), function (a) { return a.getAttribute("href"); }), nav = A().Settings.visible().filter(function (x) { return x.k !== "display"; }).map(function (x) { return x.f; });
+  ok("G cards = the same list as the menu (one list, no double pages)", cards.join() === nav.join(), cards.join() + " vs " + nav.join());
+  ok("G Display stays inside a card in 'You'", !!q('#setCards [data-set-group="You"] #prefs .set-sec'));
+  ok("G Cards: title 'Settings'", /Settings/.test(text("[data-page-title]")));
+  click(q('[data-pref="settingsView"][data-val="menu"]'));
+  ok("G back to Menu: menu + Display page again", vis(q("[data-set-nav]")) && !q("#setCards") && /Display/.test(text("[data-page-title]")) && !!q("#dispSection #prefs"));
+});
+function rect(e) { return e.getBoundingClientRect(); }
+J(SET, 1280, "CEO", { settingsView: "cards" }, function () {
+  ok("G Cards pref kept for the session", A().Settings.view() === "cards" && !!q("#setCards"));
+});
+J(PK, 1280, "CEO", { settingsView: "cards" }, function () {
+  ok("G inner pages keep their left menu (Cards = the home only)", vis(q("[data-set-nav]")));
+});
+J(SET, 900, "CEO", { settingsView: "menu" }, function () {
+  ok("G below 1024 always Cards (even with Menu chosen)", A().Settings.view() === "cards" && !!q("#setCards") && !vis(q("[data-set-nav]")));
+  ok("G nothing wider than the screen", Dc().documentElement.scrollWidth <= Dc().documentElement.clientWidth);
+});
+J(SET, 1280, "Sales Executive", { settingsView: "cards" }, function () {
+  var cards = Array.prototype.map.call(qa("#setCards a[data-set-card]"), function (a) { return a.dataset.setCard; });
+  ok("G cards follow the role (SE: only pages it can open)", cards.indexOf("roles") < 0 && cards.indexOf("onboarding") < 0, cards.join());
+});
+run();
+</script></body></html>

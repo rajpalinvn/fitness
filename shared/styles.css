@@ -1705,3 +1705,19 @@ a.set-hit:hover, a.set-hit:focus { background: var(--color-primary-soft); }
 .wm-main > .wm-sec + .wm-sec, .wm-main > .callout + .wm-sec, .wm-card + .wm-card, .work-cards > * + * { margin-top: var(--space-4); }
 .wm-grid { gap: var(--space-5); }
 .wm-panel, .sv { gap: var(--space-4); }
+
+/* ---------- #177 Settings home: Menu / Cards + Display in the new design ---------- */
+.set-disp-head { display: flex; flex-direction: column; gap: var(--space-2); margin-bottom: var(--space-4); }
+.set-disp-head .sec-title, .set-sec .sec-title { margin: 0; }
+.set-secs { display: flex; flex-direction: column; gap: var(--space-4); }
+.set-sec { padding: var(--space-3) var(--space-4); }
+.set-sec .pref-row { padding: var(--space-3) 0; }
+.set-sec .pref-row:last-child { border-bottom: none; }
+.set-layout.set-home.set-view-cards { grid-template-columns: minmax(0, 1fr); }
+.set-layout.set-home.set-view-cards > [data-set-nav] { display: none; }
+.set-group { margin-bottom: var(--space-5); }
+.set-group > .sec-title { margin: 0 0 var(--space-3); }
+.set-card { display: flex; flex-direction: column; gap: var(--space-1); text-decoration: none; color: var(--color-text); }
+a.set-card:hover { border-color: var(--color-primary); }
+.set-card-soon { color: var(--color-text-muted); }
+.set-card-soon .badge { align-self: flex-start; }

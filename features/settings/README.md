@@ -454,3 +454,17 @@ Fields (Assessment page): Re-assessment every | number 7–365 | yes | — | 45 
 States: no access ("only the CEO"), view-only callout for others, loading skeleton, error card.
 Status: Ready for review.
 
+
+
+## Part 26g (#177): Settings home Menu / Cards
+| Part | What it is for |
+|---|---|
+| Menu view (default on desktop) | Left menu (Selling · Club · System · You) + Display + Club setup cards, as before. |
+| Cards view | No left menu; one card per page grouped Selling / Club / System / You (+ Coming soon); Display inside "You". Always used below 1024 px. |
+| Display (new design) | Description + Preview a profile / Reset next to it; section cards Drawers · Text and spacing · Top bar and sidebar · Settings view. |
+
+| Field | Type | Required | Unique | Default | Notes |
+|---|---|---|---|---|---|
+| Settings view (You › Display) | buttons Menu / Cards | — | — | Menu | Per user (session in the mockup). Below 1024 px always Cards. Inner settings pages always keep the left menu. |
+
+States: Cards show only pages the role can open; Coming soon cards are not links. Status: Ready for review.

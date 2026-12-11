@@ -25,7 +25,7 @@
   // ---------- Display preferences (decision #35) ----------
   // Per user in the real app; session storage in the mockup. Applied as data attributes
   // on <html>; tokens.css switches token values, so pages need no changes.
-  var PREF_DEFAULTS = { drawer: "90", density: "comfortable", text: "100", search: "400", sidebar: "expanded" };   // #172: drawer 90 %, text / search are numbers (sliders)
+  var PREF_DEFAULTS = { drawer: "90", density: "comfortable", text: "100", search: "400", sidebar: "expanded", settingsView: "menu" };   // #177: Settings home Menu / Cards   // #172: drawer 90 %, text / search are numbers (sliders)
   App.PREF_DEFAULTS = PREF_DEFAULTS;
   App.prefs = (function () {
     var saved = {}; try { saved = JSON.parse(App.sessionGet("prefs") || "{}") || {}; } catch (e) {}
@@ -67,7 +67,8 @@
   // ---------- #176 (add-on 2 D): an icon next to every page / section title ----------
   // Page titles take the page's sidebar icon; section titles take an icon by their words (fallback: a neutral "drawer" icon).
   var TITLE_SEL = ".main h1.page-title, .main .page-head h1, .sec-title, .mh2, .msec, .cv-card-title, .wm-sec-title, .wm-panel-title, .bill-title, .pd-card-head > strong, #dispTitle, #clubTitle";
-  var TITLE_WORDS = [[/work for|task|onboarding|checklist/i, "tasks"], [/assessment/i, "assessments"], [/trainer|staff|people|owner|client|person|who/i, "user"], [/date|day|calendar|schedule|session|availability|leave/i, "calendar"], [/form|document|upload|file/i, "upload"],
+  var TITLE_WORDS = [[/drawer/i, "box"], [/text|spacing/i, "edit"], [/top bar|sidebar/i, "search"], [/selling/i, "tag"], [/system/i, "settings"], [/your display|^\s*you\s*$/i, "eye"], [/coming soon/i, "clock"],
+    [/work for|task|onboarding|checklist/i, "tasks"], [/assessment/i, "assessments"], [/trainer|staff|people|owner|client|person|who/i, "user"], [/date|day|calendar|schedule|session|availability|leave/i, "calendar"], [/form|document|upload|file/i, "upload"],
     [/doctor|health|alert|warning/i, "alert"], [/number|progress|history|report|effort/i, "history"], [/goal|outcome|result|status/i, "flag"], [/work|task|onboarding|checklist/i, "tasks"],
     [/pay|money|bill|price|amount|collect|cash|receipt/i, "card"], [/package|plan|membership|pt\b|item|stock|tag/i, "tag"], [/display|view/i, "eye"], [/branch|club|setup|region/i, "building"],
     [/follow|call|contact/i, "followups"], [/note|detail|summary|about/i, "note"], [/role|permission|access|setting|rule/i, "shield"], [/key|fob|corporate/i, "key"]];
@@ -376,7 +377,7 @@
     var title = app.dataset.title || (GROUPS.concat([{ items: [SETTINGS] }]).reduce(function (a, g) { return a.concat(g.items); }, [])
       .filter(function (n) { return n.key === active; })[0] || {}).label || "";
     var navIco = (GROUPS.concat([{ items: [SETTINGS] }]).reduce(function (a, g) { return a.concat(g.items); }, []).filter(function (n) { return n.key === active; })[0] || {}).key;
-    $(".tb-title", app).innerHTML = (title ? '<span class="title-ico" aria-hidden="true">' + App.icon(ICONS[navIco] ? navIco : "drawer") + "</span>" : "") + '<span class="tb-title-text">' + esc(title) + "</span>";   // #176: icon next to every page title
+    $(".tb-title", app).innerHTML = (title ? '<span class="title-ico" aria-hidden="true">' + App.icon(ICONS[navIco] ? navIco : "info") + "</span>" : "") + '<span class="tb-title-text">' + esc(title) + "</span>";   // #176: icon next to every page title
     var tmp = document.createElement("div");
     tmp.innerHTML =
       '<div class="tb-right">' +
@@ -739,6 +740,8 @@ App.Settings = {
     { k: "display", g: "You", t: "Display", f: "index.html", ic: "eye", d: "Drawer width, density, text size, sidebar.", can: function () { return true; } }
   ],
   visible: function () { return App.Settings.PAGES.filter(function (x) { return x.can(); }); },
+  // #177: Settings home view. Below --bp-tablet (1024) always Cards; else the "Settings view" display pref (default Menu).
+  view: function () { return App.screen && App.screen() !== "desktop" ? "cards" : (App.prefs.settingsView === "cards" ? "cards" : "menu"); },
   current: function () { var f = location.pathname.split("/").pop() || "index.html"; return App.Settings.PAGES.filter(function (x) { return x.f === f; })[0] || App.Settings.PAGES[App.Settings.PAGES.length - 1]; },
   navHtml: function (root) {
     var cur = App.Settings.current(), vis = App.Settings.visible(), base = root + "features/settings/";
@@ -761,6 +764,7 @@ App.Settings = {
     var body = document.createElement("div"); body.className = "set-body";
     while (main.firstChild) body.appendChild(main.firstChild);
     wrap.innerHTML = App.Settings.navHtml(root); wrap.appendChild(body); main.appendChild(wrap);
+    if (cur.k === "display") wrap.classList.add("set-home");
     document.addEventListener("mock:context", function () { var n = main.querySelector("[data-set-nav]"); if (n) n.outerHTML = App.Settings.navHtml(root); });
     // #163: "Find a setting" searches page names and every setting / list by name (only pages this role can open).
     main.addEventListener("input", function (e) {

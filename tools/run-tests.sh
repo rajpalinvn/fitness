@@ -39,9 +39,9 @@ else
   echo "  tokens: $P PASS, $F FAIL"; grep '^FAIL' "$OUT/tokens.txt" | sed 's/^/    /'
   TOTAL_PASS=$((TOTAL_PASS + P)); TOTAL_FAIL=$((TOTAL_FAIL + F)); [ "$F" -gt 0 ] && STATUS=1
 fi
-for suite in shell profile features convert masters today quicklead payments clients roles access trial ownership answers renewal lifecycle ptquote nodecision values branches clientwork realign part7 part8 part9 part10 part11 part12 part13 part14 part15 part16 part17 part18 part19 part20 part21 part22 part23 part24 part25 part26 part26b part26c part26d part26e part26f console; do
+for suite in shell profile features convert masters today quicklead payments clients roles access trial ownership answers renewal lifecycle ptquote nodecision values branches clientwork realign part7 part8 part9 part10 part11 part12 part13 part14 part15 part16 part17 part18 part19 part20 part21 part22 part23 part24 part25 part26 part26b part26c part26d part26e part26f part26g console; do
   RES="$OUT/$suite.txt"
-  run_chrome --window-size=1400,1000 --virtual-time-budget=$( { [ "$suite" = console ] || [ "$suite" = part20 ] || [ "$suite" = part21 ] || [ "$suite" = part22 ] || [ "$suite" = part23 ] || [ "$suite" = part24 ] || [ "$suite" = part25 ] || [ "$suite" = part26 ] || [ "$suite" = part26b ] || [ "$suite" = part26c ] || [ "$suite" = part26d ] || [ "$suite" = part26e ] || [ "$suite" = part26f ]; } && echo 240000 || echo 30000) --dump-dom "$BASE/tools/tests/$suite.html" \
+  run_chrome --window-size=1400,1000 --virtual-time-budget=$( { [ "$suite" = console ] || [ "$suite" = part20 ] || [ "$suite" = part21 ] || [ "$suite" = part22 ] || [ "$suite" = part23 ] || [ "$suite" = part24 ] || [ "$suite" = part25 ] || [ "$suite" = part26 ] || [ "$suite" = part26b ] || [ "$suite" = part26c ] || [ "$suite" = part26d ] || [ "$suite" = part26e ] || [ "$suite" = part26f ] || [ "$suite" = part26g ]; } && echo 240000 || echo 30000) --dump-dom "$BASE/tools/tests/$suite.html" \
     | sed -n '/<pre id="out">/,/<\/pre>/p' | sed 's/<[^>]*>//g; s/&gt;/>/g; s/&lt;/</g; s/&amp;/\&/g' > "$RES"
   P=$(grep -c '^PASS' "$RES"); F=$(grep -c '^FAIL' "$RES")
   if [ "$P" -eq 0 ] && [ "$F" -eq 0 ]; then echo "  $suite: DID NOT FINISH (see $RES)"; STATUS=1; TOTAL_FAIL=$((TOTAL_FAIL + 1)); continue; fi
