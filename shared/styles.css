@@ -1654,3 +1654,36 @@ a.set-hit:hover, a.set-hit:focus { background: var(--color-primary-soft); }
 :root.scr-tablet .demo-chip { max-width: var(--chip-max-portrait); }
 :root.scr-tablet .tb-title { flex: none; }
 :root.scr-tablet .tb-search:not(.open) { flex: 0 0 var(--control-h); min-width: var(--control-h); }
+
+/* ---------- #175 Split view (pilot: Assessments) ---------- */
+.sv { display: grid; grid-template-columns: var(--sv-list-w) minmax(0, 1fr); gap: var(--space-4); align-items: start; }
+.sv-list { display: flex; flex-direction: column; gap: var(--space-2); max-height: calc(100vh - var(--topbar-height) * 2); overflow: auto; position: sticky; top: var(--space-4); padding-right: var(--space-1); }
+.sv-card { display: flex; flex-direction: column; gap: var(--space-1); text-align: left; font: inherit; color: var(--color-text); cursor: pointer;
+  background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-lg); padding: var(--space-3); }
+.sv-card:hover { border-color: var(--color-primary); }
+.sv-card.selected { border: 2px solid var(--color-primary); background: var(--color-primary-soft); }
+.sv-card-top { display: flex; justify-content: space-between; align-items: center; gap: var(--space-2); }
+.sv-pane { background: var(--color-drawer-bg); border: 1px solid var(--color-border); border-radius: var(--radius-lg); min-height: calc(100vh - var(--topbar-height) * 2); display: flex; flex-direction: column; overflow: hidden; }
+.sv-head { background: var(--color-surface); border-bottom: 1px solid var(--color-border); padding: var(--space-2) var(--space-4); display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.sv-body { padding: var(--space-4); }
+.sv-body > * { max-width: none; }
+.sv-foot { position: sticky; bottom: 0; background: var(--color-surface); border-top: 1px solid var(--color-border); padding: var(--space-3) var(--space-4); display: flex; justify-content: space-between; gap: var(--space-2); }
+.sv-empty { margin: auto; }
+.sv-back { display: none; }
+.sv .wm-grid { grid-template-columns: minmax(0, 1fr); }
+:root:not(.lt-desktop) .sv .wm-grid { grid-template-columns: minmax(0, 1fr) var(--panel-w); }
+/* below 1024: one column; the list hides while one is open, "← Back to Assessments" shows */
+:root.scr-tablet .sv { grid-template-columns: minmax(0, 1fr); }
+:root.scr-tablet .sv-list { position: static; max-height: none; }
+:root.scr-tablet .sv.sv-has-sel .sv-list { display: none; }
+:root.scr-tablet .sv:not(.sv-has-sel) .sv-pane { display: none; }
+:root.scr-tablet .sv-back { display: inline-flex; }
+:root.scr-tablet .sv-head .dm-sep.sv-back { display: block; }
+/* #175: below 1280 the split list narrows and the pane goes compact (stepper without the "who" line, header wraps) */
+:root.lt-desktop .sv { grid-template-columns: var(--sv-list-w-sm) minmax(0, 1fr); gap: var(--space-3); }
+:root.scr-tablet .sv { grid-template-columns: minmax(0, 1fr); }
+:root.lt-desktop .sv .as-stage-who, :root.lt-desktop .sv .as-stage-steps .as-sub:not(:first-child) { display: none; }
+:root.lt-desktop .sv .as-stages > .as-arrow, :root.lt-desktop .sv .as-stages > svg { display: none; }
+.sv-head .dm-crumb { flex-wrap: wrap; row-gap: var(--space-1); }
+.sv-head .dm-title { white-space: nowrap; }
+:root.lt-desktop .sv-body { padding: var(--space-3); }

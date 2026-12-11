@@ -1363,3 +1363,13 @@ reason = Trial ended / Payment expected. The two system rows stay in Settings (n
 lists only the staff types, and "Call" also finds the system rows. (c) Confirmed: an open assessment with no trainer is the
 branch MXM's task (CM's if no MXM); "Not set" lists leads only. (d) Test runner: a suite that does not finish now counts
 as a FAIL (part9 had a syntax error since 26c and was skipped silently).
+
+175. Part 26e (2026-12-11), split-view pilot on Assessments only. New tab "Split view (pilot)" next to List and Effort
+report (the List tab stays). Left: a narrow list of cards (name, client no · branch, status chip, due / finish by,
+Sent for review chip) with the same cards and filters as the List tab. Right: the selected assessment with the shared
+header (icon + "Assessment · Open" + "n of N", avatar · name · status chip, ‹ › and J / K) and the same step wizard as the
+work mode. Picking another card switches the pane without closing; the list keeps its filter and scroll and its card follows
+every change made in the pane. Closed (or not mine) = a short read-only summary + Open profile. After closing an
+assessment the success card offers "Next assessment". Below 1280 the list narrows and the stepper is compact; below 1024
+the list shows alone until one is picked, then the pane shows with "← Back to Assessments". If it works well, the same
+pattern can be used for Follow-ups and Tasks (not done yet).

@@ -59,3 +59,18 @@ States: the filter with nothing in it shows "No assessments match these filters"
 
 ## 5. Status
 Ready for review.
+
+
+## Part 26e (#175): Split view (pilot)
+| Part | What it is for |
+|---|---|
+| Tab "Split view (pilot)" (`?tab=split`) | Work through assessments one after another without opening a drawer. |
+| List column | Cards: name, client no · branch, status chip, due / finish by. Same cards and filters as the List tab; keeps its scroll. |
+| Pane | Shared header (icon + title + n of N, avatar · name · status, ‹ › / J K) + the step wizard (same fields as the work mode). Closed / not mine = summary + Open profile. |
+
+- Flow: card click → pane switches (no drawer); ‹ › or J / K → previous / next card; after Close assessment → success card + "Next assessment".
+- Below 1024: list only → pick → pane with "← Back to Assessments" → back to the list.
+- States: no match → "No assessments match these filters" + Clear filters; no selection → "Pick an assessment".
+- Fields: none new (the wizard's fields are listed above).
+
+Status: Ready for review (pilot).

@@ -145,9 +145,10 @@
       var step = opts.step || (r.status === "Due" ? 1 : Math.min(5, Math.max(mgr ? 1 : 2, r.step + 1)));
       if (!mgr && step === 1) step = 2;
       var box;
-      if (opts.modal) { var mm = App.makeModal("asWizardModal"); box = { title: mm.title, body: mm.body, foot: mm.foot, exit: function () { App.close(mm.el); App.dataChanged(); } }; App.openModal("asWizardModal"); }
+      if (opts.box) box = opts.box;   // #175 split view: the wizard draws in the page's right pane
+      else if (opts.modal) { var mm = App.makeModal("asWizardModal"); box = { title: mm.title, body: mm.body, foot: mm.foot, exit: function () { App.close(mm.el); App.dataChanged(); } }; App.openModal("asWizardModal"); }
       else { var dm = App.DrawerMode.open(p.id, { key: "assessment", id: "asMode", title: "Assessment" }); box = dm; }
-      box.title.textContent = "Assessment" + (opts.modal ? " · " + p.name : "");
+      if (!opts.box) box.title.textContent = "Assessment" + (opts.modal ? " · " + p.name : "");
       function forms() { return D.assessForms.filter(function (f) { return f.active && (f.when === "every" || first); }); }
       // #169 Part 25 = docs/designs/AssessSteps.dc.html (variant A): three stage boxes Open / In progress / Closed with NOW / DONE / LATER.
       var closed = false;
