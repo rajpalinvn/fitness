@@ -1373,3 +1373,11 @@ every change made in the pane. Closed (or not mine) = a short read-only summary 
 assessment the success card offers "Next assessment". Below 1280 the list narrows and the stepper is compact; below 1024
 the list shows alone until one is picked, then the pane shows with "← Back to Assessments". If it works well, the same
 pattern can be used for Follow-ups and Tasks (not done yet).
+
+176. Part 26f (2026-12-11), consistency pass (add-on 2 D). (a) Four text sizes only: label 13 · body 14 · section title 16
+· page title 20 (tokens --text-label / --text-body / --text-section / --text-page; the old xs = label, xxl = page title).
+Exceptions: the 10 px count dots on icons and the 40 px PIN digits in the trainer app. (b) An icon next to every page title
+(the page's sidebar icon, 20 px, also in the top bar) and every section title (16 px, chosen from the title's words by
+App.titleIcon, added automatically by App.decorateTitles). (c) One card style: 1 px border, 12 px radius; content cards
+16 px padding, list cards (pipeline, split list, work sections) 12 / 16. (d) Section gaps 16 / 24 only. Checked on 10 pages
+and the profile, Renew and assessment drawers by tools/tests/part26f.html.

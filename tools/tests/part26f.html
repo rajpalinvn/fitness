@@ -1,0 +1,72 @@
+<!doctype html>
+<html><head><meta charset="utf-8"></head><body><pre id="out">running</pre>
+<iframe id="f" style="width:1280px;height:900px"></iframe>
+<script>
+// Part 26f (#176, add-on 2 D): consistency rules, checked on every main page and the main drawers:
+// 4 text sizes only (label 13 · body 14 · section 16 · page 20; + icon count badges 10 and the PIN display 40),
+// an icon next to every page / section title, one card style, section gaps 16 / 24.
+var out = [], fr = document.getElementById("f");
+function ok(name, cond, extra) { out.push((cond ? "PASS " : "FAIL ") + name + (extra != null && !cond ? "  [" + extra + "]" : "")); }
+function W() { return fr.contentWindow; } function Dc() { return W().document; } function A() { return W().App; }
+function q(s) { return Dc().querySelector(s); } function qa(s) { return Dc().querySelectorAll(s); }
+function cs(e) { return W().getComputedStyle(e); }
+var jobs = [];
+function J(url, role, fn) { jobs.push([url, role, fn]); }
+function run() {
+  if (!jobs.length) { document.getElementById("out").textContent = out.join("\n"); return; }
+  var j = jobs.shift();
+  fr.onload = function () { fr.onload = null; var ss = W().sessionStorage; ss.setItem("mock.role", j[1]); ss.setItem("mock.branch", "all"); ss.setItem("mock.person", ""); ss.setItem("mock.prefs", "{}");
+    fr.onload = function () { fr.onload = null; setTimeout(go, 900); }; fr.src = j[0] + (j[0].indexOf("?") > -1 ? "&" : "?") + "r=" + Date.now(); };
+  function go() { try { j[2](); } catch (e) { ok(j[0] + " threw", false, e.message); } setTimeout(run, 50); }
+  fr.src = j[0];
+}
+var ALLOWED = [13, 14, 16, 20];
+function sizes(root) {
+  var bad = {}, seen = {};
+  Array.prototype.forEach.call((root || Dc().body).querySelectorAll("*"), function (e) {
+    if (!e.offsetWidth || e.closest("svg, .debug-bar, script, style")) return;
+    var own = Array.prototype.some.call(e.childNodes, function (n) { return n.nodeType === 3 && n.textContent.trim(); }); if (!own) return;
+    var px = Math.round(parseFloat(cs(e).fontSize)); seen[px] = 1;
+    if (ALLOWED.indexOf(px) < 0 && !e.closest(".nav-badge, .dot, .badge-dot, .pin-digit, [data-display]")) bad[px + " " + (e.className || e.tagName)] = 1;
+  });
+  return { bad: Object.keys(bad), seen: Object.keys(seen) };
+}
+function titles(root) {
+  var sel = ".main h1.page-title, .main .page-head h1, .sec-title, .mh2, .msec, .cv-card-title, .wm-sec-title, .wm-panel-title, .bill-title, .pd-card-head > strong, #dispTitle, #clubTitle, .tb-title";
+  return Array.prototype.filter.call((root || Dc()).querySelectorAll(sel), function (h) { return h.offsetWidth && !h.closest(".state, .ok-card") && !h.querySelector(".title-ico svg, .title-ico .ico"); }).map(function (h) { return h.textContent.trim().slice(0, 30); });
+}
+function cards() {
+  var bad = [];
+  Array.prototype.forEach.call(qa(".card, .pd-card, .wm-card, .pipe-card, .sv-card"), function (c) {
+    if (!c.offsetWidth) return; var s = cs(c);
+    if (s.borderTopLeftRadius !== "12px" || parseFloat(s.borderTopWidth) < 1) bad.push(c.className + " r" + s.borderTopLeftRadius);
+  });
+  return bad;
+}
+var R = "../../features/", PAGES = [["today/index.html", "CEO"], ["followups/index.html", "CEO"], ["tasks/index.html", "Club Manager"], ["leads/index.html", "CEO"], ["clients/index.html", "CEO"],
+  ["pt-clients/index.html", "CEO"], ["assessments/index.html", "MXM"], ["assessments/index.html?tab=split", "MXM"], ["settings/index.html", "CEO"], ["settings/onboarding.html", "CEO"]];
+PAGES.forEach(function (pg) {
+  J(R + pg[0], pg[1], function () {
+    A().decorateTitles(Dc());
+    var s = sizes(); ok("D1 " + pg[0] + ": only the 4 text sizes (13 / 14 / 16 / 20)", s.bad.length === 0, s.bad.slice(0, 6).join(" | "));
+    var t = titles(); ok("D2 " + pg[0] + ": icon next to every page / section title", t.length === 0, t.join(" | "));
+    var c = cards(); ok("D3 " + pg[0] + ": one card style (12 px radius, 1 px border)", c.length === 0, c.slice(0, 4).join(" | "));
+    var gaps = []; Array.prototype.forEach.call(qa(".main .page-head, .main .pipeline, .main .filter-bar"), function (e) { if (e.offsetWidth) gaps.push(parseFloat(cs(e).marginBottom)); });
+    ok("D4 " + pg[0] + ": section gaps 16 / 24 only", gaps.every(function (g) { return g === 16 || g === 24; }), gaps.join());
+  });
+});
+J(R + "clients/index.html", "CEO", function () {
+  A().openProfile("p19", { state: "normal" }); A().decorateTitles(Dc());
+  var s = sizes(q("#profileDrawer")); ok("D1 client profile drawer: 4 text sizes", s.bad.length === 0, s.bad.slice(0, 6).join(" | "));
+  ok("D2 client profile: section titles with icons", titles(q("#profileDrawer")).length === 0, titles(q("#profileDrawer")).join(" | "));
+  A().Renew.open("p19"); A().decorateTitles(Dc());
+  s = sizes(q("#profileDrawer")); ok("D1 Renew work mode: 4 text sizes", s.bad.length === 0, s.bad.slice(0, 6).join(" | "));
+  ok("D2 Renew work mode: section titles with icons", titles(q("#profileDrawer")).length === 0, titles(q("#profileDrawer")).join(" | "));
+});
+J(R + "assessments/index.html", "MXM", function () {
+  A().Assessment.wizard("as1"); A().decorateTitles(Dc());
+  var s = sizes(q("#profileDrawer")); ok("D1 assessment work mode: 4 text sizes", s.bad.length === 0, s.bad.slice(0, 6).join(" | "));
+  ok("D2 assessment: section titles with icons", titles(q("#profileDrawer")).length === 0, titles(q("#profileDrawer")).join(" | "));
+});
+run();
+</script></body></html>

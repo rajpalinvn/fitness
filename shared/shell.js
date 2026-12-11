@@ -64,6 +64,31 @@
   };
   App.applyPrefs();
 
+  // ---------- #176 (add-on 2 D): an icon next to every page / section title ----------
+  // Page titles take the page's sidebar icon; section titles take an icon by their words (fallback: a neutral "drawer" icon).
+  var TITLE_SEL = ".main h1.page-title, .main .page-head h1, .sec-title, .mh2, .msec, .cv-card-title, .wm-sec-title, .wm-panel-title, .bill-title, .pd-card-head > strong, #dispTitle, #clubTitle";
+  var TITLE_WORDS = [[/work for|task|onboarding|checklist/i, "tasks"], [/assessment/i, "assessments"], [/trainer|staff|people|owner|client|person|who/i, "user"], [/date|day|calendar|schedule|session|availability|leave/i, "calendar"], [/form|document|upload|file/i, "upload"],
+    [/doctor|health|alert|warning/i, "alert"], [/number|progress|history|report|effort/i, "history"], [/goal|outcome|result|status/i, "flag"], [/work|task|onboarding|checklist/i, "tasks"],
+    [/pay|money|bill|price|amount|collect|cash|receipt/i, "card"], [/package|plan|membership|pt\b|item|stock|tag/i, "tag"], [/display|view/i, "eye"], [/branch|club|setup|region/i, "building"],
+    [/follow|call|contact/i, "followups"], [/note|detail|summary|about/i, "note"], [/role|permission|access|setting|rule/i, "shield"], [/key|fob|corporate/i, "key"]];
+  App.titleIcon = function (txt) { for (var i = 0; i < TITLE_WORDS.length; i++) if (TITLE_WORDS[i][0].test(txt)) return TITLE_WORDS[i][1]; return "info"; };
+  App.decorateTitles = function (root) {
+    var list = (root || document).querySelectorAll ? (root || document).querySelectorAll(TITLE_SEL) : [];
+    Array.prototype.forEach.call(list, function (h) {
+      if (h.querySelector(".title-ico, svg") || h.closest(".state, .ok-card")) return;
+      var page = h.matches(".page-title, .page-head h1"), key = page ? ((document.querySelector(".app[data-shell]") || { dataset: {} }).dataset.shell || "") : "";
+      var s2 = document.createElement("span"); s2.className = "title-ico"; s2.setAttribute("aria-hidden", "true");
+      s2.innerHTML = App.icon(key && ICONS[key] ? key : App.titleIcon(h.textContent || ""));
+      h.insertBefore(s2, h.firstChild); h.classList.add("has-title-ico");
+    });
+  };
+  (function () {
+    var pending = false;
+    function run() { pending = false; App.decorateTitles(document); }
+    function start() { run(); new MutationObserver(function () { if (!pending) { pending = true; (window.requestAnimationFrame || setTimeout)(run); } }).observe(document.body, { childList: true, subtree: true }); }
+    if (document.body) start(); else document.addEventListener("DOMContentLoaded", start);
+  })();
+
   // ---------- Icons: 24x24, line style, stroke = currentColor ----------
   var ICONS = {
     today: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
@@ -350,7 +375,8 @@
     var counts = App.counts(), u = App.demoUser(), role = App.state.role, br = App.state.branchId;
     var title = app.dataset.title || (GROUPS.concat([{ items: [SETTINGS] }]).reduce(function (a, g) { return a.concat(g.items); }, [])
       .filter(function (n) { return n.key === active; })[0] || {}).label || "";
-    $(".tb-title", app).textContent = title;
+    var navIco = (GROUPS.concat([{ items: [SETTINGS] }]).reduce(function (a, g) { return a.concat(g.items); }, []).filter(function (n) { return n.key === active; })[0] || {}).key;
+    $(".tb-title", app).innerHTML = (title ? '<span class="title-ico" aria-hidden="true">' + App.icon(ICONS[navIco] ? navIco : "drawer") + "</span>" : "") + '<span class="tb-title-text">' + esc(title) + "</span>";   // #176: icon next to every page title
     var tmp = document.createElement("div");
     tmp.innerHTML =
       '<div class="tb-right">' +

@@ -155,8 +155,12 @@ html { background: var(--color-bg); }
 
 /* #172: Text size = slider 90-120 % (shell.js writes --text-scale); every text size token follows it. */
 :root { --text-scale: 1; }
-:root { --font-size-xs: calc(12px * var(--text-scale)); --font-size-sm: calc(13px * var(--text-scale)); --font-size-md: calc(14px * var(--text-scale));
-        --font-size-lg: calc(16px * var(--text-scale)); --font-size-xl: calc(20px * var(--text-scale)); --font-size-xxl: calc(24px * var(--text-scale)); }
+/* #176 (add-on 2 D): FOUR text sizes only: label 13 · body 14 · section title 16 · page title 20 (+ the trainer-app PIN display).
+   xs = label, xxl = page title (kept as names so old rules still resolve). */
+:root { --font-size-sm: calc(13px * var(--text-scale)); --font-size-md: calc(14px * var(--text-scale));
+        --font-size-lg: calc(16px * var(--text-scale)); --font-size-xl: calc(20px * var(--text-scale));
+        --font-size-xs: var(--font-size-sm); --font-size-xxl: var(--font-size-xl);
+        --text-label: var(--font-size-sm); --text-body: var(--font-size-md); --text-section: var(--font-size-lg); --text-page: var(--font-size-xl); }
 
 /* #172: Search bar width = slider 200-480 px (shell.js writes --search-px, a plain number). */
 :root { --search-px: 400; --search-w: calc(var(--search-px) * 1px); }

@@ -1687,3 +1687,21 @@ a.set-hit:hover, a.set-hit:focus { background: var(--color-primary-soft); }
 .sv-head .dm-crumb { flex-wrap: wrap; row-gap: var(--space-1); }
 .sv-head .dm-title { white-space: nowrap; }
 :root.lt-desktop .sv-body { padding: var(--space-3); }
+
+/* ---------- #176 (add-on 2 D) consistency ---------- */
+/* icons next to page / section titles: 20 px on page titles, 16 px on section titles */
+.title-ico { display: inline-grid; place-items: center; flex: none; color: var(--color-primary); margin-right: var(--space-2); vertical-align: -3px; }
+.title-ico .ico { width: 16px; height: 16px; }
+.tb-title, .page-title.has-title-ico, .page-head h1.has-title-ico { display: inline-flex; align-items: center; }
+.tb-title .title-ico .ico, .page-title .title-ico .ico, .page-head h1 .title-ico .ico { width: 20px; height: 20px; }
+.has-title-ico { display: flex; align-items: center; }
+.pd-card-head > strong.has-title-ico { display: inline-flex; }
+/* one card style: same border, radius and padding for every content card */
+.card, .pd-card, .wm-card, .ok-card, .pipe-card, .sv-card, .soon-card { border: 1px solid var(--color-border); border-radius: var(--radius-lg); }
+.card, .pd-card, .wm-card, .ok-card, .soon-card { padding: var(--space-4); }
+.pipe-card, .sv-card, .wm-sec { padding: var(--space-3) var(--space-4); }
+/* section gaps: 16 between items of a page, 24 between big blocks */
+.page-head, .pipeline, .filter-bar, .tabs { margin-bottom: var(--space-4); }
+.wm-main > .wm-sec + .wm-sec, .wm-main > .callout + .wm-sec, .wm-card + .wm-card, .work-cards > * + * { margin-top: var(--space-4); }
+.wm-grid { gap: var(--space-5); }
+.wm-panel, .sv { gap: var(--space-4); }
