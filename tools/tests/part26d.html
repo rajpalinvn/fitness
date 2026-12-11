@@ -37,7 +37,7 @@ J(FU, 1280, "Club Manager", function () {
   ok("D1 sidebar link is a real page (no toast)", !!q('.nav-item.active[data-tip="Follow-ups"]') && !q('.nav-item[data-tip="Follow-ups"][data-toast]'));
   ok("D1 four cards: Overdue · Today · Upcoming · Not set", ["overdue", "today", "upcoming", "notset"].every(function (k) { return !!q('[data-fwhen="' + k + '"]'); }));
   var types = Array.prototype.map.call(q("#fType").options, function (o) { return o.text; }).slice(1);
-  ok("D1 type filter reads Settings › Follow-up types (Call, WhatsApp, Visit, Trial visit …)", ["Call", "WhatsApp", "Visit", "Trial visit"].every(function (t) { return types.indexOf(t) > -1; }) && types.length === D().fuTypes.filter(function (t) { return t.active; }).length, types.join());
+  ok("D1 type filter reads Settings › Follow-up types (Call, WhatsApp, Visit, Trial visit …)", ["Call", "WhatsApp", "Visit", "Trial visit"].every(function (t) { return types.indexOf(t) > -1; }) && types.length === D().fuTypes.filter(function (t) { return t.active && t.madeBy !== "System"; }).length && types.indexOf("Trial ended") < 0 && types.indexOf("Payment expected") < 0, types.join());
   D().fuTypes.push({ id: "ftX", name: "Email", active: true, madeBy: "Staff", usedOn: "Both" }); A().dataChanged();
   ok("D1 a new type in settings shows in the filter (not hard-coded)", Array.prototype.some.call(q("#fType").options, function (o) { return o.text === "Email"; }));
   D().fuTypes.pop(); A().dataChanged();
@@ -58,6 +58,20 @@ J(FU, 1280, "Club Manager", function () {
   var tr = q("#rows tr[data-pid]"); click(tr.querySelector("td:nth-child(2)"));
   ok("D1 row opens the profile drawer; the page stays", q("#profileDrawer").classList.contains("open") && /followups/.test(W().location.pathname) && text("#profileDrawer [data-pd-back-label]") === "Back to Follow-ups");
   key("Escape");
+  // #174 fix 1: every row = Log outcome + Reschedule (+ Close for a manager on someone else's), disabled with the reason when not mine
+  var bad = Array.prototype.filter.call(qa("#rows tr[data-id]"), function (r) { var o = r.querySelector("[data-fout]"), z = r.querySelector("[data-fres]"); return !o || !z || (o.disabled && !(o.dataset.tip || o.title)); });
+  ok("#174 every row shows Log outcome + Reschedule (disabled ones say why)", qa("#rows tr[data-id]").length > 0 && bad.length === 0, bad.length);
+  var cl = q("#rows [data-fclose]");
+  ok("#174 Close says what it does (tooltip)", !cl || /notified/.test(cl.dataset.tip || cl.title));
+  // #174 fix 2: system follow-ups show a real type + the reason
+  var sys = D().followUps.filter(function (f) { return f.status === "Open" && (f.type === "Trial ended" || f.type === "Payment expected"); });
+  A().FollowupsPage.set({ who: "everyone", when: "upcoming" });
+  var txt = Array.prototype.map.call(qa("#rows tr[data-id] td:nth-child(2)"), function (c) { return c.innerText.split(String.fromCharCode(10))[0].trim(); });
+  ok("#174 Type column only shows Settings staff types (no Trial ended / Payment expected)", txt.length > 0 && txt.every(function (t) { return ["Call", "WhatsApp", "Visit", "Trial visit"].indexOf(t) > -1; }), txt.join());
+  ok("#174 a system follow-up reads 'Call' + reason (e.g. Payment expected — Balance …)", sys.length > 0 && A().fuShow(sys[0]).type === "Call" && new RegExp("^Call · " + sys[0].type).test(A().fuShow(sys[0]).label), sys.length && A().fuShow(sys[0]).label);
+  setSel("fType", "Call");
+  ok("#174 filter Call includes the system rows", qa("#rows [data-fu-reason]").length > 0 || !sys.some(function (f) { return A().fuWhen(f) === "upcoming"; }));
+  setSel("fType", ""); A().FollowupsPage.set({ when: "overdue" });
   ok("D1 max 3 row actions", Array.prototype.every.call(qa("#rows tr"), function (r) { return r.querySelectorAll(".row-actions .btn").length <= 3; }));
   ok("D1 link to Tasks", !!q('#fuSummary a[href="../tasks/index.html"]'));
   ok("no bad text", !badText(), badText());

@@ -1108,6 +1108,18 @@
   };
   // "Whose" default by scope (no role names): Branch / All on leads.view = Everyone; Own = Assigned to me.
   App.fuDefaultWho = function () { var v = App.can("leads.view"); return v === "Branch" || v === "All" ? "everyone" : "mine"; };
+  // #174: follow-up TYPES are the staff types of Settings (Call / WhatsApp / Visit / Trial visit). A system-made follow-up
+  // (Trial ended, Payment expected) shows a real type (Call) + its reason: "Call · Trial ended — discuss plans".
+  // Real app: type = Call, reason = the system reason; here the old rows keep their stored name and are shown this way.
+  App.fuShow = function (f) {
+    var t = (DUMMY.fuTypes || []).filter(function (x) { return x.name === f.type || x.id === f.typeId; })[0];
+    if (t && t.madeBy === "System") {
+      var why = String(f.note || "").replace(new RegExp("^" + t.name + "\\s*·\\s*"), "");
+      return { type: "Call", reason: t.name, label: "Call · " + t.name + (why ? " — " + why : ""), sub: t.name + (why ? " — " + why : ""), system: true };
+    }
+    return { type: f.type, reason: null, label: f.type + (f.note ? " · " + f.note : ""), sub: f.note || "", system: false };
+  };
+  App.fuStaffTypes = function () { return (DUMMY.fuTypes || []).filter(function (t) { return t.active && t.madeBy !== "System"; }); };
   App.fuWhen = function (f) { var c = App.followUpStatus(App.dueIso(f)).cls; return c === "red" ? "overdue" : c === "amber" ? "today" : "upcoming"; };
   // Sidebar Follow-ups badge = the page's Overdue + Today cards with the default "Whose" (#173: must match the page)
   App.fuBadge = function () {

@@ -384,7 +384,7 @@
       else rows.push(workRow("next", "Active · " + ms.left + " days left", mline, "Active", "badge-success", tasks, "next-step green"));
     }
     if (f) { var st = App.followUpStatus(App.dueIso(f));
-      rows.push(workRow("followup", "Follow-up · " + f.type, esc(App.fmtDue(f)) + " · " + esc(App.userTag(App.fuAssignee(f))), st.cls === "red" ? "Overdue" : st.cls === "amber" ? "Due today" : "Scheduled", st.cls === "red" ? "badge-danger" : st.cls === "amber" ? "badge-warning" : "badge-success",
+      rows.push(workRow("followup", "Follow-up · " + App.fuShow(f).type, (App.fuShow(f).system ? esc(App.fuShow(f).sub) + " · " : "") + esc(App.fmtDue(f)) + " · " + esc(App.userTag(App.fuAssignee(f))), st.cls === "red" ? "Overdue" : st.cls === "amber" ? "Due today" : "Scheduled", st.cls === "red" ? "badge-danger" : st.cls === "amber" ? "badge-warning" : "badge-success",
         App.Followup.isAssignee(f) ? 'data-pd="outcome" data-f="' + f.id + '"' : tasks)); }
     App.Trial.running(p).forEach(function (t) { var left = App.daysFromToday(t.to);
       rows.push(workRow("trial", t.type + " trial", (left === 0 ? "Ends today" : "Ends " + esc(App.fmtShortWhen(t.to))) + (trialTag(p, t) ? " · " + esc(trialTag(p, t)) : ""), "Running", "badge-info", tasks)); });
@@ -418,7 +418,7 @@
       if (!f) { var why = App.Followup.blockReason(p);
         rows.push(workRow("next", "No follow-up set", "Add one so this lead isn't forgotten.", "Not set", "badge-danger", why ? tasks : 'data-pd="follow"', "next-step red")); }
       else { var st = App.followUpStatus(App.dueIso(f)), head = st.cls === "red" ? "Overdue since " + App.fmtDay(App.dueIso(f)) : st.cls === "amber" ? "Due today · " + App.dueTimeText(f) : "Next: " + App.fmtDue(f);
-        rows.push(workRow("next", head, esc(f.type) + (f.note ? " · " + esc(f.note) : "") + " · " + esc(App.userTag(App.fuAssignee(f))), st.cls === "red" ? "Overdue" : st.cls === "amber" ? "Due today" : "Scheduled",
+        rows.push(workRow("next", head, esc(App.fuShow(f).label) + " · " + esc(App.userTag(App.fuAssignee(f))), st.cls === "red" ? "Overdue" : st.cls === "amber" ? "Due today" : "Scheduled",
           st.cls === "red" ? "badge-danger" : st.cls === "amber" ? "badge-warning" : "badge-success", App.Followup.isAssignee(f) ? 'data-pd="outcome" data-f="' + f.id + '"' : tasks, "next-step " + st.cls)); }
     }
     App.Trial.lines(p).forEach(function (l) {
@@ -575,7 +575,7 @@
     else {
       var head = st.cls === "red" ? "Overdue since " + App.fmtDay(App.dueIso(f)) : st.cls === "amber" ? "Due today · " + App.dueTimeText(f) : "Next: " + App.fmtDue(f);
       body = trialLine + "<strong>" + esc(head) + "</strong>" +
-        '<div class="cell-sub">' + esc(f.type) + (f.note ? " · " + esc(f.note) : "") + " · " + esc(App.userTag(App.fuAssignee(f))) + "</div>" +
+        '<div class="cell-sub">' + esc(App.fuShow(f).label) + " · " + esc(App.userTag(App.fuAssignee(f))) + "</div>" +
         (App.Followup.isAssignee(f) ? '<div class="ns-actions"><button class="btn btn-sm btn-primary" data-pd="outcome" data-f="' + f.id + '">Log outcome</button></div>' : "");
     }
     return '<div class="next-step ' + st.cls + '" role="status"><div class="ns-label">Next step</div>' + body + "</div>";
@@ -876,7 +876,7 @@
       html += '<div class="tl-group-label">Open follow-ups</div>' + upcoming.map(function (f) {
         var mine = App.Followup.isAssignee(f), close = App.Followup.canClose(f);
         return '<div class="tl-item tl-upcoming" data-open-fu="' + f.id + '"><span class="tl2-ico c-blue">' + icon("clock", "ico-sm") + "</span>" +
-          '<div class="tl-main"><div><span class="tl-num">' + ordinal(S.fuNo[f.id]) + "</span> <strong>" + esc(f.type) + "</strong> · due " + esc(App.fmtDue(f)) + "</div>" +
+          '<div class="tl-main"><div><span class="tl-num">' + ordinal(S.fuNo[f.id]) + "</span> <strong>" + esc(App.fuShow(f).type) + "</strong>" + (App.fuShow(f).system ? " · " + esc(App.fuShow(f).reason) : "") + " · due " + esc(App.fmtDue(f)) + "</div>" +
           '<div class="cell-sub">For ' + esc(App.userTag(App.fuAssignee(f))) + (f.bySystem ? " · made by the system" : "") + (f.note ? " · " + esc(f.note) : "") + "</div></div>" +
           '<div class="tl-actions">' + (mine ? '<button class="btn btn-sm btn-primary" data-pd="outcome" data-f="' + f.id + '">Log outcome</button>' +
             '<button class="btn btn-sm btn-ghost" data-pd="cancelfu" data-f="' + f.id + '">Cancel</button>' : "") +

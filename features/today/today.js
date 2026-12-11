@@ -217,7 +217,7 @@
       row: function (x) {
         var p = x.p, f = x.f;
         return row({ open: p.id, title: esc(p.name) + (p.synced ? ' <span class="badge badge-info">Meta</span>' : "") + " " + App.ownershipBadges(p, { noUnassigned: true }),
-          sub: (f ? esc(f.type) + " · due " + esc(App.fmtDue(f)) : "Lead from " + esc(p.source) + " · " + esc(App.branchName(p.branchId))) + ownerBit(p),
+          sub: (f ? esc(App.fuShow(f).type) + (App.fuShow(f).system ? " · " + esc(App.fuShow(f).reason) : "") + " · due " + esc(App.fmtDue(f)) : "Lead from " + esc(p.source) + " · " + esc(App.branchName(p.branchId))) + ownerBit(p),
           status: f ? '<span class="badge badge-danger">Overdue · ' + daysAgo(App.dueIso(f)) + "</span>" : '<span class="badge badge-danger">No follow-up set</span>',
           action: f ? btn("outcome", "Log outcome", { f: f.id }) : !p.ownerUserId && p.kind === "Lead"
             ? (App.scopeAllows("leads.assign", p, { strictOwn: true }) ? btn("assign", "Assign", { p: p.id }) : App.Lead.canTake(p) ? btn("take", "Take this lead", { p: p.id }) : "")   // #120: as the Unassigned section
@@ -226,7 +226,7 @@
     { k: "today", area: "t", t: "Due today", ic: "clock", tone: "amber", get: dueToday, words: "follow-ups to do",
       empty: "Nothing due today", all: "../leads/index.html?follow=Due%20today",
       row: function (x) {
-        return row({ open: x.p.id, title: esc(x.p.name), sub: esc(x.f.type) + (x.f.note ? " · " + esc(x.f.note) : "") + ownerBit(x.p),
+        return row({ open: x.p.id, title: esc(x.p.name), sub: esc(App.fuShow(x.f).label) + ownerBit(x.p),
           status: '<span class="badge badge-warning">' + (x.f.dueTime ? esc(App.fmtTime(App.dueIso(x.f))) : "Any time") + "</span>",
           action: btn("outcome", "Log outcome", { f: x.f.id }) });
       } },

@@ -11,7 +11,7 @@
   function inFilters(p, f) {
     if (S.branch && p.branchId !== S.branch) return false;
     if (S.kind && p.kind !== S.kind) return false;
-    if (f && S.type && f.type !== S.type) return false;
+    if (f && S.type && App.fuShow(f).type !== S.type) return false;
     if (f && S.who === "mine" && App.fuAssignee(f) !== me().id) return false;
     if (f && S.who && S.who !== "mine" && S.who !== "everyone" && App.fuAssignee(f) !== S.who) return false;
     if (!f && S.who === "mine" && p.ownerUserId !== me().id) return false;
@@ -34,7 +34,16 @@
     var d = D.followUps.filter(function (f) { return f.personId === pid && f.status === "Done"; }).sort(function (a, b) { return new Date(b.doneAt || App.dueIso(b)) - new Date(a.doneAt || App.dueIso(a)); })[0];
     if (!d) return '<span class="muted">No outcome yet</span>';
     var o = App.FU && App.FU.outcomeOf ? App.FU.outcomeOf(d) : null, name = (o && o.name) || d.outcome || "Done";
-    return esc(name) + '<div class="cell-sub">' + esc(d.type) + " · " + esc(App.fmtShortWhen(d.doneAt || App.dueIso(d))) + "</div>";
+    return esc(name) + '<div class="cell-sub">' + esc(App.fuShow(d).type) + " · " + esc(App.fmtShortWhen(d.doneAt || App.dueIso(d))) + "</div>";
+  }
+  // #174: every follow-up row shows Log outcome + Reschedule. Only the assignee can use them (#137 C); anyone else sees them
+  // disabled with the reason. Close (manager, own branch) ends someone else's follow-up with a reason; the assignee is notified.
+  function actions(f, p, mine) {
+    var who = App.firstName(App.byId(D.users, App.fuAssignee(f))), why = mine ? null : "Only " + who + " (assigned) logs the outcome or moves the date.";
+    var tip = function (t, x) { return why ? " disabled" + App.tipAttrs({ title: t + " is for " + who, text: why }) : ""; };
+    return '<button class="btn btn-sm btn-primary" data-fout="' + f.id + '"' + tip("Log outcome") + ">Log outcome</button>" +
+      '<button class="btn btn-sm" data-fres="' + f.id + '"' + tip("Reschedule") + ">Reschedule</button>" +
+      (!mine && App.Followup.canClose(f) ? '<button class="btn btn-sm btn-ghost" data-fclose="' + f.id + '"' + App.tipAttrs({ title: "Close " + who + "'s follow-up", text: "Ends it with a reason (no outcome). " + who + " is notified. Use it when the follow-up is no longer needed." }) + ">Close</button>" : "");
   }
   function opts(list, cur) { return list.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (o[0] === cur ? " selected" : "") + ">" + esc(o[1]) + "</option>"; }).join(""); }
   function owners() {
@@ -45,7 +54,7 @@
     if (S.who == null) S.who = App.fuDefaultWho();
     if (S.when == null) S.when = count("overdue") ? "overdue" : "today";
     var st = App.isDebug() ? (S.debug || "normal") : "normal", body = document.getElementById("rows");
-    var types = D.fuTypes.filter(function (t) { return t.active; }).map(function (t) { return [t.name, t.name]; });   // from Settings › Follow-up types (never hard-coded)
+    var types = App.fuStaffTypes().map(function (t) { return [t.name, t.name]; });   // Settings › Follow-up types, staff types (#174: system reasons are not types)
     var bar = document.getElementById("fuBar");
     bar.innerHTML =
       '<select class="input" id="fWho" aria-label="Owner">' + opts([["mine", "Assigned to me"], ["everyone", "Everyone I can see"]].concat(owners()), S.who) + "</select>" +
@@ -81,13 +90,11 @@
       var p = App.byId(D.people, f.personId), s = App.followUpStatus(App.dueIso(f)), mine = App.Followup.isAssignee(f);
       return '<tr data-id="' + f.id + '" data-pid="' + p.id + '"><td><button class="link-btn" data-fopen="' + p.id + '"><strong>' + esc(p.name) + "</strong></button>" +
         '<div class="cell-sub"><span class="badge ' + (p.kind === "Client" ? "badge-success" : "badge-info") + '" data-fkind>' + (p.kind === "Client" ? "Client" : "Lead") + "</span> " + esc(App.branchName(p.branchId)) + "</div></td>" +
-        "<td>" + esc(f.type) + (f.note ? '<div class="cell-sub">' + esc(f.note) + "</div>" : "") + "</td>" +
+        "<td>" + esc(App.fuShow(f).type) + (App.fuShow(f).sub ? '<div class="cell-sub"' + (App.fuShow(f).system ? " data-fu-reason" : "") + ">" + esc(App.fuShow(f).sub) + "</div>" : "") + "</td>" +
         '<td><span class="badge ' + s.badge + '">' + esc(s.text) + '</span><div class="cell-sub">' + esc(App.fmtDue(f)) + "</div></td>" +
         "<td>" + esc(App.userName(App.fuAssignee(f))) + (f.bySystem ? '<div class="cell-sub">Made by the system</div>' : "") + "</td>" +
         '<td class="col-low">' + lastOutcome(p.id) + "</td>" +
-        '<td><div class="row-actions">' + (mine ? '<button class="btn btn-sm btn-primary" data-fout="' + f.id + '">Log outcome</button><button class="btn btn-sm" data-fres="' + f.id + '">Reschedule</button>' : "") +
-          (App.Followup.canClose(f) ? '<button class="btn btn-sm" data-fclose="' + f.id + '">Close</button>' : "") +
-          (!mine && !App.Followup.canClose(f) ? '<button class="btn btn-sm btn-ghost" data-fopen="' + p.id + '">Open</button>' : "") + "</div></td></tr>";
+        '<td><div class="row-actions">' + actions(f, p, mine) + "</div></td></tr>";
     }).join("");
   }
   document.addEventListener("change", function (e) {

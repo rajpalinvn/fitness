@@ -180,3 +180,7 @@ Overdue never closes anything. "Move date" does not exist: a new date only comes
 - Badge: sidebar Follow-ups = Overdue + Today cards (default owner filter).
 
 Status: Ready for review.
+
+### #174 fixes
+- Row actions: Log outcome + Reschedule on every row (disabled with the reason when you are not the assignee); Close only for a manager on someone else's follow-up (tooltip says what it does).
+- Type column = the Settings staff type. System follow-ups read "Call" + the reason line ("Trial ended — discuss plans", "Payment expected — Balance ₹6,600").

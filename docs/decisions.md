@@ -1352,3 +1352,14 @@ counts = the pages (docs/badges.md): Today = leads needing attention + clients w
 Follow-ups = Overdue + Today cards with the default owner filter; Tasks = My tasks Open + Late. Today › "Due today" now
 lists client follow-ups too, and "My open tasks" uses the same task list as the Tasks page. (d) docs/badges.md lists every
 badge / chip with when it shows and hides; one fact in one place.
+
+174. Part 26d fixes (2026-12-11, review of 26c / 26d). (a) Follow-ups page: every row shows Log outcome + Reschedule.
+Only the assignee can use them (#137 C); anyone else sees them disabled with the reason in the shared tooltip ("Only
+Priya (assigned) logs the outcome or moves the date."). Close shows only for a manager on someone else's follow-up and
+says what it does (ends it with a reason, no outcome; the assignee is notified). (b) Follow-up TYPES are the staff types of
+Settings › Follow-up types (Call / WhatsApp / Visit / Trial visit). A system-made follow-up shows a real type + its reason:
+"Call · Trial ended — discuss plans", "Call · Payment expected — Balance ₹6,600" (App.fuShow). Real app: type = Call,
+reason = Trial ended / Payment expected. The two system rows stay in Settings (never removed) as reasons; the Type filter
+lists only the staff types, and "Call" also finds the system rows. (c) Confirmed: an open assessment with no trainer is the
+branch MXM's task (CM's if no MXM); "Not set" lists leads only. (d) Test runner: a suite that does not finish now counts
+as a FAIL (part9 had a syntax error since 26c and was skipped silently).
