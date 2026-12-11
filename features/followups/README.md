@@ -10,7 +10,8 @@
 | Mark as Lost modal | `App.Lead.markLost(personId)` | From drawer "More", or the "Mark as Lost?" step of Log outcome. |
 | Re-open modal | `App.Lead.reopen(personId)` | From the drawer on a Lost lead. |
 | Assign / change owner modal | `App.Lead.assign(personId)` | From list "Assign" and drawer owner. |
-| Follow-ups list screen | `features/followups/index.html` | #137: every OPEN follow-up you can see, soonest first. "Whose": Assigned to me / Everyone (default CM / RM / CEO = Everyone, others = Assigned to me); "When": All / Overdue / Due today / Upcoming. Row actions: Log outcome (assignee) · Close (manager) · Open. |
+| Follow-ups page | `features/followups/index.html` | #173 (replaces #137 list): ONE list for lead AND client follow-ups. Cards Overdue · Today · Upcoming · Not set. Filters Owner · Branch · Type (from Settings › Follow-up types) · Leads / Clients. Row: person · type · due · owner · last outcome. Actions: Log outcome + Reschedule (assignee) · Close (manager). |
+| Reschedule modal | `App.Followup.reschedule(followUpId)` | #173: new date (required, from today) + time + reason; moves the same follow-up, no outcome logged. |
 | Close follow-up modal | `App.Followup.close(followUpId)` | #137 C: CM / RM / CEO on someone else's follow-up, own branch. Reason required; assignee notified. |
 
 ## 2. Flow
@@ -153,3 +154,29 @@ Overdue never closes anything. "Move date" does not exist: a new date only comes
 | Set a next follow-up | checkbox | — | — | Ticked for the lead owner; unticked for a non-owner assignee and on clients | Only on Next / Reschedule outcomes. Hidden when the owner already holds their own open follow-up. Ticked = date required. |
 | Why no next follow-up? | chips | Yes, when the owner unticks | — | — | Client will call back / Waiting for client / Other (+ text, required). Warning: Today "No follow-up set" + released after 7 days. Saved as `noNextReason`. |
 
+
+
+## Part 26d (#173): Follow-ups page
+
+### Flow
+- Sidebar Follow-ups → page (cards = tabs; default card Overdue, or Today when nothing is overdue).
+- Row / name → profile drawer (Back to Follow-ups); Log outcome → shared outcome modal; Reschedule → Reschedule modal; Not set row → Add follow-up.
+- Link to the Tasks page in the summary line.
+
+### Fields
+| Field | Type | Required | Unique | Default | Notes |
+|---|---|---|---|---|---|
+| Owner filter | select (searchable when long) | — | — | Own scope: Assigned to me · Branch / All: Everyone I can see | People who hold visible follow-ups |
+| Branch filter | select | — | — | All branches (or the top-bar branch) | |
+| Type filter | select | — | — | All types | Active types of Settings › Follow-up types |
+| Leads / Clients | select | — | — | Leads and clients | Not set shows leads only |
+| Reschedule · New date | date (M) | Yes | — | tomorrow | "Pick a date from today on." |
+| Reschedule · Time | time (S) | No | — | the follow-up's time | Empty = any time |
+| Reschedule · Reason | text (Full) | No | — | — | Shown in the timeline |
+
+### States
+- Loading: skeleton rows. Error: "Couldn't load follow-ups" + Retry. Empty: "No open follow-ups".
+- No results (filters): "No results for these filters" + Clear all. Per card: "Nothing overdue", "Nothing due today", "Every open lead has a follow-up".
+- Badge: sidebar Follow-ups = Overdue + Today cards (default owner filter).
+
+Status: Ready for review.

@@ -22,7 +22,11 @@
   }
   function attention() {
     if (!leadsRole()) return [];
-    return App.visibleLeads(App.state.branchId).filter(App.needsAttention).map(function (p) { return { p: p, f: App.nextFollowUp(p.id) }; })
+    // #173: client follow-ups that are overdue need attention too (one row per client, the oldest one)
+    var seen = {}, cl = App.fuVisible().filter(function (f) { var p = App.byId(D.people, f.personId); return p.kind === "Client" && App.fuWhen(f) === "overdue"; })
+      .sort(function (a, b) { return new Date(App.dueIso(a)) - new Date(App.dueIso(b)); })
+      .filter(function (f) { if (seen[f.personId]) return false; seen[f.personId] = 1; return true; }).map(function (f) { return { p: App.byId(D.people, f.personId), f: f }; });
+    return App.visibleLeads(App.state.branchId).filter(App.needsAttention).map(function (p) { return { p: p, f: App.nextFollowUp(p.id) }; }).concat(cl)
       .sort(function (a, b) {
         if (a.f && b.f) return new Date(App.dueIso(a.f)) - new Date(App.dueIso(b.f));
         if (a.f || b.f) return a.f ? -1 : 1;
@@ -31,13 +35,15 @@
   }
   function dueToday() {
     if (!leadsRole()) return [];
-    var ids = App.visibleLeads(App.state.branchId).map(function (p) { return p.id; });
-    return D.followUps.filter(function (f) { return f.status === "Open" && ids.indexOf(f.personId) > -1 && App.followUpStatus(App.dueIso(f)).cls === "amber"; })
+    return App.fuVisible().filter(function (f) { return App.fuWhen(f) === "today"; })   // #173: leads AND clients
       .sort(function (a, b) { return (a.dueTime ? 0 : 1) - (b.dueTime ? 0 : 1) || new Date(App.dueIso(a)) - new Date(App.dueIso(b)); })
       .map(function (f) { return { f: f, p: App.byId(D.people, f.personId) }; });
   }
+  // #173: My open tasks = the Tasks page "My tasks" Open + Late (onboarding, intro session, assessment, manual), late first
   function myTasks() {
     var u = me(); if (!u) return [];
+    if (App.Tasks) return App.Tasks.mine().filter(function (t) { return t.status !== "Done"; })
+      .sort(function (a, b) { return (a.status === "Late" ? 0 : 1) - (b.status === "Late" ? 0 : 1) || (a.due < b.due ? -1 : a.due > b.due ? 1 : 0); });
     return D.workTasks.filter(function (t) { return t.status === "Open" && t.assignedUserId === u.id; })
       .sort(function (a, b) {
         var oa = App.daysFromToday(a.dueAt) < 0 ? 0 : 1, ob = App.daysFromToday(b.dueAt) < 0 ? 0 : 1;
@@ -225,8 +231,15 @@
           action: btn("outcome", "Log outcome", { f: x.f.id }) });
       } },
     { k: "tasks", area: "k", t: "My open tasks", ic: "tasks", tone: "neutral", get: myTasks, words: "assigned to you",
-      empty: "No open tasks", allToast: "The Tasks screen comes next (see roadmap)",
+      empty: "No open tasks", all: "../tasks/index.html",
       row: function (t) {
+        if (t.kind) {   // #173 shared task (App.Tasks)
+          var pp = t.personId && App.byId(D.people, t.personId);
+          return row({ open: pp ? pp.id : null, tab: "tasks", title: '<span class="badge">' + esc(App.Tasks.KINDS[t.kind]) + "</span> " + esc(t.title),
+            sub: (pp ? esc(pp.name) + " · " : "") + "due " + esc(App.fmtIsoDate(t.due)) + (t.sub ? " · " + esc(t.sub) : ""),
+            status: t.status === "Late" ? '<span class="badge badge-danger">Late</span>' : '<span class="badge badge-info">Open</span>',
+            action: t.kind === "manual" ? btn("done", "Mark done", { t: t.ref }, false) : btn("tkopen", t.kind === "assessment" ? "Continue" : "Open", { t: t.id }, false) });
+        }
         var p = t.personId && App.byId(D.people, t.personId), over = App.daysFromToday(t.dueAt) < 0;
         return row({ open: p ? p.id : null, tab: "tasks", title: esc(t.title),
           sub: (p ? esc(p.name) + " · " : "") + "due " + esc(App.fmtShortWhen(t.dueAt)) + ", " + esc(App.fmtTime(t.dueAt)),
@@ -417,6 +430,7 @@
       if (d.act === "asWork") App.Assessment.wizard(d.id);
       if (d.act === "shiftclose") App.Cash.closeMine();
       if (d.act === "obopen") App.openProfile(d.p, { tab: "tasks" });
+      if (d.act === "tkopen") App.Tasks.open(d.t);
       if (d.act === "ptunlock") App.PTUI.unlock(d.s);
       if (d.act === "ptunlockday") App.PTUI.unlockDay(d.t, d.d);
       if (d.act === "ff") App.addFfId(d.p);

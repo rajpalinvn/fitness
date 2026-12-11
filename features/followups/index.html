@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Follow-ups Â· Fitness Labs</title>
+  <title>Follow-ups · Fitness Labs</title>
   <link rel="stylesheet" href="../../shared/tokens.css">
   <link rel="stylesheet" href="../../shared/styles.css">
   <script src="../../shared/data.js"></script>
@@ -30,9 +30,11 @@
       <button class="btn btn-sm" data-state="error">Error</button>
     </div>
 
-    <div class="page-head"><h1 class="page-title">Follow-ups</h1><p class="muted" id="fuSummary"></p></div>
-    <div class="toolbar" id="fuBar"></div>
-    <div class="table-wrap"><table class="table" id="fuTable"><thead><tr><th>Person</th><th>Follow-up</th><th>Due</th><th>Assigned to</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
+    <!-- #173: one list for lead AND client follow-ups; the title lives in the top bar -->
+    <div class="page-head"><span class="muted" id="fuSummary"></span></div>
+    <div class="pipeline pipeline-4" id="fuCards" role="tablist" aria-label="When"></div>
+    <div class="filter-bar" id="fuBar"></div>
+    <div class="table-wrap"><table class="table table-a3" id="fuTable"><thead><tr></tr></thead><tbody id="rows"></tbody></table></div>
 
   </main>
 </div>

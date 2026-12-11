@@ -432,6 +432,111 @@
     }
   };
 
+  // ---------- #173 Part 26d: Tasks (Release 2) = staff work that is NOT a follow-up ----------
+  // Kinds: Onboarding (master task, its items inside) · Intro session · Assessment · Manual (D.workTasks).
+  // Status: Open · Late (past its due date) · Done. Scope = grid row tasks.view: Own = My tasks; Branch / All = My tasks + Team.
+  var TK = App.Tasks = {
+    KINDS: { onboarding: "Onboarding", intro: "Intro session", assessment: "Assessment", manual: "Task" },
+    scope: function () { return App.can("tasks.view") || "Own"; },
+    hasTeam: function () { var v = TK.scope(); return v === "Branch" || v === "All"; },
+    mgrOf: function (branchId) {   // who assigns an open assessment: the branch MXM, else the CM
+      var b = D.users.filter(function (u) { return u.active !== false && u.branchIds.length === 1 && u.branchIds[0] === branchId; });
+      return (b.filter(function (u) { return u.role === "MXM"; })[0] || b.filter(function (u) { return u.role === "Club Manager"; })[0] || {}).id || null;
+    },
+    all: function () {
+      var out = [], td = today();
+      D.people.forEach(function (p) {
+        if (!OB.has(p)) return;
+        var it = OB.items(p), c = OB.count(p), open = it.filter(function (x) { return !x.done; });
+        var due = open.length ? open.map(function (x) { return x.due; }).sort()[0] : it.map(function (x) { return x.due; }).sort().slice(-1)[0];
+        out.push({ id: "ob-" + p.id, kind: "onboarding", title: "Onboarding · " + c.done + "/" + c.of, sub: open.map(function (x) { return x.i.name; }).join(", ") || "All items done",
+          personId: p.id, branchId: p.branchId, assignee: p.ownerUserId, due: due, status: c.done === c.of ? "Done" : open.some(function (x) { return x.late; }) ? "Late" : "Open" });
+        var intro = it.filter(function (x) { return x.i.rule === "manual"; })[0];
+        if (intro) out.push({ id: "in-" + p.id, kind: "intro", title: "Intro session", sub: intro.who ? "Trainer " + App.firstName(user(intro.who)) : "No trainer yet · assign one",
+          personId: p.id, branchId: p.branchId, assignee: intro.who || TK.mgrOf(p.branchId), due: intro.due, status: intro.done ? "Done" : intro.late ? "Late" : "Open" });
+      });
+      D.assessments.forEach(function (r) {
+        var p = person(r.personId); if (!p) return;
+        var closed = r.status === "Closed";
+        out.push({ id: "as-" + r.id, kind: "assessment", ref: r.id, title: "Assessment" + (r.status === "Due" ? " · assign trainer" : closed ? "" : " · step " + AS.stepOf(r) + " of 5"),
+          sub: AS.detail(r, null, true), personId: p.id, branchId: r.branchId || p.branchId, assignee: r.status === "Due" ? TK.mgrOf(r.branchId || p.branchId) : r.trainerUserId,
+          due: AS.windowEnd(r), status: closed ? "Done" : AS.overdue(r) ? "Late" : "Open" });
+      });
+      D.workTasks.forEach(function (t) {
+        if (t.status === "Cancelled" || t.status === "Closed by system") return;
+        var p = t.personId && person(t.personId), u = user(t.assignedUserId), dd = isoOf(t.dueAt);
+        out.push({ id: "wt-" + t.id, kind: "manual", ref: t.id, title: t.title, sub: t.note || (t.system ? "Made by the system" : ""), personId: t.personId || null,
+          branchId: p ? p.branchId : u && u.branchIds[0], assignee: t.assignedUserId, due: dd, status: t.status === "Done" ? "Done" : dd < td ? "Late" : "Open" });
+      });
+      return out;
+    },
+    visible: function () {
+      var u = me() || {}, v = TK.scope(), b = App.state.branchId;
+      return TK.all().filter(function (t) {
+        if (b && b !== "all" && t.branchId && t.branchId !== b) return false;
+        if (t.assignee === u.id) return true;
+        if (v === "All") return true;
+        if (v === "Branch") return !!t.branchId && u.branchIds.indexOf(t.branchId) > -1;
+        return false;
+      });
+    },
+    mine: function () { var u = me() || {}; return TK.visible().filter(function (t) { return t.assignee === u.id; }); },
+    // Sidebar Tasks badge = My tasks, Open + Late (the Tasks page "My tasks" Open + Late cards)
+    badge: function () { return TK.mine().filter(function (t) { return t.status !== "Done"; }).length; },
+    // Open the work in place (the page underneath stays; Back returns to the Tasks page)
+    open: function (id) {
+      var t = TK.all().filter(function (x) { return x.id === id; })[0]; if (!t) return;
+      if (t.kind === "assessment") { AS.wizard(t.ref); return; }
+      if (t.kind === "onboarding" || t.kind === "intro") { App.openProfile(t.personId, { tab: "tasks" }); return; }
+      TK.view(t.ref);
+    },
+    // Manual task: details + one-click Done (optional comment)
+    view: function (wid) {
+      var w = App.byId(D.workTasks, wid), p = w.personId && person(w.personId), m = App.makeModal("taskModal"), done = w.status === "Done";
+      m.title.textContent = w.title;
+      m.body.innerHTML = '<dl class="wm-kv"><dt>Assigned to</dt><dd>' + esc(App.userName(w.assignedUserId)) + "</dd><dt>Due</dt><dd>" + esc(App.fmtWhen(w.dueAt)) + "</dd>" +
+        "<dt>Person</dt><dd>" + (p ? '<button class="link-btn" data-task-person="' + p.id + '">' + esc(p.name) + "</button>" : '<span class="muted">Not set</span>') + "</dd>" +
+        "<dt>Note</dt><dd>" + esc(App.empty(w.note, "—")) + "</dd><dt>Status</dt><dd>" + (done ? '<span class="badge badge-success">Done</span>' + (w.doneComment ? " · " + esc(w.doneComment) : "") : '<span class="badge badge-info">Open</span>') + "</dd></dl>" +
+        (done ? "" : '<div class="field mt-2"><label for="tkComment">Comment</label><input class="input in-full" id="tkComment" placeholder="Optional, e.g. Handed over at the desk"></div>');
+      m.foot.innerHTML = '<button class="btn" data-close>Close</button>' + (done ? "" : '<button class="btn btn-primary" data-save>Mark done</button>');
+      if (!done) m.foot.querySelector("[data-save]").onclick = function () {
+        w.status = "Done"; w.doneAt = new Date().toISOString(); w.doneBy = me().id; w.doneComment = m.body.querySelector("#tkComment").value.trim() || null;
+        if (p) App.addTimeline(p.id, "milestone", "Task done · " + w.title + (w.doneComment ? " · " + w.doneComment : ""));
+        App.close(m.el); App.toast("Task done · " + w.title, "success"); App.dataChanged();
+      };
+      m.body.onclick = function (e) { var b = e.target.closest("[data-task-person]"); if (b) { App.close(m.el); App.openProfile(b.dataset.taskPerson); } };
+      App.openModal("taskModal");
+    },
+    // "+ Task": title, person (optional), assignee, due, note
+    openNew: function (o) {
+      o = o || {};
+      var u = me(), m = App.makeModal("taskNewModal"), team = TK.hasTeam();
+      var staff = team ? D.users.filter(function (x) { return x.active !== false && !x.platform && (TK.scope() === "All" || x.branchIds.some(function (b) { return u.branchIds.indexOf(b) > -1; })); }) : [u];
+      var ppl = D.people.filter(function (p) { return App.canSee ? (p.kind === "Lead" ? App.canSee(p) : App.scopeAllows("clients.view", p)) : true; });
+      var tm = addDays(today(), 1);
+      m.title.textContent = "New task";
+      m.body.innerHTML = '<div class="field"><label for="tnTitle">Title <span class="req">*</span></label><input class="input in-full" id="tnTitle" placeholder="e.g. Print welcome kit"><span class="error" data-tn-err="title" hidden>Write a title.</span></div>' +
+        '<div class="field"><label for="tnPerson">Person</label><select class="input" id="tnPerson" data-search><option value="">Not linked to a person</option>' + ppl.map(function (p) { return '<option value="' + p.id + '"' + (p.id === o.personId ? " selected" : "") + ">" + esc(p.name + " · " + p.kind) + "</option>"; }).join("") + "</select></div>" +
+        '<div class="field"><label for="tnWho">Assigned to <span class="req">*</span></label><select class="input" id="tnWho"' + (team ? " data-search" : "") + ">" + staff.map(function (x) { return '<option value="' + x.id + '"' + (x.id === u.id ? " selected" : "") + ">" + esc(x.name) + "</option>"; }).join("") + "</select>" +
+          (team ? "" : '<span class="hint">Your role adds tasks for yourself.</span>') + "</div>" +
+        '<div class="field"><label for="tnDue">Due <span class="req">*</span></label><input class="input in-md" type="date" id="tnDue" min="' + today() + '" value="' + tm + '"><span class="error" data-tn-err="due" hidden>Pick a date from today on.</span></div>' +
+        '<div class="field"><label for="tnNote">Note</label><textarea class="input in-full" rows="2" id="tnNote"></textarea></div>';
+      ["#tnPerson", "#tnWho"].forEach(function (s) { App.enhanceSelect(m.body.querySelector(s)); });
+      if (App.enhanceDate) App.enhanceDate(m.body.querySelector("#tnDue"));
+      m.foot.innerHTML = '<button class="btn" data-close>Cancel</button><button class="btn btn-primary" data-save>Add task</button>';
+      m.foot.querySelector("[data-save]").onclick = function () {
+        var g = function (s) { return m.body.querySelector(s).value.trim(); }, title = g("#tnTitle"), due = g("#tnDue");
+        m.body.querySelector('[data-tn-err="title"]').hidden = !!title; m.body.querySelector('[data-tn-err="due"]').hidden = !!due && due >= today();
+        if (!title || !due || due < today()) return;
+        var t = { id: "t" + (D.workTasks.length + 100), title: title, assignedUserId: g("#tnWho"), dueAt: due + "T18:00:00", priority: "Medium", personId: g("#tnPerson") || null, status: "Open", note: g("#tnNote") || null, createdByUserId: u.id };
+        D.workTasks.push(t);
+        if (t.personId) App.addTimeline(t.personId, "milestone", "Task added · " + title + " · for " + App.firstName(user(t.assignedUserId)));
+        App.close(m.el); App.toast("Task added · " + title + " · due " + App.fmtIsoDate(due), "success"); App.dataChanged();
+      };
+      App.openModal("taskNewModal");
+    }
+  };
+
   // Profile hooks: cards under NEXT STEP (left column) and the Onboarding row on the Tasks tab.
   App.R2 = { profileCards: function (p) { return OB.card(p) + AS.card(p); } };
   document.addEventListener("click", function (e) {

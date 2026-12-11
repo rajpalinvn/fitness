@@ -16,7 +16,9 @@ function chip(root, text) { return Array.prototype.find.call(root.querySelectorA
 function text(s) { var e = q(s); return e ? e.innerText : ""; }
 function badText(el) { return /\bnull\b|\bundefined\b|Jan 0001|\[object Object\]|NaN|Invalid Date/.exec((el || Dc().body).innerText); }
 function badge(label) { var a = Array.prototype.find.call(qa(".nav-item"), function (x) { return x.dataset.tip === label; }); var b = a && a.querySelector(".nav-badge"); return b ? b.textContent : "0"; }
-function attn() { var c = q('[data-card="attention"] .count'); return c ? c.textContent : "?"; }
+function clientOverdue() { var seen = {}; return W().App.fuVisible().filter(function (f) { var p = W().App.byId(W().DUMMY.people, f.personId); if (p.kind !== "Client" || W().App.fuWhen(f) !== "overdue" || seen[p.id]) return false; seen[p.id] = 1; return true; }).length; }
+// #173: Today badge = leads card "Needs attention" + clients with an overdue follow-up
+function attn() { var c = q('[data-card="attention"] .count'); return c ? String(+c.textContent + clientOverdue()) : "?"; }
 function pickSel(id, val) { click(q('[data-dd="sel-' + id + '"]')); click(q('[data-sel="' + id + '"][data-val="' + val + '"]')); }
 function openP(id) { W().App.openProfile(id, { state: "normal" }); }
 function left() { return text(".pd-left"); }

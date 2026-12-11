@@ -7,7 +7,7 @@
   var TABS = [["permissions", "Permissions"], ["values", "Settings values"], ["notify", "Notification rules"], ["roles", "Roles"], ["trainers", "Trainer types"], ["audit", "Audit log"]];
   // #161 Release 2: 8 collapsible groups (in this order). Rows keep their key, label and scope; only the grouping changes.
   var MODULES = ["Leads", "Clients (incl. onboarding)", "Sales and billing", "PT", "Follow-ups and tasks", "Items and key fob", "Cash and reports", "Settings and admin"];
-  var GROUP_OF = { "leads.assignFollowUp": "Follow-ups and tasks", "leads.crossBranchFollowUp": "Follow-ups and tasks", "admin.followUps": "Follow-ups and tasks",
+  var GROUP_OF = { "leads.assignFollowUp": "Follow-ups and tasks", "leads.crossBranchFollowUp": "Follow-ups and tasks", "admin.followUps": "Follow-ups and tasks", "tasks.view": "Follow-ups and tasks",
     "pt.quote": "PT", "sales.sellPTDirect": "PT", "sales.sellFromQuote": "PT", "ptclients.view": "PT", "staff.availability": "PT",
     "clients.issueItems": "Items and key fob", "clients.waive": "Items and key fob", "settings.stock": "Items and key fob", "settings.viewItems": "Items and key fob", "settings.viewTax": "Items and key fob" };
   var BY_MODULE = { Leads: "Leads", Trials: "Leads", Sales: "Sales and billing", Payments: "Sales and billing", Clients: "Clients (incl. onboarding)", PT: "PT", Reports: "Cash and reports", Settings: "Settings and admin", Admin: "Settings and admin" };

@@ -93,6 +93,7 @@
   --tip-max: 280px;               /* #172 shared tooltip */
   --chip-max: 220px;              /* #172: top-bar "Viewing as" chip (role is cut with …, full name in its tooltip) */
   --chip-max-tablet: 200px;
+  --chip-max-portrait: 120px;     /* #173: tablet portrait keeps the page title readable */
   --control-h: 38px;             /* #172: every input / select / date has this height */
   --input-sm: 140px;              /* numbers, PIN, units */
   --input-md: 320px;              /* name, phone, select */

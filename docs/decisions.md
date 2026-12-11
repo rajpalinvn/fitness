@@ -1332,3 +1332,23 @@ gets one from its kind (text / select / date / phone = Medium, number = Small, t
 labels above, small and muted; the old 480 px field width is now Medium. Form dropdowns (App.enhanceSelect) open as a fixed
 layer under their input, at least as wide, flipped / shifted so they are never cut by a drawer, modal or screen edge.
 (m) One fact in one place: a lead's stage shows on the photo badge only (no second stage tag).
+
+173. Part 26d (2026-12-11), Follow-ups page + Tasks page. (a) Follow-ups page = ONE list for lead AND client follow-ups.
+Cards (they are the tabs): Overdue · Today · Upcoming · Not set (open leads with an owner and no follow-up; clients never
+need one, so they never show there). Filters: Owner (Assigned to me / Everyone I can see / one person) · Branch · Type
+(read from Settings › Follow-up types, never hard-coded) · Leads / Clients. Row: person (Lead / Client chip + branch),
+type + note, due, owner, last outcome. Actions (max 3): Log outcome + Reschedule (assignee), Close (manager, #137). Reschedule
+= move the same follow-up to a new date (+ optional time and reason); no outcome is logged; the timeline says
+"rescheduled the Call · old → new". A row opens the profile drawer; the page stays. Default owner filter by scope
+(leads.view Branch / All = Everyone; Own = Assigned to me), no role names. (b) Tasks page (Release 2) = work that is not a
+follow-up: Onboarding (master task, its items in the profile), Intro session, Assessment, manual tasks. New grid row
+tasks.view (Follow-ups and tasks group): Own = My tasks only (SE, TR, FIN, MKT, HR); Branch / All = My tasks + Team
+(SM, CM, MXM, RM; CEO All). Team is grouped by role. Status Open / Late (past due) / Done. An open assessment with no
+trainer is the branch MXM's task (else the CM's); an intro session without a trainer too. "+ Task": title (required),
+person (optional), assigned to (Own scope = only yourself), due (required, from today), note. A manual task is done with one
+click; the task modal also has an optional comment. Opening a task opens its work in place (assessment work mode, profile
+Tasks tab, task modal); Back returns to the Tasks page. Follow-ups stay on the Follow-ups page (links both ways). (c) Sidebar
+counts = the pages (docs/badges.md): Today = leads needing attention + clients with an overdue follow-up (one per client);
+Follow-ups = Overdue + Today cards with the default owner filter; Tasks = My tasks Open + Late. Today › "Due today" now
+lists client follow-ups too, and "My open tasks" uses the same task list as the Tasks page. (d) docs/badges.md lists every
+badge / chip with when it shows and hides; one fact in one place.

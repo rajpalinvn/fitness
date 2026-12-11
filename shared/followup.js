@@ -735,7 +735,29 @@
     return App.userTag(d.by) + " " + d.verb + (d.verb === "couldn't call" ? "" : " · " + d.outcome) + (d.next ? " · " + d.next.text : "") + (f.noNextReason ? " · no next follow-up · reason: " + f.noNextReason : "");
   }
 
-  App.Followup = { mountForm: mountForm, openAdd: openAdd, openOutcome: openOutcome, cancel: cancel, close: closeFu, canClose: canClose, isAssignee: isAssignee, nextRequired: nextRequired, create: create,
+  // #173: Reschedule from the Follow-ups page (assignee only): move the same follow-up to a new date; no outcome logged.
+  function reschedule(fid) {
+    var f = App.byId(D.followUps, fid), p = f && App.byId(D.people, f.personId); if (!f || !p) return;
+    var m = App.makeModal("fuReschedModal"), tm = new Date(); tm.setDate(tm.getDate() + 1);
+    var iso = function (d) { return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+    m.title.textContent = "Reschedule · " + f.type + " · " + p.name;
+    m.body.innerHTML = '<p class="help">Now due ' + esc(App.fmtDue(f)) + '. Moves this follow-up to a new date; to log what happened, use Log outcome.</p>' +
+      '<div class="field"><label for="frDate">New date <span class="req">*</span></label><input class="input in-md" type="date" id="frDate" min="' + iso(new Date()) + '" value="' + iso(tm) + '"><span class="error" data-fr-err hidden>Pick a date from today on.</span></div>' +
+      '<div class="field"><label for="frTime">Time</label><input class="input in-sm" type="time" id="frTime" value="' + esc(f.dueTime || "") + '"><span class="hint">Leave empty for any time.</span></div>' +
+      '<div class="field"><label for="frWhy">Reason</label><input class="input in-full" id="frWhy" placeholder="e.g. Asked to call after the weekend"></div>';
+    m.foot.innerHTML = '<button class="btn" data-close>Cancel</button><button class="btn btn-primary" data-save>Reschedule</button>';
+    m.foot.querySelector("[data-save]").onclick = function () {
+      var d = m.body.querySelector("#frDate").value, ok = d && d >= iso(new Date());
+      m.body.querySelector("[data-fr-err]").hidden = !!ok; if (!ok) return;
+      var from = App.fmtDue(f); f.dueDate = d; f.dueTime = m.body.querySelector("#frTime").value || null;
+      var why = m.body.querySelector("#frWhy").value.trim();
+      App.addTimeline(p.id, "milestone", App.firstName(App.me()) + " rescheduled the " + f.type + " · " + from + " → " + App.fmtDue(f) + (why ? " · " + why : ""));
+      App.close(m.el); App.toast(f.type + " moved to " + App.fmtDue(f), "success"); App.dataChanged();
+    };
+    App.openModal("fuReschedModal");
+    if (App.enhanceDate) App.enhanceDate(m.body.querySelector("#frDate"));
+  }
+  App.Followup = { reschedule: reschedule, mountForm: mountForm, openAdd: openAdd, openOutcome: openOutcome, cancel: cancel, close: closeFu, canClose: canClose, isAssignee: isAssignee, nextRequired: nextRequired, create: create,
     describeDone: describeDone, doneParts: doneParts, isOpenLead: isOpenLead, closeBySystem: closeBySystem, blockReason: blockReason, openFollowUps: openFollowUps };
   var Lead = { markLost: markLost, reopen: reopen, assign: assign, assignMany: assignMany, move: move, applyMove: applyMove, pickPerson: pickPerson, take: take,
     canMove: canMove, canPick: canPick, canTake: canTake, canAssignFollowUp: canAssignFollowUp,

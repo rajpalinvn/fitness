@@ -15,7 +15,9 @@ function badge(label) {
   var a = Array.prototype.find.call(Dc().querySelectorAll(".nav-item"), function (x) { return x.dataset.tip === label; });
   var b = a && a.querySelector(".nav-badge"); return b ? b.textContent : "0";
 }
-function attnCard() { var c = q('[data-card="attention"] .count'); return c ? c.textContent : "?"; }
+function clientOverdue() { var seen = {}; return W().App.fuVisible().filter(function (f) { var p = W().App.byId(W().DUMMY.people, f.personId); if (p.kind !== "Client" || W().App.fuWhen(f) !== "overdue" || seen[p.id]) return false; seen[p.id] = 1; return true; }).length; }
+// #173: Today badge = leads card "Needs attention" + clients with an overdue follow-up
+function attnCard() { var c = q('[data-card="attention"] .count'); return c ? String(+c.textContent + clientOverdue()) : "?"; }
 function qa_(sel) { return Dc().querySelectorAll(sel).length; }
 function rows() { return Dc().querySelectorAll("#rows tr[data-id]").length; }
 function setInput(el, v) { el.value = v; el.dispatchEvent(new (W().Event)("input", { bubbles: true })); }

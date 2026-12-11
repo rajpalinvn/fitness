@@ -33,7 +33,7 @@ load(TODAY, function () {
       ok("sections: overdue, today, tasks, pending (no unassigned)", !!sec("attention") && !!sec("today") && !!sec("tasks") && !!sec("pending") && !sec("unassigned"));
       ok("first section titled 'Overdue or not set'", /Overdue or not set/.test(text("#h-attention")));
       ok("Overdue-or-not-set count == sidebar Today badge", cnt("attention") === badge("Today"), cnt("attention") + " vs " + badge("Today"));
-      ok("Due today count == sidebar Follow-ups badge", cnt("today") === badge("Follow-ups"), cnt("today") + " vs " + badge("Follow-ups"));
+      ok("#173 Due today count == open follow-ups due today (leads + clients)", cnt("today") === String(W().App.fuVisible().filter(function (f) { return W().App.fuWhen(f) === "today"; }).length), cnt("today"));
       ok("my tasks count == sidebar Tasks badge", cnt("tasks") === badge("Tasks"), cnt("tasks") + " vs " + badge("Tasks"));
       ok("overdue row: Log outcome", /Log outcome/.test(rowOf("attention", "Aarav Patel").textContent) && /Overdue · 2 days/.test(rowOf("attention", "Aarav Patel").textContent));
       ok("not-set row: Add follow-up", /Add follow-up/.test(rowOf("attention", "Sneha Reddy").textContent) && /No follow-up set/.test(rowOf("attention", "Sneha Reddy").textContent));

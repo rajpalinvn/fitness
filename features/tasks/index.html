@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tasks · Fitness Labs</title>
+  <link rel="stylesheet" href="../../shared/tokens.css">
+  <link rel="stylesheet" href="../../shared/styles.css">
+  <script src="../../shared/data.js"></script>
+  <script src="../../shared/app.js"></script>
+  <script src="../../shared/shell.js"></script>
+  <script src="../../shared/followup.js"></script>
+  <script src="../../shared/profile.js"></script>
+  <script src="../../shared/convert.js"></script>
+  <script src="../../shared/trial.js"></script>
+  <script src="../../shared/pt-ui.js"></script>
+  <script src="../../shared/release2.js"></script>
+  <script src="../../shared/upgrade.js"></script>
+  <script src="../../shared/cash.js"></script>
+</head>
+<body>
+<div class="app" data-shell="tasks" data-root="../../" data-title="Tasks">
+  <main class="main">
+
+    <div class="debug-bar" id="debugBar" hidden>
+      <strong>Test states:</strong>
+      <button class="btn btn-sm" data-state="normal">Normal</button>
+      <button class="btn btn-sm" data-state="loading">Loading</button>
+      <button class="btn btn-sm" data-state="empty">Empty</button>
+      <button class="btn btn-sm" data-state="error">Error</button>
+    </div>
+
+    <!-- #173 Release 2 tasks (not follow-ups): Onboarding, Intro session, Assessment, manual tasks -->
+    <div class="page-head tk-head"><div class="tabs" role="tablist" id="tkViews"></div><span class="grow"></span>
+      <button class="btn btn-primary" data-tk-new><span data-icon="plus"></span>Task</button></div>
+    <p class="muted" id="tkSummary"></p>
+    <div class="pipeline pipeline-3" id="tkCards" role="tablist" aria-label="Status"></div>
+    <div class="filter-bar" id="tkBar"></div>
+    <div class="table-wrap"><table class="table table-a3" id="tkTable">
+      <thead><tr><th>Task</th><th>Person</th><th>Assigned to</th><th>Due</th><th>Status</th><th></th></tr></thead>
+      <tbody id="rows"></tbody></table></div>
+
+  </main>
+</div>
+<script src="tasks.js"></script>
+</body>
+</html>

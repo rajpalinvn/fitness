@@ -219,10 +219,10 @@
   var SETTINGS = { key: "settings", label: "Settings", path: "features/settings/index.html" };
   var BADGE = {
     attention: { cls: "red", say: "need attention (overdue or no follow-up)" },
-    dueToday: { cls: "amber", say: "follow-ups due today" },
+    dueToday: { cls: "amber", say: "follow-ups overdue or due today" },   // #173 = page cards Overdue + Today
     openTasks: { cls: "neutral", say: "open tasks" }
   };
-  App.built = ["today", "leads", "clients", "ptclients", "assessments", "availability", "settings", "collections"]; // screens that exist; others show a toast instead of a broken link
+  App.built = ["today", "followups", "tasks", "leads", "clients", "ptclients", "assessments", "availability", "settings", "collections"]; // screens that exist; others show a toast instead of a broken link
 
   var app, root, active, isTablet = { get matches() { return App.screen() !== "desktop"; } };   // #170: from tokens.css
 

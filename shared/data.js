@@ -168,6 +168,8 @@
     // #167 (docs/cash-close-spec.md, option B): the person holding the cash closes their own shift (count + difference with a reason).
     { key: "reports.shiftClose",    module: "Reports",  label: "Close my shift (count the branch drawer at the end of my shift)", type: "tick", defaults: { SE: true, SM: true, CM: true } },
     { key: "payments.refund",       module: "Payments", label: "Refund / cancel a payment (no screen yet)",       type: "tick",   defaults: {} },
+    // #173 Part 26d: Tasks page scope. Own = My tasks only; Branch / All = My tasks + Team (tasks of everyone in scope).
+    { key: "tasks.view",            module: "Tasks",    label: "View tasks (Own = My tasks · Branch / All = also Team)",  type: "scope",  defaults: { SE: "Own", SM: "Branch", CM: "Branch", RM: "Branch", MXM: "Branch", TR: "Own", FIN: "Own", MKT: "Own", HR: "Own", CEO: "All" } },
     { key: "clients.view",          module: "Clients",  label: "View clients",                                          type: "scope",  defaults: { SE: "Branch", SM: "Branch", CM: "Branch", RM: "Branch", MXM: "Branch", CEO: "All" } },
     { key: "ptclients.view",        module: "Clients",  label: "View PT clients (trainers see their own in the trainer app)", type: "scope", defaults: { SE: "Own", MXM: "Branch", CM: "Branch", RM: "Branch", CEO: "All" } },   // #152; #162 SE Own (renews PT for own clients)
     // #161 Release 2: the only two new rows. Assessment = open / work / close (Trainer Own = assigned to me). Health forms = view (never SE).

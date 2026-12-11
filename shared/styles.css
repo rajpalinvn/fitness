@@ -1641,3 +1641,16 @@ a.set-hit:hover, a.set-hit:focus { background: var(--color-primary-soft); }
 .wm-more > summary { cursor: pointer; color: var(--color-primary); font-weight: var(--font-weight-medium); }
 .wm-more > .wm-kv { margin-top: var(--space-2); }
 .wm-viewall { margin-top: var(--space-2); font-size: var(--font-size-sm); }
+
+/* ---------- #173 Part 26d: Follow-ups + Tasks pages ---------- */
+.pipeline.pipeline-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.pipeline.pipeline-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+:root.scr-tablet .pipeline.pipeline-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.pipe-card { text-align: left; font: inherit; color: inherit; cursor: pointer; }
+.tk-head { display: flex; align-items: center; gap: var(--space-3); }
+.tk-head .grow { flex: 1; }
+.tk-group td { background: var(--color-surface-alt); font-size: var(--font-size-sm); }
+#rows tr[data-tk], #rows tr[data-pid] { cursor: pointer; }
+:root.scr-tablet .demo-chip { max-width: var(--chip-max-portrait); }
+:root.scr-tablet .tb-title { flex: none; }
+:root.scr-tablet .tb-search:not(.open) { flex: 0 0 var(--control-h); min-width: var(--control-h); }

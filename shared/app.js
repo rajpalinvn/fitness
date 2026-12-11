@@ -1090,15 +1090,39 @@
     var f = App.nextFollowUp(p.id);
     return App.followUpStatus(f && App.dueIso(f)).cls === "red";
   };
+  // ---------- #173 Part 26d: ONE follow-up list for leads AND clients (Follow-ups page, Today, sidebar badge) ----------
+  // A follow-up is visible when it is mine (assignee), on a person I own, or on a lead / client my scope covers
+  // (leads.view for leads, clients.view for clients). The top-bar branch filter applies.
+  App.fuCanSee = function (p, f) {
+    var me = App.me(); if (!me || !p) return false;
+    if (App.fuAssignee(f) === me.id || p.ownerUserId === me.id) return true;
+    return App.scopeAllows(p.kind === "Client" ? "clients.view" : "leads.view", p);
+  };
+  App.fuVisible = function (branchId) {
+    var b = branchId == null ? App.state.branchId : branchId;
+    return DUMMY.followUps.filter(function (f) {
+      if (f.status !== "Open") return false;
+      var p = App.byId(DUMMY.people, f.personId);
+      return !!p && (!b || b === "all" || p.branchId === b) && App.fuCanSee(p, f);
+    });
+  };
+  // "Whose" default by scope (no role names): Branch / All on leads.view = Everyone; Own = Assigned to me.
+  App.fuDefaultWho = function () { var v = App.can("leads.view"); return v === "Branch" || v === "All" ? "everyone" : "mine"; };
+  App.fuWhen = function (f) { var c = App.followUpStatus(App.dueIso(f)).cls; return c === "red" ? "overdue" : c === "amber" ? "today" : "upcoming"; };
+  // Sidebar Follow-ups badge = the page's Overdue + Today cards with the default "Whose" (#173: must match the page)
+  App.fuBadge = function () {
+    var me = App.me(), who = App.fuDefaultWho();
+    return App.fuVisible().filter(function (f) { var w = App.fuWhen(f); return (w === "overdue" || w === "today") && (who === "everyone" || App.fuAssignee(f) === (me || {}).id); }).length;
+  };
   App.counts = function () {
     var leads = App.visibleLeads(App.state.branchId), ids = leads.map(function (p) { return p.id; });
     var today = new Date().toDateString(), me = App.demoUser();
+    var clientOverdue = App.fuVisible().filter(function (f) { var p = App.byId(DUMMY.people, f.personId); return p.kind === "Client" && App.fuWhen(f) === "overdue"; });
+    var seen = {}; clientOverdue = clientOverdue.filter(function (f) { if (seen[f.personId]) return false; seen[f.personId] = 1; return true; });
     return {
-      attention: leads.filter(App.needsAttention).length,
-      dueToday: DUMMY.followUps.filter(function (f) {
-        return f.status === "Open" && ids.indexOf(f.personId) > -1 && App.followUpStatus(App.dueIso(f)).cls === "amber";
-      }).length,
-      openTasks: DUMMY.workTasks.filter(function (t) { return t.status === "Open" && me && t.assignedUserId === me.id; }).length,
+      attention: App.can("leads.view") === "None" ? 0 : leads.filter(App.needsAttention).length + clientOverdue.length,   // = Today "Overdue or not set" (hidden without leads.view)   // #173: client follow-ups overdue count too (one per client)
+      dueToday: App.fuBadge(),
+      openTasks: App.Tasks && App.Tasks.badge ? App.Tasks.badge() : DUMMY.workTasks.filter(function (t) { return t.status === "Open" && me && t.assignedUserId === me.id; }).length,
       unread: (App.Notify ? App.Notify.mine() : DUMMY.notifications).filter(function (n) { return n.unread; }).length
     };
   };
